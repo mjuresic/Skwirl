@@ -16,8 +16,8 @@ graph TD
 ```
 
 ```text
-:app                 Android application: composition root (Hilt; navigation and services later)
-:feature:weather     Android library + Compose: weather search and dashboard UI, state holders (empty until W-xxx)
+:app                 Android application: composition root (Hilt, Navigation 3 shell; services later)
+:feature:weather     Android library + Compose: weather search and dashboard UI, state holders (placeholder Weather home until W-009)
 :core:designsystem   Android library + Compose: theme, tokens, reusable components (holds the template theme)
 :core:data           Android library: network, cache, repositories, provider adapters (only DI providers until W-xxx)
 :core:domain         Kotlin/JVM: models, contracts, algorithms (only a wiring marker until W-001)

@@ -43,3 +43,9 @@ There are no night variants yet.
 
 Icons are decorative (`contentDescription = null`) because the condition, severity or status is always written next to
 them. Add new icons here with their origin; if one is ever taken from a library, record the source, version and licence.
+
+## App navigation icons (W-007)
+
+`app/src/main/res/drawable/ic_nav_weather.xml`, `ic_nav_weather_selected.xml`, `ic_nav_journey.xml`,
+`ic_nav_journey_selected.xml`: original vector artwork created for Skwirl (AI-assisted), no third-party source. Decorative:
+the navigation label is always visible.
