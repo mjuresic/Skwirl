@@ -1,3 +1,6 @@
+// Colour palette: ARGB hex literals are the definition, not magic numbers (narrow scope, ADR-0005).
+@file:Suppress("MagicNumber")
+
 package com.mobile.skwirl.ui.theme
 
 import androidx.compose.ui.graphics.Color

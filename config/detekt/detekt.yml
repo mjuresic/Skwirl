@@ -20,8 +20,6 @@ naming:
 
 # Spotless/ktlint owns formatting (no detekt-formatting plugin); disable the overlapping built-in rules.
 style:
-  MagicNumber:
-    ignorePropertyDeclaration: true
   MaxLineLength:
     active: false
   ModifierOrder:
