@@ -11,7 +11,9 @@ description: Use when acting as the Skwirl Engineering Lead - choosing the next 
    `git worktree add ../skwirl-wt/<TASK> -b squad/<TASK>-<provider> main`
 4. Fill `.agents/templates/task-brief.md` → `<run>/brief-<n>.md`. Pass only the task file, SPEC sections, ADRs and owned paths.
 5. Dispatch with the provider command from `docs/AGENT_WORKFLOW.md`; save raw stdout to `<run>/raw-<n>.jsonl`.
-6. Verify yourself: `git -C ../skwirl-wt/<TASK> diff --stat main...`; scope only `owns`; rerun validation in the worktree.
+6. Verify yourself: `git -C ../skwirl-wt/<TASK> status --short` + `diff`; scope only `owns`; rerun validation in the worktree.
+   Then commit the worker's changes on the task branch per `proposed_commits`, adding trailer
+   `Implemented-by: <provider> (<model>); committed by lead after verification.`
 7. Review: different provider, read-only, `review-brief.md`. ≤2 review rounds, then escalate to human.
 8. Apply approved `shared_change_requests` yourself (separate commit). Write `approval-request.md`; wait for human `approve`.
 9. On approval: `git merge --no-ff squad/<TASK>-<provider>` on main, run `./gradlew qualityCheck` (or task fallback),

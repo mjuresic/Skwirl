@@ -4,8 +4,7 @@ description: Use when resuming Skwirl work started by another agent or provider,
 ---
 # Handoff and recovery
 
-**Stopping (any reason):** commit nothing broken to main; on your task branch either commit a WIP-free coherent step or leave
-changes uncommitted; write `<run>/checkpoint.md` (template) with exact branch, SHA, uncommitted files, steps done, next step,
+**Stopping (any reason):** never touch main; leave changes uncommitted in the worktree (workers do not commit); write `<run>/checkpoint.md` (template) with exact branch, SHA, uncommitted files, steps done, next step,
 commands + outcomes. Set result `status` to `partial`, `usage_limited` or `failed`.
 
 **Usage limit detected** (CLI error mentioning limit/quota/rate, or non-zero exit with such text): stop immediately, checkpoint,

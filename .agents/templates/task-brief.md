@@ -24,6 +24,7 @@ any prior conversation. Out-of-scope findings go into your result, not into extr
 ## Rules
 - Never print or copy secrets, tokens, `local.properties`, signing material or real coordinates of the user.
 - Never fabricate results. If a command cannot run, report `not_run` with the reason.
-- Commit on your branch only, conventional message: {{COMMIT_MESSAGE}}. Do not push. Do not merge.
+- **Do not stage or commit** (sandboxes keep workers out of `.git`). Leave changes in the worktree and list proposed
+  commits in `proposed_commits` (message + files), e.g. {{COMMIT_MESSAGE}}. The lead verifies and commits. Never push or merge.
 - Write `{{RUN_DIR}}/checkpoint.md` after each completed step (template: checkpoint.md) so another provider can resume.
 - Finish with a result matching `.agents/templates/result.schema.json`, also saved to `{{RUN_DIR}}/result.json`.

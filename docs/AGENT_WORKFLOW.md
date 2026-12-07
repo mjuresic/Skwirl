@@ -93,6 +93,16 @@ codex exec --ignore-user-config -c forced_login_method='"chatgpt"' -C ../skwirl-
 jq '.verdict, (.findings[] | "\(.severity) \(.file):\(.line // 0) \(.summary)")' "$RUN/review-1.json"
 ```
 
+### Commit worker changes (lead, before review)
+```bash
+git -C ../skwirl-wt/$T status --short && git -C ../skwirl-wt/$T diff --check
+git -C ../skwirl-wt/$T add <files from proposed_commits> && git -C ../skwirl-wt/$T commit -m "<message>
+
+Implemented-by: $P (<model>); committed by lead after verification."
+```
+Workers never touch `.git`: Codex's `workspace-write` sandbox blocks the worktree's index in the main repo (S-006), and the same
+rule applies to all providers for consistency.
+
 ### Integrate (after human approval)
 ```bash
 git -C ../skwirl-wt/$T status --short                          # must be clean

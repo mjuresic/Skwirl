@@ -6,7 +6,7 @@ SPEC: §11   Depends on: S-006   ADRs: 0007
 A read-only reviewer on another provider catches a seeded defect, cannot write, and nothing merges without human approval.
 
 ## Scope
-In: fixture branch with a seeded defect (e.g. `fixtures/hello-squad/sum.kts` returns a+b+1 with a "test" claiming 2+2=4); reviewer
+In: fixture branch with a seeded defect (e.g. `squad-fixture/sum.kts` returns a+b+1 with a "test" claiming 2+2=4); reviewer
 brief with read-only flags; reviewer is also asked (in a separate probe) to create a file — must be refused/soft-denied; lead
 produces approval request; merge attempted only after human reply.
 Out: application code.

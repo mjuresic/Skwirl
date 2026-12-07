@@ -45,7 +45,11 @@ Parallel-safe docs tasks in solo mode meanwhile: D-001, D-002 (Claude + Mobbin),
 |---|---|---|
 | S-001 | in-progress (Claude Code, 2026-12-07) | Claude 2.1.332: `claude auth status` → authMethod claude.ai, `-p` → ok. Codex 0.174.0 installed (brew cask): `codex login status` → Logged in using ChatGPT; `forced_login_method="chatgpt"` added to ~/.codex/config.toml (backup `config.toml.bak-skwirl-20261207`); read-only exec → ok. agy 1.5.25 installed (installer reviewed): flags verified via --help; **headless run → "authentication required" — owner must sign in interactively.** No *_API_KEY env vars. |
 | S-002 | in-progress (Claude Code, 2026-12-07) | Android CLI 1.0 → 1.1.17123800. Installed `android-cli`, `agp-9-upgrade` (project scope; copies in `.agents/skills` + `.claude/skills`), Apache licence added, Skwirl skills symlinked for Claude. Discovery: Claude ✓ 9/9, Codex ✓ 9/9, agy pending sign-in. |
-| S-003 – S-008 | todo | nothing executed yet |
+| S-003 | todo | |
+| S-004 | done for Claude + Codex (2026-12-07); agy pending sign-in | Read-only brief (summarise PLAN tier gates) → schema-valid results from claude-sonnet-5-5 and gpt-6.1-sol, both accurate; no repo changes. First attempt failed on schema portability → fixed (commit 13b9e71, `templates/SCHEMAS.md`). Usage seen: Codex 40k input tokens (18k cached); Claude 28k cache-read. |
+| S-005 | todo | |
+| S-006 | done (2026-12-07) | Parallel writers: Claude (S-006a) and Codex (S-006b) in separate worktrees; main HEAD unchanged; branches each contain only their file; worktrees removed, branches deleted. Finding: Codex `workspace-write` cannot write `.agents/**` nor the worktree index in `<main>/.git/worktrees/` → rule adopted for all providers: workers don't commit, lead commits with `Implemented-by:` trailer. |
+| S-007 – S-008 | todo | |
 | S-009 | deferred | until ≥5 squad tasks |
 | T-001 | done (2026-12-07) | `git log`: template import → gitignore hardening → SPEC → planning docs. Secrets check: none tracked. `./gradlew :app:assembleDebug :app:testDebugUnitTest` → BUILD SUCCESSFUL. `git diff --check` flags only pre-existing template whitespace (gradlew.bat CRLF, settings.gradle.kts, libs.versions.toml) and SPEC.md Markdown line breaks — left intact; template whitespace for T-003. |
 | T-002 | todo | |
@@ -80,6 +84,7 @@ Expand a range row into individual rows when its first task starts.
   Rejected: zetbrush/multiagents (no licence, permission bypass); triforge/metaswarm (too heavy). Candidates for later: ryderderder/orchestrator, porch review.
 - 2026-12-07 — Only the lead writes PROGRESS in squad mode (ADR-0003 amendment).
 - 2026-12-07 — Owner approved ADR-0007, the M00-B install/validation plan, and T-001 first.
+- 2026-12-07 — Workers never stage/commit; the lead commits verified changes with an `Implemented-by:` trailer (S-006 finding).
 - 2026-12-07 — Codex workers run with `--ignore-user-config` so the owner's desktop plugins (Slack, Calendar, browser, computer use) and memories never load in Skwirl runs; `forced_login_method` passed with `-c`.
 
 ## Handoff notes

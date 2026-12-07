@@ -16,7 +16,8 @@
     "shared_change_requests",
     "follow_ups",
     "blockers",
-    "checkpoint"
+    "checkpoint",
+    "proposed_commits"
   ],
   "properties": {
     "task_id": {
@@ -78,7 +79,8 @@
             "type": "string"
           }
         }
-      }
+      },
+      "description": "Commits that already exist on the branch (normally made by the lead); usually empty for workers"
     },
     "checks": {
       "type": "array",
@@ -179,6 +181,29 @@
         "null"
       ],
       "description": "Path to last checkpoint.md, or null"
+    },
+    "proposed_commits": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "message",
+          "files"
+        ],
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "description": "Writers do not commit; the lead commits these after verification"
     }
   },
   "title": "SkwirlTaskResult"
