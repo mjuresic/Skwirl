@@ -2,6 +2,7 @@
 plugins {
     alias(libs.plugins.skwirl.android.library)
     alias(libs.plugins.skwirl.hilt)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
@@ -9,8 +10,15 @@ android {
 }
 
 dependencies {
-    implementation(project(":core:domain"))
-
     implementation(platform(libs.kotlinx.coroutines.bom))
     implementation(libs.kotlinx.coroutines.core)
+    // `api`: domain types and OkHttpClient appear in this module's public signatures (ADR-0009).
+    api(project(":core:domain"))
+    api(libs.okhttp)
+
+    implementation(libs.retrofit)
+    implementation(libs.kotlinx.serialization.json)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.okhttp.mockwebserver)
 }

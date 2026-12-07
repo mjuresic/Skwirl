@@ -1,0 +1,76 @@
+{
+  "utc_offset_seconds": 3600,
+  "timezone": "Europe/Zagreb",
+  "current": {
+    "time": 1767999600,
+    "temperature_2m": null,
+    "relative_humidity_2m": null,
+    "weather_code": null
+  },
+  "hourly": {
+    "time": [
+      1767999600,
+      1768003200
+    ],
+    "temperature_2m": [
+      null,
+      1.5
+    ],
+    "apparent_temperature": [
+      null,
+      null
+    ],
+    "relative_humidity_2m": [
+      null,
+      80
+    ],
+    "precipitation_probability": [
+      null,
+      10
+    ],
+    "precipitation": [
+      null,
+      0.0
+    ],
+    "rain": [
+      null,
+      null
+    ],
+    "snowfall": [
+      null,
+      null
+    ],
+    "wind_speed_10m": [
+      null,
+      4.0
+    ],
+    "wind_gusts_10m": [
+      null,
+      9.0
+    ],
+    "weather_code": [
+      null,
+      3
+    ]
+  },
+  "daily": {
+    "time": [
+      1767999600
+    ],
+    "weather_code": [
+      null
+    ],
+    "temperature_2m_max": [
+      null
+    ],
+    "temperature_2m_min": [
+      null
+    ],
+    "precipitation_probability_max": [
+      null
+    ],
+    "sunset": [
+      null
+    ]
+  }
+}

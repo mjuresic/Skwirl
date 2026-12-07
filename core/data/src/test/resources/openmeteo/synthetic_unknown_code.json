@@ -1,0 +1,24 @@
+{
+  "utc_offset_seconds": 3600,
+  "timezone": "Europe/Zagreb",
+  "current": {
+    "time": 1767999600,
+    "weather_code": 42,
+    "relative_humidity_2m": 140,
+    "wind_speed_10m": -1.0
+  },
+  "hourly": {
+    "time": [
+      1767999600
+    ],
+    "weather_code": [
+      4
+    ],
+    "precipitation_probability": [
+      -5
+    ],
+    "visibility": [
+      -1.0
+    ]
+  }
+}
