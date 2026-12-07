@@ -43,6 +43,7 @@ Single module (weak boundary enforcement for pure domain); per-use-case modules 
 precompiled script plugins (catalog access needs workarounds; class plugins are as short here).
 
 ## Consequences
-Domain purity is compiler-enforced. Convention plugins add a little indirection; keep them small and documented.
+Android-SDK purity of `:core:domain` is compiler-enforced (JVM plugin); other JVM frameworks are kept out by
+review of its dependencies plus `DomainPurityTest`'s probes of selected framework classes. Convention plugins add a little indirection; keep them small and documented.
 The convention plugins compile against AGP/KGP/Detekt/Kover `compileOnly` from the catalog; the root `apply false`
 declarations provide the runtime copies, so plugin versions change only in `libs.versions.toml`.

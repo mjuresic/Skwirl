@@ -29,7 +29,9 @@ graph TD
 ## Rules
 
 - `:core:domain` is pure Kotlin: no Android, Compose, Retrofit, Room, Mapbox, Firebase or AI SDKs. It uses the Kotlin JVM
-  plugin, so Android APIs do not compile there; `DomainPurityTest` also fails if such a framework reaches its classpath.
+  plugin, so the Android SDK is not on its classpath. JVM libraries (e.g. Retrofit) could still be added explicitly:
+  `DomainPurityTest` only probes selected framework classes on the test runtime classpath, so reviewers must also check
+  `:core:domain` dependency changes (`./gradlew :core:domain:dependencies`).
 - Features depend on `:core:domain` contracts and `:core:designsystem`, never on `:core:data` or on another feature.
 - `:core:data` implements domain contracts and never depends on UI modules.
 - `:app` wires everything; it is the only module that may see every other one.
