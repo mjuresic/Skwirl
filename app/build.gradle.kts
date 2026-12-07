@@ -6,7 +6,9 @@ plugins {
 android {
     namespace = "com.mobile.skwirl"
     compileSdk {
-        version = release(37)
+        version = release(37) {
+            minorApiLevel = 1
+        }
     }
 
     defaultConfig {
@@ -28,12 +30,17 @@ android {
         }
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures {
         compose = true
     }
+}
+
+kotlin {
+    // Explicit toolchain (ADR-0001): compile Java and Kotlin with JDK 17; Kotlin jvmTarget follows targetCompatibility.
+    jvmToolchain(17)
 }
 
 dependencies {

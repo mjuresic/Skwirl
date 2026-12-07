@@ -5,13 +5,20 @@ Google Maven (`dl.google.com/android/maven2`), Maven Central and the Gradle Plug
 without public metadata. "Latest stable" ≠ "verified compatible": compatibility is only verified once a task builds
 and tests with it. Update the **Verified in** column with the task ID and real result.
 
+**T-002 note (2026-12-07):** in the T-002 run, outbound HTTP (curl/WebFetch) wasn't permitted, so nothing was re-read from
+maven-metadata. The "latest stable" values below are from this audit, made the same day. Gradle resolved every T-002
+catalog version successfully. **Lead re-verification (same day):** live maven-metadata confirmed AGP 9.5.3, Compose BOM
+2026.12.00, core-ktx 1.19.1, activity-compose 1.13.0, lifecycle 2.11.1, androidx.test ext-junit 1.3.0, espresso-core 3.7.0
+and Kotlin 2.5.0 as latest stable. The build lint reported that Gradle 9.9.3 is newer than the 9.6.0 wrapper. That isn't
+re-verified and needs a follow-up task.
+
 ## Installed environment (observed)
 
 | Item | Observed |
 |---|---|
 | Gradle wrapper | 9.6.0 (SHA-pinned) |
 | Gradle daemon JVM | JDK 25 (`gradle-daemon-jvm.properties`, foojay resolver); Android Studio JBR 25.0.4.1 |
-| Android SDK platforms | android-35, 36, 36.1, 37.0 · build-tools up to 37.0.0 |
+| Android SDK platforms | android-35, 36, 36.1, 37.0, 37.1 (37.1 auto-installed by AGP during T-002) · build-tools up to 37.0.0 |
 | Emulator | AVD `Pixel_7_Pro`, system image API 37.0 arm64 only (no API 33 image installed) |
 | Tools | `adb` present in SDK `platform-tools` but not on PATH; `gh` not installed; `cmdline-tools` not installed |
 | Baseline build | `./gradlew :app:assembleDebug :app:testDebugUnitTest` → BUILD SUCCESSFUL (2026-12-07, template code) |
@@ -20,14 +27,15 @@ and tests with it. Update the **Verified in** column with the task ID and real r
 
 | Artifact | Template | Latest stable 2026-12-07 | Notes | Verified in |
 |---|---|---|---|---|
-| AGP `com.android.tools.build:gradle` | 9.5.3 | 9.5.3 | AGP 9 built-in Kotlin; POM bundles KGP 2.2.10 | baseline build |
-| Kotlin (KGP / compose / serialization plugins) | 2.2.10 | 2.5.0 | Upgrade beyond AGP-bundled KGP must be verified (T-002) | — |
+| AGP `com.android.tools.build:gradle` | 9.5.3 | 9.5.3 | AGP 9 built-in Kotlin; POM bundles KGP 2.2.10 | T-002 ✅ |
+| Kotlin (KGP / compose / serialization plugins) | 2.2.10 | 2.5.0 | KGP aligned to 2.5.0 via root `kotlin-compose` plugin (`buildEnvironment`: `2.2.10 -> 2.5.0`), ADR-0001 | T-002 ✅ KGP + Compose compiler (build+test+lint); serialization plugin not yet applied — verify when first used |
 | KSP | — | 2.3.15 | KSP2 versioning decoupled from Kotlin | — |
-| compileSdk / targetSdk | 37 / 37 | 37 | Platform installed; confirm API 37 is a final (non-preview) release in T-002 | baseline build |
-| Compose BOM | 2026.02.01 | 2026.12.00 | Material3 1.5.0 latest stable artifact | — |
-| androidx.core:core-ktx | 1.10.1 | 1.19.1 | | — |
-| androidx.activity:activity-compose | 1.8.0 | 1.13.0 | | — |
-| androidx.lifecycle (runtime-compose, viewmodel-navigation3) | 2.6.1 | 2.11.1 | | — |
+| compileSdk / targetSdk | 37 / 37 | 37.1 / 37 | Both final (`source.properties`: empty CodeName, PreviewSdkInt=0). compileSdk 37.1 required by Compose 1.13.1 AAR metadata | T-002 ✅ |
+| JVM bytecode / toolchain | 11 / none | 17 / `jvmToolchain(17)` | ADR-0001 | T-002 ✅ |
+| Compose BOM | 2026.02.01 | 2026.12.00 | Compose 1.13.1; needs compileSdk ≥ 37.1. Material3 1.5.0 latest stable artifact | T-002 ✅ |
+| androidx.core:core-ktx | 1.10.1 | 1.19.1 | | T-002 ✅ |
+| androidx.activity:activity-compose | 1.8.0 | 1.13.0 | | T-002 ✅ |
+| androidx.lifecycle (runtime-ktx now; runtime-compose, viewmodel-navigation3 later) | 2.6.1 | 2.11.1 | catalog key `lifecycle` | T-002 ✅ |
 | androidx.navigation3 | — | 1.2.2 | matches SPEC reference point | — |
 | androidx.compose.material3.adaptive (+ adaptive-navigation3) | — | 1.3.0 | matches SPEC reference point | — |
 | Hilt `com.google.dagger` | — | 2.61 | | — |
@@ -55,10 +63,10 @@ and tests with it. Update the **Verified in** column with the task ID and real r
 | Detekt `dev.detekt` 2.x | **none** (2.0.0-alpha.7 newest) | Alpha only → not allowed by default; see ADR-0005 | — |
 | Compose rules for detekt `io.nlopez.compose.rules` | 0.6.10 | | — |
 | Kover | 0.9.11 | | — |
-| JUnit 4 | 4.13.2 | | baseline build |
+| JUnit 4 | 4.13.2 | | T-002 ✅ |
 | Turbine | 1.2.1 | | — |
 | Truth | 1.4.5 | optional | — |
-| AndroidX Test runner / ext-junit / espresso | 1.7.0 / 1.3.0 / 3.7.0 | | — |
+| AndroidX Test runner / ext-junit / espresso | 1.7.0 / 1.3.0 / 3.7.0 | ext-junit + espresso in catalog since T-002 (template had 1.1.5 / 3.5.1) | T-002 (resolve + compile; instrumented tests not run) |
 | UI Automator | 2.4.1 | | — |
 | Robolectric | 4.18.1 | for Roborazzi | — |
 | Roborazzi | 1.81.0 | screenshot tests, ADR-0004 | — |
