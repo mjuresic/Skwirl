@@ -13,8 +13,7 @@ Single source of truth for status. Update in the same commit as each task. Statu
 ## Next
 
 Next: **T-003** (Spotless/ktlint) — or T-012 (wrapper) first; both exclusive. Parallel-safe docs: D-001, D-002, D-006.
-Owner action pending: add agy `permissions.allow` rules to `~/.gemini/antigravity-cli/settings.json` (keep existing
-`trustedWorkspaces`); Claude Code's classifier blocks agents from editing another agent's permission config.
+agy allow rules added by owner and verified (2026-12-07).
 Parallel-safe docs tasks in solo mode meanwhile: D-001, D-002 (Claude + Mobbin), D-006.
 
 ## Environment facts (verified 2026-12-07)
@@ -36,7 +35,7 @@ Parallel-safe docs tasks in solo mode meanwhile: D-001, D-002 (Claude + Mobbin),
 | B-5 | No Lottie MCP configured | D-004 | native Compose motion |
 | B-6 | No Git remote / `gh` CLI | T-011 CI execution | local equivalent command; CI unverified |
 | B-7 | No API 33 system image / physical device | W-015 min-API run, Q-002 | install image; benchmarks marked pending |
-| B-8 | agy headless cannot run git/gradle or read files outside cwd without global `permissions.allow` rules | agy as writer | agy used for read-only roles with inlined context; owner may approve scoped allow rules later |
+| B-8 | ~~agy writer permissions~~ resolved: owner added scoped allow rules; still no curl / out-of-cwd reads | — | inline data in briefs |
 | B-9 | ~~Android CLI update~~ done (1.1.17123800); telemetry still on unless `--no-metrics` is passed | — | always pass `--no-metrics` |
 | B-10 | No programmatic quota for any provider (interactive `/status`/`/usage` only) | provider selection | manual selection by owner |
 

@@ -153,7 +153,7 @@ the task · enabling any provider auth or billing change. The lead asks with `.a
 | Capability | Claude Code | Codex CLI | Antigravity `agy` |
 |---|---|---|---|
 | Installed here | yes 2.1.332, subscription verified | yes 0.174.0, ChatGPT auth verified | yes 1.5.25, Google OAuth verified |
-| Validated roles | all | all (workers don't commit) | read-only roles (review, research) with **inlined** context; writer use needs owner-approved allow rules |
+| Validated roles | all | all (workers don't commit) | all; allow rules: `git status`, `git diff`, `./gradlew …` only; review briefs inline context |
 | Subscription auth | Claude plan login | ChatGPT sign-in, `forced_login_method="chatgpt"` | Google OAuth personal (AI Pro/Ultra) |
 | Headless JSON / schema | `-p --output-format json --json-schema` | `exec --json --output-schema -o` | `-p --output-format json --json-schema` |
 | Read-only mode | `--permission-mode plan` + allowedTools | `-s read-only` | `--mode plan` (no explicit read-only documented) |

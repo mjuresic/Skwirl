@@ -56,8 +56,9 @@ providers:
     constraints: >-
       Headless auto-denies any tool needing permission (command, write_file, read_file outside cwd) and still exits 0 with an
       empty response — treat "auto-denied" on stderr as failure. Reviewers: inline diff/spec in the brief (no file reads).
-      Writers (accept-edits --sandbox) can write files in the worktree but cannot run git/./gradlew without scoped
-      permissions.allow rules in ~/.gemini/antigravity-cli/settings.json (owner decision; not added).
+      Owner added permissions.allow [command(git status), command(git diff), command(regex:^\./gradlew( .*)?$)] on
+      2026-12-07 — verified: those run; git add and plan-mode write_file still auto-denied. Writers can now build/test;
+      the lead still commits. Other commands (curl, etc.) remain denied: put needed data in the brief.
     auth: "Google OAuth personal (oauth-personal) with Google AI Pro/Ultra; no GEMINI_API_KEY, no modelProvider override"
     forbid_env: [GEMINI_API_KEY, GOOGLE_API_KEY, AGY_ADC_AUTH]
     headless: 'agy -p "$(cat BRIEF)" --output-format json --json-schema .agents/templates/result.schema.json --print-timeout 30m < /dev/null'
