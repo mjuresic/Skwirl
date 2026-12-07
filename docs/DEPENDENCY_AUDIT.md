@@ -7,7 +7,9 @@ and tests with it. Update the **Verified in** column with the task ID and real r
 
 **T-002 note (2026-12-07):** in the T-002 run, outbound HTTP (curl/WebFetch) wasn't permitted, so nothing was re-read from
 maven-metadata. The "latest stable" values below are from this audit, made the same day. Gradle resolved every T-002
-catalog version successfully. The build lint reported that Gradle 9.9.3 is newer than the 9.6.0 wrapper. That isn't
+catalog version successfully. **Lead re-verification (same day):** live maven-metadata confirmed AGP 9.5.3, Compose BOM
+2026.12.00, core-ktx 1.19.1, activity-compose 1.13.0, lifecycle 2.11.1, androidx.test ext-junit 1.3.0, espresso-core 3.7.0
+and Kotlin 2.5.0 as latest stable. The build lint reported that Gradle 9.9.3 is newer than the 9.6.0 wrapper. That isn't
 re-verified and needs a follow-up task.
 
 ## Installed environment (observed)
@@ -26,7 +28,7 @@ re-verified and needs a follow-up task.
 | Artifact | Template | Latest stable 2026-12-07 | Notes | Verified in |
 |---|---|---|---|---|
 | AGP `com.android.tools.build:gradle` | 9.5.3 | 9.5.3 | AGP 9 built-in Kotlin; POM bundles KGP 2.2.10 | T-002 ✅ |
-| Kotlin (KGP / compose / serialization plugins) | 2.2.10 | 2.5.0 | KGP aligned to 2.5.0 via root `kotlin-compose` plugin (`buildEnvironment`: `2.2.10 -> 2.5.0`), ADR-0001 | T-002 ✅ build+test+lint |
+| Kotlin (KGP / compose / serialization plugins) | 2.2.10 | 2.5.0 | KGP aligned to 2.5.0 via root `kotlin-compose` plugin (`buildEnvironment`: `2.2.10 -> 2.5.0`), ADR-0001 | T-002 ✅ KGP + Compose compiler (build+test+lint); serialization plugin not yet applied — verify when first used |
 | KSP | — | 2.3.15 | KSP2 versioning decoupled from Kotlin | — |
 | compileSdk / targetSdk | 37 / 37 | 37.1 / 37 | Both final (`source.properties`: empty CodeName, PreviewSdkInt=0). compileSdk 37.1 required by Compose 1.13.1 AAR metadata | T-002 ✅ |
 | JVM bytecode / toolchain | 11 / none | 17 / `jvmToolchain(17)` | ADR-0001 | T-002 ✅ |
