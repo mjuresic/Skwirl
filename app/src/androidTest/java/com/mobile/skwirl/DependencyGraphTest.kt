@@ -1,5 +1,6 @@
 package com.mobile.skwirl
 
+import android.os.StrictMode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mobile.skwirl.core.data.di.ApplicationScope
 import com.mobile.skwirl.core.data.di.DefaultDispatcher
@@ -12,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -65,7 +67,20 @@ class DependencyGraphTest {
     }
 
     @Test
-    fun debugBuildContributesTheStrictModeStartupTask() {
-        assertEquals(1, startupTasks.size)
+    fun debugStartupTasksInstallStrictModePolicies() {
+        val previousThread = StrictMode.getThreadPolicy()
+        val previousVm = StrictMode.getVmPolicy()
+        try {
+            StrictMode.setThreadPolicy(StrictMode.ThreadPolicy.LAX)
+            StrictMode.setVmPolicy(StrictMode.VmPolicy.LAX)
+
+            startupTasks.forEach { it.run() }
+
+            assertNotEquals(StrictMode.ThreadPolicy.LAX.toString(), StrictMode.getThreadPolicy().toString())
+            assertNotEquals(StrictMode.VmPolicy.LAX.toString(), StrictMode.getVmPolicy().toString())
+        } finally {
+            StrictMode.setThreadPolicy(previousThread)
+            StrictMode.setVmPolicy(previousVm)
+        }
     }
 }
