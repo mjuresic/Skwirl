@@ -44,7 +44,7 @@ was completed in T-012 (verified against `services.gradle.org`, wrapper upgraded
 | Room | — | 2.8.5 | KSP | — |
 | DataStore | — | 1.3.0 | | — |
 | WorkManager | — | 2.12.0 | only if genuinely deferrable work exists | — |
-| kotlinx-coroutines | — | 1.11.0 | | — |
+| kotlinx-coroutines (BOM, `-test`) | — | 1.11.0 | BOM constrains the app runtime too; without it the app resolved 1.9.0 transitively while unit tests ran 1.11.0 | T-006 ✅ (unit tests; release assemble) |
 | kotlinx-serialization-json | — | 1.13.0 | | — |
 | Retrofit | — | 3.0.0 | | — |
 | OkHttp (+ mockwebserver) | — | 5.5.1 | | — |
@@ -64,11 +64,11 @@ was completed in T-012 (verified against `services.gradle.org`, wrapper upgraded
 | Detekt `dev.detekt` 2.x | **none** (2.0.0-alpha.7 newest) | Alpha only → not allowed by default; see ADR-0005 | — |
 | Compose rules `io.nlopez.compose.rules:ktlint` | 0.6.10 | via Spotless | T-003 ✅ |
 | Compose rules `io.nlopez.compose.rules:detekt` | 0.6.10 | **Pinned to 0.4.28**: last release for Detekt 1.x; 0.5+ targets 2.x alpha and is silently ignored by 1.x | T-005 ✅ (0.4.28) |
-| Kover | 0.9.11 | | — |
-| JUnit 4 | 4.13.2 | | T-002 ✅ |
-| Turbine | 1.2.1 | | — |
-| Truth | 1.4.5 | optional | — |
-| AndroidX Test runner / ext-junit / espresso | 1.7.0 / 1.3.0 / 3.7.0 | ext-junit + espresso in catalog since T-002 (template had 1.1.5 / 3.5.1) | T-002 (resolve + compile; instrumented tests not run) |
+| Kover `org.jetbrains.kotlinx.kover` | 0.9.11 | AGP 9 supported since 0.9.4/0.9.5. Its report tasks call the deprecated `Task.getAnt()` (removal in Gradle 10) | T-006 ✅ (XML + HTML, AGP 9.5.3 built-in Kotlin) |
+| JUnit 4 | 4.13.2 | | T-002 ✅, T-006 ✅ |
+| Turbine `app.cash.turbine:turbine` | 1.2.1 | | T-006 ✅ |
+| Truth | 1.4.5 | optional; not adopted in T-006, JUnit assertions suffice | — |
+| AndroidX Test core / runner / ext-junit / espresso | 1.7.0 / 1.7.0 / 1.3.0 / 3.7.0 | ext-junit + espresso in catalog since T-002 (template had 1.1.5 / 3.5.1); core + runner added in T-006. 1.8.0 / 1.4.0 / 3.8.0 lines are alpha only | T-006 ✅ (instrumented launch smoke test 1/1 on Pixel_7_Pro AVD, Android 17; API 33 not tested) |
 | UI Automator | 2.4.1 | | — |
 | Robolectric | 4.18.1 | for Roborazzi | — |
 | Roborazzi | 1.81.0 | screenshot tests, ADR-0004 | — |
@@ -77,6 +77,17 @@ was completed in T-012 (verified against `services.gradle.org`, wrapper upgraded
 | Benchmark macro / baselineprofile plugin | 1.5.0 / 1.5.0 | | — |
 | profileinstaller | 1.4.1 | | — |
 | LeakCanary | 2.14 | debug only | — |
+
+**T-006 re-verification (2026-12-07)**, `maven-metadata.xml` read for each:
+- `https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-test/maven-metadata.xml` → 1.11.0
+- `https://repo1.maven.org/maven2/app/cash/turbine/turbine/maven-metadata.xml` → 1.2.1
+- `https://plugins.gradle.org/m2/org/jetbrains/kotlinx/kover/org.jetbrains.kotlinx.kover.gradle.plugin/maven-metadata.xml` → 0.9.11
+  (changelog: `https://raw.githubusercontent.com/Kotlin/kotlinx-kover/main/CHANGELOG.md`)
+- `https://dl.google.com/android/maven2/androidx/test/{core,runner}/maven-metadata.xml` → 1.7.0;
+  `.../test/ext/junit/` → 1.3.0; `.../test/espresso/espresso-core/` → 3.7.0
+- `https://dl.google.com/android/maven2/androidx/compose/compose-bom/maven-metadata.xml` → 2026.12.00 (Compose UI test)
+- `https://repo1.maven.org/maven2/junit/junit/maven-metadata.xml` → 4.13.2;
+  `https://repo1.maven.org/maven2/com/google/truth/truth/maven-metadata.xml` → 1.4.5
 
 ## Firebase (P0 observability, ADR-0006)
 
