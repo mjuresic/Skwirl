@@ -5,20 +5,15 @@ Single source of truth for status. Update in the same commit as each task. Statu
 
 ## Current state — 2026-12-07 (end of CLI-lead session)
 
-- Phase: M00-B complete (squad validated); M0 foundation in progress: **T-001, T-002, T-012, T-003, T-004 done**. No app features yet.
-- Git: local `main` (T-004 merged in `f24f779`; PROGRESS commit on top), working tree clean, no other branches or worktrees, **no remote, nothing pushed**.
+- Phase: M00-B complete (squad validated); M0 foundation in progress: **T-001…T-005, T-012, D-001, D-002, D-006 done**. No app features yet.
+- Git: local `main` (latest integration: T-005 + D-001 fast-forwarded, 8ded4a7; PROGRESS commit on top), working tree clean, no other branches or worktrees, **no remote, nothing pushed**.
 - Gates: Squad gate closed · P0 open · P1 locked · P2/P3 locked.
 - Orchestrator: **T3 Code is the preferred orchestrator** (owner decision 2026-12-07, ADR-0007 addendum 2); CLI workflow is
   fallback only. T-004 completed as the first native T3 pilot (success).
 
 ## Next eligible tasks (dependencies done)
 
-| Task | Kind | Concurrency | Suggested assignment |
-|---|---|---|---|
-| T-005 Detekt compatibility spike | build/spike | **exclusive**, after or before T-004, never parallel with it | writer Claude (needs network); may need owner decision on Detekt 2.x alpha |
-| D-001 RainViewer research | docs | parallel-safe | researcher agy or Claude (web access) |
-
-Then: T-006 (needs T-005) → T-007 → … per `docs/PLAN.md`. D-003 needs D-001 + D-002.
+Now: **T-006** (exclusive build) + **D-003** (docs) in progress. Then: T-007 (after T-006) and W-001 (after T-007), per `docs/PLAN.md`. Critical path to the first weather screen: T-007 → T-008, W-001 → W-002 → W-004 → W-005, D-003 → W-006 → W-007 → W-008 → W-009.
 
 ## Environment facts (verified 2026-12-07)
 
@@ -77,17 +72,17 @@ progress text.
 | T-002 | done (2026-12-07) | Squad run: writer claude-opus-5-5 (headless worktree), reviewer codex gpt-6.2-astra high → approve (2 doc nits fixed). Kotlin 2.5.0 (KGP 2.2.10 -> 2.5.0 via root compose plugin), JVM 17 toolchain, Compose BOM 2026.12.00, compileSdk 37.1/target 37/min 33. Lead on main after merge c616bc5: `clean assembleDebug assembleRelease testDebugUnitTest lintDebug` → BUILD SUCCESSFUL. Live Maven metadata matches catalog. Side effect: SDK platform 37.1 auto-installed. |
 | T-003 | done (2026-12-07) | Squad run: writer antigravity gemini-4-neon-medium, reviewer claude-opus-5-5 (read-only) → approve; review fixes committed (explicit `.agents/**` exclude, IDE trailing-comma hints, ADR/audit wording). Tooling commit builds alone (spotlessCheck fails there as intended); after style commit all green. Lead on main after merge e030216: `spotlessCheck clean assembleDebug assembleRelease testDebugUnitTest lintDebug` → BUILD SUCCESSFUL. Deviation: Spotless targets Kotlin + KTS only (no XML/Markdown) — recorded in ADR-0005. |
 | T-004 | done (2026-12-07) | T3 pilot (orchestrator t3code). Writer antigravity gemini-4-neon high (`delegate_task` isolation=worktree, `~/.t3/worktrees/Skwirl/…`); worker discovered 9/9 skills incl. `android-cli`, `agp-9-upgrade`. Main HEAD unchanged (278a24d) and clean during worker + review. Lead in worktree: `spotlessCheck clean :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest` → exit 0, SARIF 0 results, no baseline; probe unused string → `Error … [UnusedResources]`, reverted. Review codex gpt-6.2-astra (shared checkout, read-only) → approve, 0 findings, reran lint itself. Owner approved merge; on main after merge f24f779 same command → exit 0. `config/lint/lint.xml`: 3 version-update checks informational with rationale. |
-| T-005 | in-progress (orchestrator: t3code; writer claude claude-sonnet-5-5; reviewer codex; 2026-12-07; restarted after lead-thread stop, no prior edits) | |
-| T-006 | todo | |
+| T-005 | done (2026-12-07) | T3: writer claude-sonnet-5-5 (worktree) → **Detekt 1.23.8 adopted syntax-only** (`./gradlew detekt`), compose rules 0.4.28, `config/detekt/detekt.yml`, no baseline; type resolution unsupported (no detektMain; Kotlin 2.5 metadata errors), `jdkHome` unset to avoid JDK 25 version-parse crash; evidence in ADR-0005 (Accepted). Lead: removed worker probe file; planted empty generic catch → EmptyCatchBlock/TooGenericExceptionCaught fail. Review codex gpt-6.2-astra → request_changes (1 major: global MagicNumber property exemption) → lead scoped it to `Color.kt` file-level suppression; palette passes, unrelated magic number fails. Full gate on main after fast-forward 8df2ca7: `spotlessCheck clean detekt :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest` → exit 0. Known: Detekt plugin reintroduces Gradle 10/11 deprecation warnings → T-013. |
+| T-006 | in-progress (orchestrator: t3code; writer claude-sonnet-5-5; reviewer codex; 2026-12-07) | |
 | T-007 | todo | |
 | T-008 | todo | |
 | T-009 | todo | |
 | T-010 | todo | |
 | T-011 | todo | |
 | T-012 | done (2026-12-07) | Squad run: writer antigravity gemini-4-neon-high (first agy writer task), reviewer codex gpt-6.1-sol → approve (1 doc nit fixed). Wrapper 9.6.0 → 9.9.3, generated by Gradle, dist SHA-256 pinned, jar SHA-256 = official 621008af…. Lead on main after merge c5a5708: `./gradlew --version` 9.9.3; `clean assembleDebug assembleRelease testDebugUnitTest lintDebug` → BUILD SUCCESSFUL; no deprecations; config cache reused. |
-| D-001 | todo | queued: starts when a worker slot frees (needs main with D-002) |
+| D-001 | done (2026-12-07) | T3: writer claude-sonnet-5-5 (worktree, web fetch) → RainViewer section in `docs/DESIGN_RESEARCH.md`: 14 observations with URL/date/adopt-reject, API terms table (rate-limit statements conflict; nowcast discontinued; P3 radar = observed only), 5 dashboard takeaways; 14 pages fetched. Light review codex gpt-6.1-sol → approve, 0 findings (live spot-checks agree). Fast-forwarded 8ded4a7. |
 | D-002 | done (2026-12-07) | T3: writer claude-sonnet-5-5 (worktree) made 15 real Mobbin calls (`mcp__claude_ai_Mobbin__search_screens` ×14, `search_flows` ×1; no writes to Mobbin); `docs/DESIGN_RESEARCH.md` 9 areas, 38 citations cross-checked against tool output; light review codex gpt-6.1-sol → approve, 0 findings. Fast-forwarded to ab2e504 with owner approval. Limits: iOS/web references only (Android via M3), no stale-cache/skeleton examples, Trip Guard not covered (→ D-003). |
-| D-003 | todo | |
+| D-003 | in-progress (orchestrator: t3code; writer claude-sonnet-5-5; reviewer codex; 2026-12-07) | |
 | D-004 | todo | P2 |
 | D-005 | todo | needs B-2 |
 | D-006 | done (2026-12-07) | T3: writer antigravity gemini-4-neon medium (worktree) → `docs/ACCESSIBILITY.md` (targets, per-component Compose checklist, test methods, matrix, empty findings log, untested AT, CUJ 6 script; no tests claimed). Light review codex gpt-6.1-sol → approve, 2 minor + 1 nit fixed by lead (3571e2f). Fast-forwarded with owner approval; AGENTS.md now points to the checklist. |
