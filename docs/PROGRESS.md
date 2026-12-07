@@ -8,8 +8,8 @@ Single source of truth for status. Update in the same commit as each task. Statu
 - Phase: M00-B complete (squad validated); M0 foundation in progress: **T-001, T-002, T-012, T-003 done**. No app features yet.
 - Git: local `main` (T-003 merged in `e030216`; this handoff commit on top), working tree clean, no other branches or worktrees, **no remote, nothing pushed**.
 - Gates: Squad gate closed · P0 open · P1 locked · P2/P3 locked.
-- Orchestrator: **cli-lead released all tasks**; owner is migrating squad coordination to **T3 Code** (follow
-  `docs/T3CODE_INTEGRATION.md`; claim each task in this file before starting). No task is in progress.
+- Orchestrator: **T3 Code is the preferred orchestrator** (owner decision 2026-12-07, ADR-0007 addendum 2); CLI workflow is
+  fallback only. **T-004 claimed by t3code** as the first native T3 pilot.
 
 ## Next eligible tasks (dependencies done)
 
@@ -31,7 +31,7 @@ Then: T-006 (needs T-004 + T-005) → T-007 → … per `docs/PLAN.md`. D-003 ne
   :app:testDebugUnitTest :app:lintDebug` → **BUILD SUCCESSFUL (106 tasks)**; no secrets tracked.
 - CLIs: Claude Code 2.1.332 (claude.ai login), Codex 0.174.0 (ChatGPT login, `forced_login_method`), agy 1.5.25 (Google OAuth,
   allow rules: `git status`, `git diff`, `./gradlew …`), Android CLI 1.1.17123800, T3 Code (Beta) 0.1.13 (`t3` CLI).
-- MCP: Mobbin (Claude only, verified). Lottie: official LottieFiles MCP exists, not added (D-004).
+- MCP: Mobbin (claude.ai connector `mcp__claude_ai_Mobbin__*`, Claude only, verified again in T3). Lottie: official LottieFiles MCP exists, not added (D-004).
 - Emulator AVD `Pixel_7_Pro` (API 37 only). No API 33 image, no physical device. `adb` at `$ANDROID_HOME/platform-tools/adb`.
 - Quota: `agy usage --json` headless; Claude/Codex interactive or T3 Usage view.
 
@@ -78,7 +78,7 @@ progress text.
 | T-001 | done (2026-12-07) | `git log`: template import → gitignore hardening → SPEC → planning docs. Secrets check: none tracked. `./gradlew :app:assembleDebug :app:testDebugUnitTest` → BUILD SUCCESSFUL. `git diff --check` flags only pre-existing template whitespace (gradlew.bat CRLF, settings.gradle.kts, libs.versions.toml) and SPEC.md Markdown line breaks — left intact; template whitespace for T-003. |
 | T-002 | done (2026-12-07) | Squad run: writer claude-opus-5-5 (headless worktree), reviewer codex gpt-6.2-astra high → approve (2 doc nits fixed). Kotlin 2.5.0 (KGP 2.2.10 -> 2.5.0 via root compose plugin), JVM 17 toolchain, Compose BOM 2026.12.00, compileSdk 37.1/target 37/min 33. Lead on main after merge c616bc5: `clean assembleDebug assembleRelease testDebugUnitTest lintDebug` → BUILD SUCCESSFUL. Live Maven metadata matches catalog. Side effect: SDK platform 37.1 auto-installed. |
 | T-003 | done (2026-12-07) | Squad run: writer antigravity gemini-4-neon-medium, reviewer claude-opus-5-5 (read-only) → approve; review fixes committed (explicit `.agents/**` exclude, IDE trailing-comma hints, ADR/audit wording). Tooling commit builds alone (spotlessCheck fails there as intended); after style commit all green. Lead on main after merge e030216: `spotlessCheck clean assembleDebug assembleRelease testDebugUnitTest lintDebug` → BUILD SUCCESSFUL. Deviation: Spotless targets Kotlin + KTS only (no XML/Markdown) — recorded in ADR-0005. |
-| T-004 | todo | |
+| T-004 | in-progress (orchestrator: t3code; writer antigravity gemini-4-neon; reviewer codex gpt-6.2-astra; 2026-12-07) | first native T3 pilot |
 | T-005 | todo | |
 | T-006 | todo | |
 | T-007 | todo | |
@@ -117,6 +117,11 @@ Expand a range row into individual rows when its first task starts.
 - 2026-12-07 — Workers never stage/commit; the lead commits verified changes with an `Implemented-by:` trailer (S-006 finding).
 - 2026-12-07 — Codex workers run with `--ignore-user-config` so the owner's desktop plugins (Slack, Calendar, browser, computer use) and memories never load in Skwirl runs; `forced_login_method` passed with `-c`.
 
+- 2026-12-07 — T3 audit: delegate_task (Claude/Codex/Antigravity) verified; Mobbin verified; emulator boot + screenshot via T3
+  device tools verified; Lottie unavailable. Owner confirmed subscription sign-in for all three providers, `DO_NOT_TRACK=1`,
+  Auto-accept edits, local-branch worktrees. Codex T3 launch args (`--ignore-user-config`) broke Codex in T3 → withdrawn; do not reintroduce.
+- 2026-12-07 — T3 Code adopted as preferred orchestrator; CLI workflow is fallback only; no T3 Workflow scripts yet (ADR-0007 addendum 2).
+
 ## Handoff notes
 
 - Planning session (Claude Code, 2026-12-07): created AGENTS/CLAUDE/GEMINI.md, PLAN, PROGRESS, DEPENDENCY_AUDIT, ADR 0001–0006,
@@ -132,10 +137,8 @@ Expand a range row into individual rows when its first task starts.
 
 ## Handoff — for the next orchestrator (T3 Code or CLI)
 
-1. **Before the first T3 task** (owner, in T3 settings; see `docs/T3CODE_INTEGRATION.md`): set Skwirl's default permission
-   to Auto-accept edits (not Full access); add Codex launch args `--ignore-user-config -c forced_login_method="chatgpt"`;
-   `DO_NOT_TRACK=1`; never use push/PR/merge buttons without approval; keep agent credits; no T3 Workflow scripts.
-   Verify in T3: a Mobbin search from a Claude thread; a Codex thread lists `.agents/skills`; Codex launch args applied.
+1. T3 settings confirmed by owner 2026-12-07 (see `docs/T3CODE_INTEGRATION.md`). No Codex launch args in T3. Never use
+   push/PR/merge buttons without approval; keep agent credits; no T3 Workflow scripts yet.
 2. **Claim** the task in this file (`in-progress (orchestrator: t3code; writer …; reviewer …; date)`) before any worker starts.
 3. **Pending owner decisions:** T3 adoption (ADR-0007 addendum); Detekt 2.x alpha use if 1.23.8 fails (T-005); mascot artwork
    (B-2); Git remote for CI (T-011, B-6); install an API 33 emulator image (B-7); Mapbox/Firebase credentials later (B-3, B-4).

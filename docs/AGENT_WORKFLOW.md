@@ -1,9 +1,10 @@
 # Agent workflow — Skwirl engineering squad
 
 Operating manual for running Skwirl with Claude Code, Codex CLI and Antigravity CLI (`agy`) on **subscriptions only**.
-T3 Code is the preferred orchestration candidate under evaluation: see `docs/T3CODE_INTEGRATION.md`; this CLI workflow is the
-validated fallback. One orchestrator per task/worktree.
-Decision record: ADR-0007. Configuration: `.agents/config.yaml`. Status: **proposed — not yet validated** (see §9).
+**T3 Code is the preferred orchestrator** (`docs/T3CODE_INTEGRATION.md`). This CLI workflow is the validated **fallback
+only**, used when T3 is unavailable. One orchestrator per task/worktree. The Codex `--ignore-user-config` flags below apply to
+direct CLI runs only; never add them as T3 launch arguments.
+Decision record: ADR-0007. Configuration: `.agents/config.yaml`. Status: validated 2026-12-07 (S-001…S-008, see §9).
 
 ## 1. Model in one paragraph
 
@@ -147,7 +148,8 @@ the task · enabling any provider auth or billing change. The lead asks with `.a
 - **adb/emulator** from `$ANDROID_HOME` as fallback (adb not on PATH).
 - **Android Studio agent integration:** `android studio …` requires Android Studio Quail 2+ with the project open — verify
   version before relying on it.
-- **MCP:** Mobbin (Claude Code plugin; UI/UX role; verified S-003). Lottie: official hosted LottieFiles MCP exists
+- **MCP:** Mobbin (claude.ai connector, tools `mcp__claude_ai_Mobbin__*`; Claude only; UI/UX role; verified S-003 and
+  in T3 2026-12-07). Lottie: official hosted LottieFiles MCP exists
   (`claude mcp add --transport http lottiefiles https://mcp.lottiefiles.com/mcp`, OAuth) — added only in D-004 after owner approval.
 
 ## 8. Provider capability matrix (to be confirmed by S-001)

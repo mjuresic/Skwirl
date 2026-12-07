@@ -72,3 +72,9 @@ workflows, schemas and PROGRESS are kept unchanged; the CLI workflow stays the f
 task or worktree** (claim in PROGRESS + `OWNER` file). Guardrails (permission mode, Codex launch args, no push/PR without
 approval, keep agent credits, telemetry off, no T3 Workflow scripts) are in `docs/T3CODE_INTEGRATION.md`. Adoption beyond
 evaluation needs an owner decision recorded here.
+
+## Addendum 2 — T3 Code adopted as preferred orchestrator (2026-12-07)
+After the T3 capability audit the owner approved T3 Code as the **preferred orchestrator**; the CLI workflow is the fallback
+only. Dispatch uses T3's native `delegate_task` (worktree isolation for writers, a new task on a different provider for
+review). The Codex launch arguments from Addendum 1 (`--ignore-user-config …`) made Codex unavailable in T3 and are withdrawn
+for T3; provider auth stays as configured by the owner (subscriptions only). T-004 is the first native T3 pilot.

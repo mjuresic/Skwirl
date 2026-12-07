@@ -4,8 +4,9 @@ version: 1
 status: validated           # S-001..S-008 passed 2026-12-07; agy limited to read-only roles (see providers.antigravity.constraints)
 
 orchestrators:
-  active_default: cli-lead            # validated CLI workflow (docs/AGENT_WORKFLOW.md)
-  candidate: t3code                   # T3 Code (Beta) 0.1.13 under owner evaluation (docs/T3CODE_INTEGRATION.md)
+  active_default: t3code              # T3 Code, native delegate_task + worktree isolation (docs/T3CODE_INTEGRATION.md)
+  fallback: cli-lead                  # validated CLI workflow (docs/AGENT_WORKFLOW.md); only when T3 is unavailable
+  t3_codex_launch_args: none          # --ignore-user-config made Codex unavailable in T3; never add it there
   rule: one orchestrator per task/worktree; claim in PROGRESS + .agents/state/runs/<TASK>/OWNER
 
 execution:
