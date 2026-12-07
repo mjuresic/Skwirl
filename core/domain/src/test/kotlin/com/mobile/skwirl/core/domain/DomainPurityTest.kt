@@ -1,5 +1,7 @@
 package com.mobile.skwirl.core.domain
 
+import com.mobile.skwirl.core.domain.weather.WeatherCondition
+import com.mobile.skwirl.core.domain.weather.WeatherSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -10,8 +12,9 @@ import org.junit.Test
  */
 class DomainPurityTest {
     @Test
-    fun markerNamesTheDomainLayer() {
-        assertEquals("domain", DomainLayer.name)
+    fun domainTypesResolveWithoutFrameworkDependencies() {
+        assertEquals("open-meteo", WeatherSource.OpenMeteo.id)
+        assertEquals(WeatherCondition.Known.CLEAR_SKY, WeatherCondition.fromWmoCode(0))
     }
 
     @Test

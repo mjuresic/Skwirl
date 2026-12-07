@@ -45,7 +45,7 @@ was completed in T-012 (verified against `services.gradle.org`, wrapper upgraded
 | Room | — | 2.8.5 | KSP | — |
 | DataStore | — | 1.3.0 | | — |
 | WorkManager | — | 2.12.0 | only if genuinely deferrable work exists | — |
-| kotlinx-coroutines (BOM, `-test`) | — | 1.11.0 | BOM constrains the app runtime too; without it the app resolved 1.9.0 transitively while unit tests ran 1.11.0 | T-006 ✅ (unit tests; release assemble) |
+| kotlinx-coroutines (BOM, `-core`, `-test`) | — | 1.11.0 | BOM constrains the app runtime too; without it the app resolved 1.9.0 transitively while unit tests ran 1.11.0 | T-006 ✅ (unit tests; release assemble); W-001 ✅ (`-core` in `:core:domain`, `:core:domain:test` + `qualityCheck`) |
 | kotlinx-serialization-json | — | 1.13.0 | | — |
 | Retrofit | — | 3.0.0 | | — |
 | OkHttp (+ mockwebserver) | — | 5.5.1 | | — |

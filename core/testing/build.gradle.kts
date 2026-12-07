@@ -6,4 +6,7 @@ plugins {
 
 dependencies {
     api(project(":core:domain"))
+
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }
