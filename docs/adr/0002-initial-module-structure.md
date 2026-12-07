@@ -1,6 +1,6 @@
 # ADR-0002 — Initial module structure and layering
 
-**Status:** Proposed, finalised by T-007. **Date:** 2026-12-07
+**Status:** Accepted (T-007, with the deviations below). **Date:** 2026-12-07
 
 ## Context
 SPEC §4 suggests an end-state graph and warns against over-modularisation. Domain must stay pure Kotlin.
@@ -21,8 +21,28 @@ SPEC §4 suggests an end-state graph and warns against over-modularisation. Doma
 - Shared Gradle config in a small `build-logic` included build with 3–4 convention plugins (android-library,
   jvm-library, compose, hilt) because ≥5 modules share it. No plugin framework beyond that.
 
+Graph, rules and plugin table: [docs/ARCHITECTURE.md](../ARCHITECTURE.md).
+
+## As implemented in T-007 (deviations)
+- **Plugins:** `skwirl.android.application`, `skwirl.android.library`, `skwirl.android.compose`, `skwirl.jvm.library` and
+  `skwirl.quality` (Lint policy, Detekt, Kover variant, module `qualityCheck`). The application plugin and the separate
+  quality plugin were added so SDK levels and gates have one definition for `:app` and the libraries alike.
+- **No `skwirl.hilt` yet.** A plugin with nothing to apply would be dead configuration; T-008 adds it with Hilt/KSP.
+- **`:app` depends only on `:core:designsystem` and `:feature:weather`** for now; `:core:data`/`:core:domain` follow in
+  T-008 when Hilt binds implementations.
+- **`:core:testing` is Kotlin/JVM**, not Android: its fakes implement pure domain contracts and a JVM module keeps them
+  usable from `:core:domain` tests. Android-only test helpers (Compose rules) would get their own module if needed.
+- **JVM modules apply the standalone `com.android.lint` plugin** so Lint analyses them (and Android modules stop treating
+  `:core:domain` as an external jar).
+- **Coverage:** one merged root report (Kover `coverage` variant: `debug` for Android, `jvm` for Kotlin). `:core:testing`
+  is excluded because it holds test code.
+- `:core:domain` contains only a documented wiring marker (`DomainLayer`) plus a purity test until W-001.
+
 ## Alternatives rejected
-Single module (weak boundary enforcement for pure domain); per-use-case modules (ceremony, slower builds).
+Single module (weak boundary enforcement for pure domain); per-use-case modules (ceremony, slower builds);
+precompiled script plugins (catalog access needs workarounds; class plugins are as short here).
 
 ## Consequences
 Domain purity is compiler-enforced. Convention plugins add a little indirection; keep them small and documented.
+The convention plugins compile against AGP/KGP/Detekt/Kover `compileOnly` from the catalog; the root `apply false`
+declarations provide the runtime copies, so plugin versions change only in `libs.versions.toml`.

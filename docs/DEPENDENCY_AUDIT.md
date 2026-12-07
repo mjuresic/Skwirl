@@ -30,6 +30,7 @@ was completed in T-012 (verified against `services.gradle.org`, wrapper upgraded
 | AGP `com.android.tools.build:gradle` | 9.5.3 | 9.5.3 | AGP 9 built-in Kotlin; POM bundles KGP 2.2.10 | T-002 ✅ |
 | Gradle wrapper | 9.6.0 | 9.9.3 | `gradle-9.9.3-bin.zip`, distribution SHA-256 pinned, `validateDistributionUrl=true` (`services.gradle.org`, 2026-12-07) | T-012 ✅ (clean debug+release build, unit tests, lint `--warning-mode=all`, zero Gradle deprecation warnings, config cache reuse) |
 | Kotlin (KGP / compose / serialization plugins) | 2.2.10 | 2.5.0 | KGP aligned to 2.5.0 via root `kotlin-compose` plugin (`buildEnvironment`: `2.2.10 -> 2.5.0`), ADR-0001 | T-002 ✅ KGP + Compose compiler (build+test+lint); serialization plugin not yet applied — verify when first used |
+| Build-logic plugin APIs (T-007) | — | catalog versions | `compileOnly` in `build-logic`: `com.android.tools.build:gradle`, `kotlin-gradle-plugin`, `compose-compiler-gradle-plugin`, `detekt-gradle-plugin`, `kover-gradle-plugin`, all on the existing `agp`/`kotlin`/`detekt`/`kover` refs; `com.android.library`, `com.android.lint` (AGP artifact) and `org.jetbrains.kotlin.jvm` (KGP artifact) add no new versions. `buildEnvironment` still shows `kotlin-gradle-plugin:2.2.10 -> 2.5.0` | T-007 ✅ |
 | KSP | — | 2.3.15 | KSP2 versioning decoupled from Kotlin | — |
 | compileSdk / targetSdk | 37 / 37 | 37.1 / 37 | Both final (`source.properties`: empty CodeName, PreviewSdkInt=0). compileSdk 37.1 required by Compose 1.13.1 AAR metadata | T-002 ✅ |
 | JVM bytecode / toolchain | 11 / none | 17 / `jvmToolchain(17)` | ADR-0001 | T-002 ✅ |
@@ -64,7 +65,7 @@ was completed in T-012 (verified against `services.gradle.org`, wrapper upgraded
 | Detekt `dev.detekt` 2.x | **none** (2.0.0-alpha.7 newest) | Alpha only → not allowed by default; see ADR-0005 | — |
 | Compose rules `io.nlopez.compose.rules:ktlint` | 0.6.10 | via Spotless | T-003 ✅ |
 | Compose rules `io.nlopez.compose.rules:detekt` | 0.6.10 | **Pinned to 0.4.28**: last release for Detekt 1.x; 0.5+ targets 2.x alpha and is silently ignored by 1.x | T-005 ✅ (0.4.28) |
-| Kover `org.jetbrains.kotlinx.kover` | 0.9.11 | AGP 9 supported since 0.9.4/0.9.5. Its report tasks call the deprecated `Task.getAnt()` (removal in Gradle 10) | T-006 ✅ (XML + HTML, AGP 9.5.3 built-in Kotlin) |
+| Kover `org.jetbrains.kotlinx.kover` | 0.9.11 | AGP 9 supported since 0.9.4/0.9.5. Its report tasks call the deprecated `Task.getAnt()` (removal in Gradle 10) | T-006 ✅ (XML + HTML, AGP 9.5.3 built-in Kotlin); T-007 ✅ (merged root `coverage` variant over Android `debug` + Kotlin `jvm`) |
 | JUnit 4 | 4.13.2 | | T-002 ✅, T-006 ✅ |
 | Turbine `app.cash.turbine:turbine` | 1.2.1 | | T-006 ✅ |
 | Truth | 1.4.5 | optional; not adopted in T-006, JUnit assertions suffice | — |
