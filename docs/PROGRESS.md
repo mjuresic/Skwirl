@@ -5,7 +5,7 @@ Single source of truth for status. Update in the same commit as each task. Statu
 
 ## Current state — 2026-12-07 (end of CLI-lead session)
 
-- Phase: M00-B complete (squad validated); M0 foundation in progress: **T-001…T-007, T-012, D-001…D-003, D-006, W-001, W-006 done**. No app features yet.
+- Phase: M00-B complete (squad validated); M0 foundation in progress: **T-001…T-008, T-012, D-001…D-003, D-006, W-001, W-006 done**. No app features yet.
 - Git: local `main` (latest integration: T-005 + D-001 fast-forwarded, 8ded4a7; PROGRESS commit on top), working tree clean, no other branches or worktrees, **no remote, nothing pushed**.
 - Gates: Squad gate closed · P0 open · P1 locked · P2/P3 locked.
 - Orchestrator: **T3 Code is the preferred orchestrator** (owner decision 2026-12-07, ADR-0007 addendum 2); CLI workflow is
@@ -13,7 +13,7 @@ Single source of truth for status. Update in the same commit as each task. Statu
 
 ## Next eligible tasks (dependencies done)
 
-Now: **T-008** (Hilt, exclusive build) + **W-002** (Open-Meteo client, :core:data) in parallel. Then: T-008 (Hilt etc., exclusive build), W-002, per `docs/PLAN.md`. Critical path to the first weather screen: T-007 → T-008, W-001 → W-002 → W-004 → W-005, D-003 → W-006 → W-007 → W-008 → W-009.
+Now: **W-002** (Open-Meteo client) in review; T-008 done. Then: T-008 (Hilt etc., exclusive build), W-002, per `docs/PLAN.md`. Critical path to the first weather screen: T-007 → T-008, W-001 → W-002 → W-004 → W-005, D-003 → W-006 → W-007 → W-008 → W-009.
 
 ## Environment facts (verified 2026-12-07)
 
@@ -75,7 +75,7 @@ progress text.
 | T-005 | done (2026-12-07) | T3: writer claude-sonnet-5-5 (worktree) → **Detekt 1.23.8 adopted syntax-only** (`./gradlew detekt`), compose rules 0.4.28, `config/detekt/detekt.yml`, no baseline; type resolution unsupported (no detektMain; Kotlin 2.5 metadata errors), `jdkHome` unset to avoid JDK 25 version-parse crash; evidence in ADR-0005 (Accepted). Lead: removed worker probe file; planted empty generic catch → EmptyCatchBlock/TooGenericExceptionCaught fail. Review codex gpt-6.2-astra → request_changes (1 major: global MagicNumber property exemption) → lead scoped it to `Color.kt` file-level suppression; palette passes, unrelated magic number fails. Full gate on main after fast-forward 8df2ca7: `spotlessCheck clean detekt :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest` → exit 0. Known: Detekt plugin reintroduces Gradle 10/11 deprecation warnings → T-013. |
 | T-006 | done (2026-12-07) | T3: writer claude-sonnet-5-5 (worktree): coroutines-test 1.11.0, Turbine 1.2.1, AndroidX Test core/runner 1.7.0, Kover 0.9.11 (XML+HTML, no exclusions), root `qualityCheck`; JVM smoke test (runTest virtual time + Turbine) and MainActivity launch test (worker ran it on API 37 emulator: 1/1 pass); README quality gates. Review codex gpt-6.2-astra → request_changes (1 major: release lint missing; 1 minor: README generated-code note) → fixed by lead. On main after fast-forward 33c67a4: `clean qualityCheck :app:assembleRelease` → exit 0. Notes: coroutines BOM moves shipped runtime 1.9.0→1.11.0; coverage 0/63 lines (no production code under test yet); Kover adds a Gradle 10 deprecation (`Task.getAnt()`) → T-013/Gradle 10 planning. |
 | T-007 | done (2026-12-07) | T3: writer claude-opus-5-5 medium (worktree): `build-logic` (skwirl.android.application/library/compose, jvm.library, quality), modules `:core:domain` (JVM, stdlib only), `:core:data`, `:core:designsystem` (template theme moved), `:core:testing` (JVM), `:feature:weather`; root `qualityCheck` runs every module's lint (debug+release / JVM lint), detekt, tests + merged root Kover (`build/reports/kover/reportCoverage.xml`). Review codex gpt-6.2-astra high → approve, 1 minor (purity wording) fixed by lead. On main after fast-forward 5d95ca9: `clean qualityCheck assembleDebug` → exit 0. ADR-0002 Accepted (no Hilt plugin until T-008; :core:testing excluded from merged coverage). |
-| T-008 | in-progress (orchestrator: t3code; writer claude-sonnet-5-5 high; reviewer codex; 2026-12-07) | |
+| T-008 | done (2026-12-07) | T3: writer claude-sonnet-5-5 high (worktree): `skwirl.hilt` (Hilt 2.61 + KSP 2.3.15) on :app and :core:data; `SkwirlApplication`, `@AndroidEntryPoint` MainActivity; UTC `Clock`, `@IoDispatcher`/`@DefaultDispatcher`/`@ApplicationScope` in `:core:data` DI; StrictMode (debug source set) + LeakCanary 2.14 (debugImplementation); Hilt test runner. Hilt 2.61 fails on Kotlin 2.5 metadata → `kotlin-metadata-jvm` 2.5.0 constraint on ksp classpaths only (remove when google/dagger#5415 ships). Release APK: 0 LeakCanary / StrictMode-setup classes (apkanalyzer/dex). Review codex gpt-6.2-astra → request_changes (evidence-only major + 1 minor test) → lead: policy-behaviour test; on API 37 emulator instrumented 8/8 pass; cold launch of debug 91b549a → MainActivity displayed (+2s), 0 StrictMode lines in app process. On main after fast-forward 26acc6b: `clean qualityCheck assembleDebug assembleRelease` → exit 0. Not run: release APK launch (unsigned), API 33. |
 | T-009 | todo | |
 | T-010 | todo | |
 | T-011 | todo | |
@@ -128,6 +128,10 @@ Expand a range row into individual rows when its first task starts.
 
 - 2026-12-07 — Design decisions (D-003, owner-accepted): Skwirl brand palette (dynamic colour off); search reached via the
   place selector/saved places; stale banner 15 min current / 60 min forecast (adjustable), oldest displayed section drives it.
+
+- 2026-12-07 — Hilt 2.61 + Kotlin 2.5: `kotlin-metadata-jvm` 2.5.0 constraint on KSP processor classpaths (ADR-0002); remove once
+  Dagger supports Kotlin 2.5 metadata (google/dagger#5415). DI providers/qualifiers live in `:core:data` (`core.data.di`).
+- 2026-12-07 — Debug builds have two launcher activities (LeakCanary): launch with `--activity .MainActivity`.
 
 ## Handoff notes
 
