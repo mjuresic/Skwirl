@@ -27,7 +27,10 @@ time-dependent logic non-deterministic in tests.
    (`Forecast.hourlyByLocalDate`) uses `instant.atZone(place.timeZone).toLocalDate()`. On DST transition days this
    naturally yields 23 hourly entries on spring-forward days (e.g. `Europe/Zagreb` 2026-03-29, skipping non-existent
    `02:00`) and 25 hourly entries on fall-back days (e.g. `Europe/Zagreb` 2026-10-25, keeping both `02:00+02:00` and
-   `02:00+01:00`).
+   `02:00+01:00`). Day length calculations return `Duration` (`localCalendarDayDuration`) so fractional DST offsets
+   (such as `Australia/Lord_Howe`'s 30-minute transitions) are preserved without truncation. `Forecast.upcomingDaily`
+   filters to the half-open local date window `[today, today + maxDays)` so interior date gaps never pull past-horizon
+   rows into the window.
 4. **Current-hour bucket and next-24h window.**
    The current hour bucket starts at `clock.instant().atZone(place.timeZone).truncatedTo(ChronoUnit.HOURS).toInstant()`.
    Truncating the `ZonedDateTime` preserves the active `ZoneOffset` during DST overlaps and aligns properly in
@@ -43,7 +46,9 @@ time-dependent logic non-deterministic in tests.
    SPEC §5.3). Validity is the half-open interval `[retrievedAt, expiresAt)`: data is fresh while `now < expiresAt` and
    stale once `!now.isBefore(expiresAt)` (so age == 15 min / 60 min is stale). When `Forecast.current` is `null`,
    `isCurrentStale` is `false` and display staleness falls back to the 60-minute forecast expiry. Backward device clock
-   skew (`now < retrievedAt`) clamps computed `age` to `Duration.ZERO` and treats data as fresh.
+   skew (`now < retrievedAt`) clamps computed `age` to `Duration.ZERO` and treats data as fresh. `evaluateFreshness`
+   captures `clock.instant()` once and derives both staleness and the current hour bucket from that single instant;
+   `isBeyondCoverage` checks for an actual hourly entry at that bucket so interior gaps match `currentHourForecast`.
 
 ## Alternatives rejected
 - **Storing `LocalDateTime` without offset/zone:** ambiguous during fall-back DST overlaps and requires repeated zone

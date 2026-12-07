@@ -16,7 +16,7 @@ class WeatherConditionTest {
     )
 
     @Test
-    fun mapsAll28DocumentedOpenMeteoWmoCodes() {
+    fun mapsAll29DocumentedOpenMeteoWmoCodes() {
         assertEquals(WeatherCondition.Known.entries.size, EXPECTED_WMO_TABLE.size)
         for (row in EXPECTED_WMO_TABLE) {
             val mapped = WeatherCondition.fromWmoCode(row.code)
@@ -30,7 +30,7 @@ class WeatherConditionTest {
 
     @Test
     fun unrecognisedCodesMapToUnknownPreservingRawCode() {
-        val unknownCodes = listOf(-1, 4, 44, 49, 50, 58, 60, 68, 70, 78, 83, 84, 94, 97, 98, 100, Int.MAX_VALUE)
+        val unknownCodes = listOf(-1, 4, 44, 49, 50, 58, 60, 68, 70, 78, 83, 84, 94, 98, 100, Int.MAX_VALUE)
 
         for (code in unknownCodes) {
             val mapped = WeatherCondition.fromWmoCode(code)
@@ -235,15 +235,22 @@ class WeatherConditionTest {
                     95,
                     WeatherCondition.Known.THUNDERSTORM,
                     WeatherCategory.THUNDERSTORM,
-                    PrecipitationKind.RAIN,
-                    PrecipitationIntensity.MODERATE,
+                    PrecipitationKind.UNKNOWN,
+                    PrecipitationIntensity.UNKNOWN,
                 ),
                 ExpectedWmo(
                     96,
                     WeatherCondition.Known.THUNDERSTORM_WITH_SLIGHT_HAIL,
                     WeatherCategory.THUNDERSTORM,
                     PrecipitationKind.HAIL,
-                    PrecipitationIntensity.MODERATE,
+                    PrecipitationIntensity.LIGHT,
+                ),
+                ExpectedWmo(
+                    97,
+                    WeatherCondition.Known.HEAVY_THUNDERSTORM,
+                    WeatherCategory.THUNDERSTORM,
+                    PrecipitationKind.UNKNOWN,
+                    PrecipitationIntensity.HEAVY,
                 ),
                 ExpectedWmo(
                     99,

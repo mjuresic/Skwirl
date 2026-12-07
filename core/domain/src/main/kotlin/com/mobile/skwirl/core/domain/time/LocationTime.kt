@@ -31,14 +31,15 @@ fun Clock.currentLocalDate(zone: ZoneId): LocalDate = instant().toLocalDateIn(zo
 fun Clock.currentHourBucket(zone: ZoneId): Instant = instant().hourBucketStart(zone)
 
 /**
- * Returns the exact number of elapsed hours in the local calendar [date] for [zone] (23 on spring-forward DST days,
- * 25 on fall-back DST days, 24 on standard days).
+ * Returns the exact elapsed [Duration] of the local calendar [date] in [zone] (e.g. 23h on spring-forward DST days,
+ * 25h on fall-back DST days, 23h30m / 24h30m for 30-minute DST transitions such as `Australia/Lord_Howe`, and 24h on
+ * standard days).
  */
-fun localCalendarDayHours(
+fun localCalendarDayDuration(
     date: LocalDate,
     zone: ZoneId,
-): Long {
+): Duration {
     val start = date.atStartOfDay(zone).toInstant()
     val nextStart = date.plusDays(1).atStartOfDay(zone).toInstant()
-    return Duration.between(start, nextStart).toHours()
+    return Duration.between(start, nextStart)
 }

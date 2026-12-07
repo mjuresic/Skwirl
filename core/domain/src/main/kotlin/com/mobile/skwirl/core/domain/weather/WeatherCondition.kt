@@ -134,12 +134,23 @@ sealed interface WeatherCondition {
             PrecipitationKind.SNOW,
             PrecipitationIntensity.HEAVY,
         ),
-        THUNDERSTORM(WMO_THUNDERSTORM, WeatherCategory.THUNDERSTORM, PrecipitationKind.RAIN, PrecipitationIntensity.MODERATE),
+        THUNDERSTORM(
+            WMO_THUNDERSTORM,
+            WeatherCategory.THUNDERSTORM,
+            PrecipitationKind.UNKNOWN,
+            PrecipitationIntensity.UNKNOWN,
+        ),
         THUNDERSTORM_WITH_SLIGHT_HAIL(
             WMO_THUNDERSTORM_SLIGHT_HAIL,
             WeatherCategory.THUNDERSTORM,
             PrecipitationKind.HAIL,
-            PrecipitationIntensity.MODERATE,
+            PrecipitationIntensity.LIGHT,
+        ),
+        HEAVY_THUNDERSTORM(
+            WMO_HEAVY_THUNDERSTORM,
+            WeatherCategory.THUNDERSTORM,
+            PrecipitationKind.UNKNOWN,
+            PrecipitationIntensity.HEAVY,
         ),
         THUNDERSTORM_WITH_HEAVY_HAIL(
             WMO_THUNDERSTORM_HEAVY_HAIL,
@@ -185,6 +196,7 @@ sealed interface WeatherCondition {
         private const val WMO_HEAVY_SNOW_SHOWERS = 86
         private const val WMO_THUNDERSTORM = 95
         private const val WMO_THUNDERSTORM_SLIGHT_HAIL = 96
+        private const val WMO_HEAVY_THUNDERSTORM = 97
         private const val WMO_THUNDERSTORM_HEAVY_HAIL = 99
 
         private val byCode: Map<Int, Known> = Known.entries.associateBy { it.wmoCode }

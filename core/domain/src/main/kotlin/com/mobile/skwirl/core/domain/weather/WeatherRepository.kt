@@ -7,6 +7,10 @@ import kotlinx.coroutines.flow.Flow
 /**
  * Snapshot emitted by [WeatherRepository.observeForecast], combining cached forecast content, freshness evaluation,
  * in-flight refresh state, and any last refresh error so cached data remains usable on transient failures.
+ *
+ * Invariants:
+ * - [freshness] is non-null if and only if [forecast] is non-null.
+ * - Whenever [forecast] is non-null, `forecast.place == place`.
  */
 data class ForecastSnapshot(
     val place: Place,
@@ -19,6 +23,9 @@ data class ForecastSnapshot(
         require((forecast == null) == (freshness == null)) {
             "freshness must be present if and only if forecast is present"
         }
+        require(forecast == null || forecast.place == place) {
+            "Forecast place (${forecast?.place?.name}) must match snapshot place (${place.name})"
+        }
     }
 }
 
@@ -27,8 +34,17 @@ data class ForecastSnapshot(
  */
 interface WeatherRepository {
     /**
-     * Observes cached forecast snapshots for [place], emitting immediately when cached data exists together with
-     * freshness status, refresh progress, and any last refresh error.
+     * Observes forecast snapshots for [place].
+     *
+     * Emission contract:
+     * - **Cache hit:** emits the cached [Forecast] immediately with its [ForecastFreshness] evaluated at emission
+     *   time, plus `isRefreshing` / `lastError` reflecting any background refresh triggered by staleness policy.
+     * - **Cache miss:** emits an initial snapshot with `forecast = null`, `freshness = null`, and `isRefreshing = true`
+     *   (or `isRefreshing = false` with `lastError` if the initial load fails without cache), followed by updates as
+     *   cache writes or refresh attempts settle.
+     * - **Time-based expiry:** crossing [Forecast.currentExpiresAt] or [Forecast.forecastExpiresAt] due to the passage
+     *   of time alone does **not** trigger a new emission. Consumers rendering live staleness indicators or ticking
+     *   ages must re-evaluate [Forecast.evaluateFreshness] using their own injected [java.time.Clock].
      */
     fun observeForecast(place: Place): Flow<ForecastSnapshot>
 

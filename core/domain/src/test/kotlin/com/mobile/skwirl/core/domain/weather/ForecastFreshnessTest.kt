@@ -4,6 +4,7 @@ import com.mobile.skwirl.core.domain.place.Coordinates
 import com.mobile.skwirl.core.domain.place.Place
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -45,21 +46,7 @@ class ForecastFreshnessTest {
                 } else {
                     null
                 },
-            hourly =
-                (0 until 6).map { hour ->
-                    HourlyForecast(
-                        time = retrievedAt.plus(hour.toLong(), ChronoUnit.HOURS),
-                        temperature = Celsius(24.0),
-                        precipitationProbability = Percent(0),
-                        precipitation = Millimetres(0.0),
-                        rain = Millimetres(0.0),
-                        snowfall = Centimetres(0.0),
-                        visibility = Metres(10_000.0),
-                        windSpeed = KmPerHour(14.0),
-                        windGusts = KmPerHour(22.0),
-                        condition = WeatherCondition.Known.CLEAR_SKY,
-                    )
-                },
+            hourly = (0 until 6).map { hour -> sampleHourly(retrievedAt.plus(hour.toLong(), ChronoUnit.HOURS)) },
             daily = emptyList(),
             retrievedAt = retrievedAt,
         )
@@ -152,6 +139,44 @@ class ForecastFreshnessTest {
     }
 
     @Test
+    fun interiorHourlyGapReportsBeyondCoverageConsistentWithCurrentHourForecast() {
+        val t10 = Instant.parse("2026-06-15T10:00:00Z")
+        val t12 = Instant.parse("2026-06-15T12:00:00Z")
+        val gapped =
+            Forecast.create(
+                place = split,
+                source = WeatherSource.OpenMeteo,
+                retrievedAt = t10,
+                hourly = listOf(sampleHourly(t10), sampleHourly(t12)),
+            )
+
+        val gapClock = clockAt("2026-06-15T11:30:00Z")
+        assertNull(gapped.currentHourForecast(gapClock))
+        assertTrue(gapped.evaluateFreshness(gapClock).isBeyondCoverage)
+
+        assertFalse(gapped.evaluateFreshness(clockAt("2026-06-15T10:30:00Z")).isBeyondCoverage)
+        assertFalse(gapped.evaluateFreshness(clockAt("2026-06-15T12:30:00Z")).isBeyondCoverage)
+    }
+
+    @Test
+    fun evaluateFreshnessReadsClockOnceEvenAcrossHourBoundary() {
+        val forecast = forecastWithCurrent(includeCurrent = true)
+        val steppingClock =
+            SteppingClock(
+                listOf(
+                    Instant.parse("2026-06-15T17:59:59.999Z"),
+                    Instant.parse("2026-06-15T18:00:00.000Z"),
+                ),
+            )
+
+        val freshness = forecast.evaluateFreshness(steppingClock)
+
+        assertEquals(1, steppingClock.reads)
+        assertEquals(Instant.parse("2026-06-15T17:59:59.999Z"), freshness.evaluatedAt)
+        assertFalse(freshness.isBeyondCoverage)
+    }
+
+    @Test
     fun freshnessPolicyRejectsZeroOrNegativeDurations() {
         assertThrows(IllegalArgumentException::class.java) {
             FreshnessPolicy(currentMaxAge = Duration.ZERO)
@@ -161,5 +186,37 @@ class ForecastFreshnessTest {
         }
     }
 
+    private fun sampleHourly(time: Instant): HourlyForecast =
+        HourlyForecast(
+            time = time,
+            temperature = Celsius(24.0),
+            precipitationProbability = Percent(0),
+            precipitation = Millimetres(0.0),
+            rain = Millimetres(0.0),
+            snowfall = Centimetres(0.0),
+            visibility = Metres(10_000.0),
+            windSpeed = KmPerHour(14.0),
+            windGusts = KmPerHour(22.0),
+            condition = WeatherCondition.Known.CLEAR_SKY,
+        )
+
     private fun clockAt(isoInstant: String): Clock = Clock.fixed(Instant.parse(isoInstant), ZoneOffset.UTC)
+
+    private class SteppingClock(
+        private val instants: List<Instant>,
+        private val zoneId: ZoneId = ZoneOffset.UTC,
+    ) : Clock() {
+        var reads: Int = 0
+            private set
+
+        override fun getZone(): ZoneId = zoneId
+
+        override fun withZone(zone: ZoneId): Clock = SteppingClock(instants, zone)
+
+        override fun instant(): Instant {
+            val index = reads.coerceAtMost(instants.lastIndex)
+            reads++
+            return instants[index]
+        }
+    }
 }

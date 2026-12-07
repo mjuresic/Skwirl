@@ -3,12 +3,15 @@ package com.mobile.skwirl.core.domain.weather
 import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.time.currentHourBucket
 import com.mobile.skwirl.core.domain.time.currentLocalDate
+import com.mobile.skwirl.core.domain.time.hourBucketStart
 import com.mobile.skwirl.core.domain.time.toLocalDateIn
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+import java.util.Collections
+import java.util.Objects
 
 /**
  * Provider attribution metadata for a [Forecast].
@@ -97,28 +100,32 @@ data class ForecastCoverage(
 }
 
 /**
- * Immutable weather forecast for a [place] with explicit UTC retrieval/expiry instants and time-zone-aware helpers.
+ * Immutable weather forecast for a [place] with explicit UTC retrieval/expiry instants and defensive unmodifiable
+ * copies of [hourly] and [daily] on every construction path (including [copy] and [create]).
  *
  * Invariants:
  * - [hourly] is strictly ascending by UTC [HourlyForecast.time].
  * - [daily] is strictly ascending by location-local [DailyForecast.date].
  * - [currentExpiresAt] and [forecastExpiresAt] are not before [retrievedAt].
  */
-data class Forecast(
+class Forecast(
     val place: Place,
     val source: WeatherSource,
-    val current: CurrentConditions?,
-    val hourly: List<HourlyForecast>,
-    val daily: List<DailyForecast>,
     val retrievedAt: Instant,
     val currentExpiresAt: Instant,
     val forecastExpiresAt: Instant,
+    val current: CurrentConditions? = null,
+    hourly: List<HourlyForecast> = emptyList(),
+    daily: List<DailyForecast> = emptyList(),
 ) {
+    val hourly: List<HourlyForecast> = Collections.unmodifiableList(hourly.toList())
+    val daily: List<DailyForecast> = Collections.unmodifiableList(daily.toList())
+
     init {
-        require(hourly.zipWithNext().all { (previous, next) -> previous.time.isBefore(next.time) }) {
+        require(this.hourly.zipWithNext().all { (previous, next) -> previous.time.isBefore(next.time) }) {
             "Hourly forecast timestamps must be strictly ascending"
         }
-        require(daily.zipWithNext().all { (previous, next) -> previous.date.isBefore(next.date) }) {
+        require(this.daily.zipWithNext().all { (previous, next) -> previous.date.isBefore(next.date) }) {
             "Daily forecast dates must be strictly ascending"
         }
         require(!currentExpiresAt.isBefore(retrievedAt)) {
@@ -130,7 +137,10 @@ data class Forecast(
     }
 
     /**
-     * First and last UTC instant covered by [hourly], or `null` when [hourly] is empty.
+     * First and last UTC instant spanned by [hourly], or `null` when [hourly] is empty.
+     *
+     * Note: this describes the outer span; use [evaluateFreshness] or [currentHourForecast] to verify whether a
+     * specific hour bucket is populated (accounting for interior gaps).
      */
     val coverage: ForecastCoverage?
         get() =
@@ -159,7 +169,8 @@ data class Forecast(
      */
     fun currentHourForecast(clock: Clock): HourlyForecast? {
         val bucketStart = clock.currentHourBucket(place.timeZone)
-        return hourly.firstOrNull { it.time == bucketStart }
+        val index = hourly.binarySearch { it.time.compareTo(bucketStart) }
+        return if (index >= 0) hourly[index] else null
     }
 
     /**
@@ -169,17 +180,13 @@ data class Forecast(
     fun hourlyByLocalDate(): Map<LocalDate, List<HourlyForecast>> = hourly.groupBy { it.time.toLocalDateIn(place.timeZone) }
 
     /**
-     * Returns all [hourly] entries falling on the given location-local [date] in [Place.timeZone].
-     */
-    fun hourlyForLocalDate(date: LocalDate): List<HourlyForecast> = hourly.filter { it.time.toLocalDateIn(place.timeZone) == date }
-
-    /**
      * Maps [daily] entries by their location-local [LocalDate], preserving chronological order.
      */
     fun dailyByLocalDate(): Map<LocalDate, DailyForecast> = daily.associateBy { it.date }
 
     /**
-     * Returns up to [maxDays] daily entries starting from today in [Place.timeZone], dropping past local dates.
+     * Returns daily entries within the half-open location-local date window `[today, today + maxDays)`, dropping past
+     * local dates and never pulling entries past the horizon when interior dates are missing.
      */
     fun upcomingDaily(
         clock: Clock,
@@ -187,12 +194,17 @@ data class Forecast(
     ): List<DailyForecast> {
         require(maxDays > 0) { "maxDays must be positive, was $maxDays" }
         val today = clock.currentLocalDate(place.timeZone)
-        return daily.filter { !it.date.isBefore(today) }.take(maxDays)
+        val endExclusive = today.plusDays(maxDays.toLong())
+        return daily.filter { !it.date.isBefore(today) && it.date.isBefore(endExclusive) }
     }
 
     /**
-     * Evaluates freshness at [clock]. Uses stored expiry instants by default, or recalculates from [retrievedAt] when
-     * an explicit [policy] override is supplied. Validity is half-open `[retrievedAt, expiresAt)`.
+     * Evaluates freshness at a single instant captured from [clock]. Uses stored expiry instants by default, or
+     * recalculates from [retrievedAt] when an explicit [policy] override is supplied.
+     *
+     * - Validity is half-open `[retrievedAt, expiresAt)`.
+     * - [ForecastFreshness.isBeyondCoverage] checks for an actual [HourlyForecast] entry at the evaluated local hour
+     *   bucket (derived from the same single `now` read), so interior gaps also report `isBeyondCoverage = true`.
      */
     fun evaluateFreshness(
         clock: Clock,
@@ -203,17 +215,67 @@ data class Forecast(
         val effectiveForecastExpiry = policy?.forecastExpiresAt(retrievedAt) ?: forecastExpiresAt
         val rawAge = Duration.between(retrievedAt, now)
         val clampedAge = if (rawAge.isNegative) Duration.ZERO else rawAge
-        val bucketStart = clock.currentHourBucket(place.timeZone)
-        val currentCoverage = coverage
+        val bucketStart = now.hourBucketStart(place.timeZone)
+        val hasCurrentBucket = hourly.binarySearch { it.time.compareTo(bucketStart) } >= 0
 
         return ForecastFreshness(
             evaluatedAt = now,
             age = clampedAge,
             isCurrentStale = current != null && !now.isBefore(effectiveCurrentExpiry),
             isForecastStale = !now.isBefore(effectiveForecastExpiry),
-            isBeyondCoverage = currentCoverage == null || !currentCoverage.contains(bucketStart),
+            isBeyondCoverage = !hasCurrentBucket,
         )
     }
+
+    fun copy(
+        place: Place = this.place,
+        source: WeatherSource = this.source,
+        retrievedAt: Instant = this.retrievedAt,
+        currentExpiresAt: Instant = this.currentExpiresAt,
+        forecastExpiresAt: Instant = this.forecastExpiresAt,
+        current: CurrentConditions? = this.current,
+        hourly: List<HourlyForecast> = this.hourly,
+        daily: List<DailyForecast> = this.daily,
+    ): Forecast =
+        Forecast(
+            place = place,
+            source = source,
+            retrievedAt = retrievedAt,
+            currentExpiresAt = currentExpiresAt,
+            forecastExpiresAt = forecastExpiresAt,
+            current = current,
+            hourly = hourly,
+            daily = daily,
+        )
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is Forecast) return false
+        return place == other.place &&
+            source == other.source &&
+            current == other.current &&
+            hourly == other.hourly &&
+            daily == other.daily &&
+            retrievedAt == other.retrievedAt &&
+            currentExpiresAt == other.currentExpiresAt &&
+            forecastExpiresAt == other.forecastExpiresAt
+    }
+
+    override fun hashCode(): Int =
+        Objects.hash(
+            place,
+            source,
+            current,
+            hourly,
+            daily,
+            retrievedAt,
+            currentExpiresAt,
+            forecastExpiresAt,
+        )
+
+    override fun toString(): String =
+        "Forecast(place=$place, source=$source, current=$current, hourly=$hourly, daily=$daily, " +
+            "retrievedAt=$retrievedAt, currentExpiresAt=$currentExpiresAt, forecastExpiresAt=$forecastExpiresAt)"
 
     companion object {
         const val DEFAULT_HOURLY_WINDOW_HOURS: Int = 24
@@ -234,12 +296,12 @@ data class Forecast(
             Forecast(
                 place = place,
                 source = source,
-                current = current,
-                hourly = hourly,
-                daily = daily,
                 retrievedAt = retrievedAt,
                 currentExpiresAt = policy.currentExpiresAt(retrievedAt),
                 forecastExpiresAt = policy.forecastExpiresAt(retrievedAt),
+                current = current,
+                hourly = hourly,
+                daily = daily,
             )
     }
 }
