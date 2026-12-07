@@ -5,7 +5,7 @@ Single source of truth for status. Update in the same commit as each task. Statu
 
 ## Current state — 2026-12-07 (end of CLI-lead session)
 
-- Phase: M00-B complete (squad validated); M0 foundation in progress: **T-001…T-008, T-012, D-001…D-003, D-006, W-001, W-006 done**. No app features yet.
+- Phase: M00-B complete (squad validated); M0 foundation in progress: **T-001…T-008, T-012, D-001…D-003, D-006, W-001, W-002, W-006 done**. No app features yet.
 - Git: local `main` (latest integration: T-005 + D-001 fast-forwarded, 8ded4a7; PROGRESS commit on top), working tree clean, no other branches or worktrees, **no remote, nothing pushed**.
 - Gates: Squad gate closed · P0 open · P1 locked · P2/P3 locked.
 - Orchestrator: **T3 Code is the preferred orchestrator** (owner decision 2026-12-07, ADR-0007 addendum 2); CLI workflow is
@@ -13,7 +13,7 @@ Single source of truth for status. Update in the same commit as each task. Statu
 
 ## Next eligible tasks (dependencies done)
 
-Now: **W-002** (Open-Meteo client) in review; T-008 done. Then: T-008 (Hilt etc., exclusive build), W-002, per `docs/PLAN.md`. Critical path to the first weather screen: T-007 → T-008, W-001 → W-002 → W-004 → W-005, D-003 → W-006 → W-007 → W-008 → W-009.
+Now: **W-007** (app shell) in progress; next **W-004** (Room cache) → W-005 → W-008 → W-009; W-003 (geocoding) in parallel. Then: T-008 (Hilt etc., exclusive build), W-002, per `docs/PLAN.md`. Critical path to the first weather screen: T-007 → T-008, W-001 → W-002 → W-004 → W-005, D-003 → W-006 → W-007 → W-008 → W-009.
 
 ## Environment facts (verified 2026-12-07)
 
@@ -88,8 +88,9 @@ progress text.
 | D-006 | done (2026-12-07) | T3: writer antigravity gemini-4-neon medium (worktree) → `docs/ACCESSIBILITY.md` (targets, per-component Compose checklist, test methods, matrix, empty findings log, untested AT, CUJ 6 script; no tests claimed). Light review codex gpt-6.1-sol → approve, 2 minor + 1 nit fixed by lead (3571e2f). Fast-forwarded with owner approval; AGENTS.md now points to the checklist. |
 | W-001 | done (2026-12-07) | T3: writer antigravity gemini-4-neon high (worktree): pure-Kotlin weather/place model (typed units, nulls for missing), all 29 Open-Meteo WMO codes + Unknown, Forecast (immutable, FreshnessPolicy 15m/60m half-open, interior-gap coverage, single clock read), next-24h/local-day helpers, WeatherError/DomainResult, WeatherRepository/PlaceSearchRepository contracts (emission contract in KDoc), fakes + MutableClock in :core:testing; ADR-0008 time handling. Review codex gpt-6.2-astra: round 1 request_changes (3 major, 4 minor) → writer repair; round 2 all fixed + 1 minor (WMO 97 intensity) fixed by lead. 41 tests (Zagreb DST 23h/25h, Lord Howe 30-min DST). On main after fast-forward 277b6c7: `clean qualityCheck assembleDebug` → exit 0; `:core:domain` runtime = stdlib + coroutines. |
 | W-006 | done (2026-12-07) | T3: writer claude-sonnet-5-5 high (worktree): D-003 tokens as light/dark M3 schemes (dynamic colour off; token-for-token test), spacing/shape/motion via `SkwirlTheme`, reduced-motion helper, original weather/hazard icons (`docs/design/ICONS.md`), SectionHeader, StatTile, HazardBadge, StaleBanner/StatusBanner, ErrorRetry, TemperatureRangeBar, preview helpers. 33 Robolectric tests; worker ran 4 ATF accessibility-check tests on API 37 emulator (instrumented only — ATF inert under Robolectric). Review codex gpt-6.2-astra → request_changes (1 major: range bar with missing bound) → fixed by lead with regression test. On main after fast-forward ac24b7b: `clean qualityCheck assembleDebug` → exit 0. Not run: TalkBack/manual, API 33. Known: XML window theme still light (W-007). |
-| W-002 | in-progress (orchestrator: t3code; writer claude-sonnet-5-5; reviewer codex; 2026-12-07) | |
-| W-003 – W-005, W-007 – W-020 | todo | |
+| W-002 | done (2026-12-07) | T3: writer claude-sonnet-5-5 high (worktree): Open-Meteo client in `:core:data` (Retrofit 3.0.0, OkHttp 5.5.1, kotlinx-serialization 1.13.0): unixtime → UTC Instants, daily dates via `utc_offset_seconds`, nulls kept, unknown WMO, mismatched arrays dropped per variable with typed warnings, ≥1 weather value required, typed errors incl. 429 Retry-After, ≤3 requests per fetch (OkHttp follow-ups disabled on derived client), cancellation propagated, debug-only redacted logging; Zagreb fixture + synthetic edge payloads; ADR-0009. Review codex gpt-6.2-astra: round 1 request_changes (2 major, 2 minor, ADR paid-key wording) → writer repair; round 2 approve + 1 minor KDoc fixed by lead. 45 tests; 2 live calls OK. Rebased onto T-008 (4 add-only conflicts resolved by lead). On main after fast-forward 5f86a9c: `clean qualityCheck assembleDebug assembleRelease` → exit 0. Not run: R8 smoke of the client (app doesn't call it yet). |
+| W-007 | in-progress (orchestrator: t3code; writer claude-sonnet-5-5 high; reviewer codex; 2026-12-07) | |
+| W-003 – W-005, W-008 – W-020 | todo | |
 | J-001 – J-014 | locked (P0 gate) | |
 | G-001 – G-007 | locked (P0 gate) | |
 | X-001 – X-006 | locked (P1 gate) | |
@@ -132,6 +133,11 @@ Expand a range row into individual rows when its first task starts.
 - 2026-12-07 — Hilt 2.61 + Kotlin 2.5: `kotlin-metadata-jvm` 2.5.0 constraint on KSP processor classpaths (ADR-0002); remove once
   Dagger supports Kotlin 2.5 metadata (google/dagger#5415). DI providers/qualifiers live in `:core:data` (`core.data.di`).
 - 2026-12-07 — Debug builds have two launcher activities (LeakCanary): launch with `--activity .MainActivity`.
+
+- 2026-12-07 — Owner accepts Open-Meteo's free non-commercial tier for the interview showcase (ADR-0009); any commercial use needs a
+  new owner decision + ADR. UI must show "Weather data by Open-Meteo.com" (CC BY 4.0) wherever forecast data appears.
+- 2026-12-07 — Seen once by a worker: incremental `:app:kspDebugKotlin` "Number of loaded files in snapshots differs", cleared by
+  `./gradlew clean`; becomes a task if it recurs.
 
 ## Handoff notes
 
