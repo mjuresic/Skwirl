@@ -34,7 +34,9 @@ private const val LAST_SERVER_ERROR = 599
  *
  * Failures map to [WeatherError]: transport problems to `Network`, 429 to `RateLimited`, other non-2xx statuses to
  * `Http` and unusable bodies to `Parse`. Only transport failures, 5xx and 429 with a short Retry-After are retried, and
- * one fetch sends at most three requests, whatever HTTP client is supplied.
+ * with the production configuration one fetch sends at most three requests: OkHttp's own follow-ups are disabled on the
+ * derived client. An injected application interceptor is kept by `newBuilder()` and must not call `proceed()` more than
+ * once, or it breaks this budget.
  * Error details never contain URLs, coordinates or provider messages.
  */
 class OpenMeteoForecastClient private constructor(
