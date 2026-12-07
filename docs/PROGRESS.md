@@ -5,7 +5,7 @@ Single source of truth for status. Update in the same commit as each task. Statu
 
 ## Current state — 2026-12-07 (end of CLI-lead session)
 
-- Phase: M00-B complete (squad validated); M0 foundation in progress: **T-001…T-007, T-012, D-001, D-002, D-003, D-006 done**. No app features yet.
+- Phase: M00-B complete (squad validated); M0 foundation in progress: **T-001…T-007, T-012, D-001…D-003, D-006, W-001, W-006 done**. No app features yet.
 - Git: local `main` (latest integration: T-005 + D-001 fast-forwarded, 8ded4a7; PROGRESS commit on top), working tree clean, no other branches or worktrees, **no remote, nothing pushed**.
 - Gates: Squad gate closed · P0 open · P1 locked · P2/P3 locked.
 - Orchestrator: **T3 Code is the preferred orchestrator** (owner decision 2026-12-07, ADR-0007 addendum 2); CLI workflow is
@@ -13,7 +13,7 @@ Single source of truth for status. Update in the same commit as each task. Statu
 
 ## Next eligible tasks (dependencies done)
 
-Now: **W-001** (domain) in review repair; W-006 done; **T-008** next. Then: T-008 (Hilt etc., exclusive build), W-002, per `docs/PLAN.md`. Critical path to the first weather screen: T-007 → T-008, W-001 → W-002 → W-004 → W-005, D-003 → W-006 → W-007 → W-008 → W-009.
+Now: **T-008** (Hilt, exclusive build) + **W-002** (Open-Meteo client, :core:data) in parallel. Then: T-008 (Hilt etc., exclusive build), W-002, per `docs/PLAN.md`. Critical path to the first weather screen: T-007 → T-008, W-001 → W-002 → W-004 → W-005, D-003 → W-006 → W-007 → W-008 → W-009.
 
 ## Environment facts (verified 2026-12-07)
 
@@ -75,7 +75,7 @@ progress text.
 | T-005 | done (2026-12-07) | T3: writer claude-sonnet-5-5 (worktree) → **Detekt 1.23.8 adopted syntax-only** (`./gradlew detekt`), compose rules 0.4.28, `config/detekt/detekt.yml`, no baseline; type resolution unsupported (no detektMain; Kotlin 2.5 metadata errors), `jdkHome` unset to avoid JDK 25 version-parse crash; evidence in ADR-0005 (Accepted). Lead: removed worker probe file; planted empty generic catch → EmptyCatchBlock/TooGenericExceptionCaught fail. Review codex gpt-6.2-astra → request_changes (1 major: global MagicNumber property exemption) → lead scoped it to `Color.kt` file-level suppression; palette passes, unrelated magic number fails. Full gate on main after fast-forward 8df2ca7: `spotlessCheck clean detekt :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest` → exit 0. Known: Detekt plugin reintroduces Gradle 10/11 deprecation warnings → T-013. |
 | T-006 | done (2026-12-07) | T3: writer claude-sonnet-5-5 (worktree): coroutines-test 1.11.0, Turbine 1.2.1, AndroidX Test core/runner 1.7.0, Kover 0.9.11 (XML+HTML, no exclusions), root `qualityCheck`; JVM smoke test (runTest virtual time + Turbine) and MainActivity launch test (worker ran it on API 37 emulator: 1/1 pass); README quality gates. Review codex gpt-6.2-astra → request_changes (1 major: release lint missing; 1 minor: README generated-code note) → fixed by lead. On main after fast-forward 33c67a4: `clean qualityCheck :app:assembleRelease` → exit 0. Notes: coroutines BOM moves shipped runtime 1.9.0→1.11.0; coverage 0/63 lines (no production code under test yet); Kover adds a Gradle 10 deprecation (`Task.getAnt()`) → T-013/Gradle 10 planning. |
 | T-007 | done (2026-12-07) | T3: writer claude-opus-5-5 medium (worktree): `build-logic` (skwirl.android.application/library/compose, jvm.library, quality), modules `:core:domain` (JVM, stdlib only), `:core:data`, `:core:designsystem` (template theme moved), `:core:testing` (JVM), `:feature:weather`; root `qualityCheck` runs every module's lint (debug+release / JVM lint), detekt, tests + merged root Kover (`build/reports/kover/reportCoverage.xml`). Review codex gpt-6.2-astra high → approve, 1 minor (purity wording) fixed by lead. On main after fast-forward 5d95ca9: `clean qualityCheck assembleDebug` → exit 0. ADR-0002 Accepted (no Hilt plugin until T-008; :core:testing excluded from merged coverage). |
-| T-008 | todo | |
+| T-008 | in-progress (orchestrator: t3code; writer claude-sonnet-5-5 high; reviewer codex; 2026-12-07) | |
 | T-009 | todo | |
 | T-010 | todo | |
 | T-011 | todo | |
@@ -86,9 +86,10 @@ progress text.
 | D-004 | todo | P2 |
 | D-005 | todo | needs B-2 |
 | D-006 | done (2026-12-07) | T3: writer antigravity gemini-4-neon medium (worktree) → `docs/ACCESSIBILITY.md` (targets, per-component Compose checklist, test methods, matrix, empty findings log, untested AT, CUJ 6 script; no tests claimed). Light review codex gpt-6.1-sol → approve, 2 minor + 1 nit fixed by lead (3571e2f). Fast-forwarded with owner approval; AGENTS.md now points to the checklist. |
-| W-001 | in-progress (orchestrator: t3code; writer antigravity gemini-4-neon high; reviewer codex; 2026-12-07) | |
+| W-001 | done (2026-12-07) | T3: writer antigravity gemini-4-neon high (worktree): pure-Kotlin weather/place model (typed units, nulls for missing), all 29 Open-Meteo WMO codes + Unknown, Forecast (immutable, FreshnessPolicy 15m/60m half-open, interior-gap coverage, single clock read), next-24h/local-day helpers, WeatherError/DomainResult, WeatherRepository/PlaceSearchRepository contracts (emission contract in KDoc), fakes + MutableClock in :core:testing; ADR-0008 time handling. Review codex gpt-6.2-astra: round 1 request_changes (3 major, 4 minor) → writer repair; round 2 all fixed + 1 minor (WMO 97 intensity) fixed by lead. 41 tests (Zagreb DST 23h/25h, Lord Howe 30-min DST). On main after fast-forward 277b6c7: `clean qualityCheck assembleDebug` → exit 0; `:core:domain` runtime = stdlib + coroutines. |
 | W-006 | done (2026-12-07) | T3: writer claude-sonnet-5-5 high (worktree): D-003 tokens as light/dark M3 schemes (dynamic colour off; token-for-token test), spacing/shape/motion via `SkwirlTheme`, reduced-motion helper, original weather/hazard icons (`docs/design/ICONS.md`), SectionHeader, StatTile, HazardBadge, StaleBanner/StatusBanner, ErrorRetry, TemperatureRangeBar, preview helpers. 33 Robolectric tests; worker ran 4 ATF accessibility-check tests on API 37 emulator (instrumented only — ATF inert under Robolectric). Review codex gpt-6.2-astra → request_changes (1 major: range bar with missing bound) → fixed by lead with regression test. On main after fast-forward ac24b7b: `clean qualityCheck assembleDebug` → exit 0. Not run: TalkBack/manual, API 33. Known: XML window theme still light (W-007). |
-| W-002 – W-005, W-007 – W-020 | todo | |
+| W-002 | in-progress (orchestrator: t3code; writer claude-sonnet-5-5; reviewer codex; 2026-12-07) | |
+| W-003 – W-005, W-007 – W-020 | todo | |
 | J-001 – J-014 | locked (P0 gate) | |
 | G-001 – G-007 | locked (P0 gate) | |
 | X-001 – X-006 | locked (P1 gate) | |
