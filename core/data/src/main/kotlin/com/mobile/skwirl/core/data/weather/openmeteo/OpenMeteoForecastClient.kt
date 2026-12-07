@@ -33,7 +33,8 @@ private const val LAST_SERVER_ERROR = 599
  * Open-Meteo forecast API client (ADR-0009). Create it with [create].
  *
  * Failures map to [WeatherError]: transport problems to `Network`, 429 to `RateLimited`, other non-2xx statuses to
- * `Http` and unusable bodies to `Parse`. Only transport failures, 5xx and 429 with a short Retry-After are retried.
+ * `Http` and unusable bodies to `Parse`. Only transport failures, 5xx and 429 with a short Retry-After are retried, and
+ * one fetch sends at most three requests, whatever HTTP client is supplied.
  * Error details never contain URLs, coordinates or provider messages.
  */
 class OpenMeteoForecastClient private constructor(
@@ -69,7 +70,7 @@ class OpenMeteoForecastClient private constructor(
             if (response.isSuccessful) {
                 parsed(response.body()?.string().orEmpty(), place)
             } else {
-                httpFailure(response.code(), parseRetryAfter(response.headers()["Retry-After"], clock.instant()))
+                httpFailure(response.code(), parseRetryAfter(response.headers()[RETRY_AFTER], clock.instant()))
             }
         } catch (failure: IOException) {
             // A cancelled call can surface as an IOException; report cancellation as cancellation.
@@ -158,7 +159,7 @@ class OpenMeteoForecastClient private constructor(
                     Retrofit
                         .Builder()
                         .baseUrl(baseUrl)
-                        .client(httpClient)
+                        .client(httpClient.sendingEachCallOnce())
                         .build()
                         .create(OpenMeteoApi::class.java),
                 parser = OpenMeteoForecastParser(OpenMeteoForecastMapper(freshnessPolicy)),

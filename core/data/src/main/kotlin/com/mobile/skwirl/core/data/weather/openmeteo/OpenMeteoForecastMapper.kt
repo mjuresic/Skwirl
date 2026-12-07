@@ -29,7 +29,10 @@ private val validUtcOffsets = ZoneOffset.MIN.totalSeconds..ZoneOffset.MAX.totalS
 internal class OpenMeteoForecastMapper(
     private val freshnessPolicy: FreshnessPolicy,
 ) {
-    /** Returns `null` when the payload holds no usable current, hourly or daily data. */
+    /**
+     * Returns `null` when the payload holds no weather value at all: timestamps and sun times alone are not a forecast,
+     * and must not replace one. Individual gaps in an otherwise usable payload are kept.
+     */
     fun map(
         dto: ForecastResponseDto,
         place: Place,
@@ -39,7 +42,11 @@ internal class OpenMeteoForecastMapper(
         val current = mapCurrent(dto.current, warnings)
         val hourly = mapHourly(dto.hourly, warnings)
         val daily = mapDaily(dto.daily, dto.utcOffsetSeconds, warnings)
-        if (current == null && hourly.isEmpty() && daily.isEmpty()) return null
+        val hasWeather =
+            current?.hasWeatherValue() == true ||
+                hourly.any { it.hasWeatherValue() } ||
+                daily.any { it.hasWeatherValue() }
+        if (!hasWeather) return null
         val forecast =
             Forecast.create(
                 place = place,

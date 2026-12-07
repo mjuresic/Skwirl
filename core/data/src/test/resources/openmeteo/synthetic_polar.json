@@ -2,6 +2,11 @@
   "utc_offset_seconds": 3600,
   "timezone": "Europe/Zagreb",
   "daily": {
+    "temperature_2m_max": [
+      -20.0,
+      -18.0,
+      -15.0
+    ],
     "time": [
       1767999600,
       1768086000,

@@ -26,8 +26,8 @@ from a live run of the client), so 10 000 calls/day is about 4 100 forecast requ
 1. **Use the free Open-Meteo forecast API** (`https://api.open-meteo.com/v1/forecast`), no key.
 2. **This is acceptable only while Skwirl is a non-commercial showcase.** The terms count "promotional activities" as
    commercial and do not mention job interviews; treating an unpublished interview project as non-commercial is our
-   reading, not the provider's confirmation. Any distribution with ads, subscriptions or a business purpose needs a paid
-   plan or another provider first. A paid key must not be shipped in the APK without a further ADR.
+   reading, not the provider's confirmation. If usage becomes commercial, the project owner decides on the licence or
+   provider before that use, and the decision is recorded in a new ADR.
 3. **Attribution is a UI requirement:** every screen showing this data shows a visible link to `https://open-meteo.com/`
    and the CC BY 4.0 licence is linked from the app's source/licence information. `Forecast.source` carries the link.
 4. **Time:** `timeformat=unixtime` with `timezone=<place zone>`, `forecast_days=8`.
@@ -42,19 +42,30 @@ from a live run of the client), so 10 000 calls/day is about 4 100 forecast requ
    - `null` or impossible values stay `null`; unrecognised WMO codes become `WeatherCondition.Unknown`.
    - A variable whose array length differs from `time` is **dropped whole** and reported as a `MappingWarning`.
      Truncating or padding could attach values to the wrong hour.
-   - A block with an unusable time axis is dropped the same way. A payload with nothing usable is `WeatherError.Parse`.
+   - A block with an unusable time axis is dropped the same way. A payload without any weather value is
+     `WeatherError.Parse` (point 9).
    - Polar day/night placeholders for sunrise/sunset (observed: day start, and day start or the next day start) become
      `null`.
 7. **Several locations** (for J-006): the response is an array in request order; entries after the first carry
-   `location_id`. Results are associated by order, never by the returned grid-cell coordinates, and a count or
-   `location_id` mismatch is a parse error. One unusable entry fails the whole response; J-006 may refine that.
-8. **Resilience:** at most two retries (500 ms, then 1 s) for transport errors, 5xx, and 429 with `Retry-After` up to
-   10 s. A longer `Retry-After` is never waited out, and a 429 without one is not retried. Timeouts: connect 10 s, read
-   10 s, call 20 s.
-9. **Privacy:** HTTPS only; debug logging (off unless the app enables it) records method, path, status and duration.
+   `location_id`. Results are associated by order, never by the returned grid-cell coordinates. A count mismatch, a
+   wrong `location_id`, or a missing one after the first entry is a parse error. One unusable entry fails the whole response; J-006 may refine that.
+8. **Resilience:** at most **three requests per fetch**: two retries (500 ms, then 1 s) for transport errors, 5xx, and
+   429 with `Retry-After` up to 10 s. A longer `Retry-After` is never waited out, and a 429 without one is not retried.
+   Timeouts: connect 10 s, read 10 s, call 20 s.
+   - Counting calls is not enough: OkHttp 5.5.1 (`RetryAndFollowUpInterceptor`, read at source) can resend inside one
+     call. The forecast client therefore derives a client from whatever it is given that turns off connection-failure
+     retry (also 408), redirects and authenticators, and pins HTTP/1.1 (421 needs coalesced HTTP/2; both Open-Meteo
+     hosts negotiated only HTTP/1.1 on 2026-12-07).
+   - The 503 follow-up has no setting, so a network interceptor removes `Retry-After: 0` from a 503, and caps a value
+     too large for an Int, which OkHttp would fail to parse.
+   - Trade-off: a stale pooled connection is now recovered by our own retry (after 500 ms) instead of silently by OkHttp.
+     Redirects surface as `WeatherError.Http`.
+9. **Usable data:** a response must contain at least one weather value (sun times and timestamps do not count); otherwise it is
+   `WeatherError.Parse`, so an empty refresh cannot pass as a forecast.
+10. **Privacy:** HTTPS only; debug logging (off unless the app enables it) records method, path, status and duration.
    `WeatherError.detail` holds fixed text or an exception class name, because provider error messages and serializer
    messages quote request values. The path of this endpoint carries no user data.
-10. **Stack:** Retrofit 3 declares the endpoint, OkHttp 5 transports it, kotlinx.serialization decodes. The body is
+11. **Stack:** Retrofit 3 declares the endpoint, OkHttp 5 transports it, kotlinx.serialization decodes. The body is
     parsed by our own parser (the root may be an object or an array), so no Retrofit converter artifact is used.
 
 ## Alternatives rejected

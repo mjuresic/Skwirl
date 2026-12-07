@@ -139,6 +139,52 @@ class OpenMeteoForecastParserTest {
     }
 
     @Test
+    fun `a later location without its location_id is a parse error`() {
+        val body = fixture("forecast_zagreb_split.json")
+        val withoutSecondId = body.replace("\"location_id\":1,", "")
+
+        assertTrue("fixture must contain location_id", withoutSecondId != body)
+        assertParseError(withoutSecondId, listOf(zagreb, split))
+    }
+
+    @Test
+    fun `timestamps without any weather value are not a forecast`() {
+        val current = """"current":{"time":1800000000}"""
+        val hourly = """"hourly":{"time":[1800000000,1800003600],"temperature_2m":[null,null]}"""
+        val daily = """"utc_offset_seconds":0,"daily":{"time":[1800000000],"sunrise":[1800020000],"sunset":[1800050000]}"""
+
+        for (body in listOf("{$current}", "{$hourly}", "{$daily}", "{$current,$hourly,$daily}")) {
+            assertEquals(WeatherError.Parse("no usable forecast data"), parse(body).errorOrNull())
+        }
+    }
+
+    @Test
+    fun `a single genuine zero measurement makes a partial response usable`() {
+        val current = parseSingle("""{"current":{"time":1800000000,"precipitation":0.0}}""").forecast
+        val hourly =
+            parseSingle("""{"hourly":{"time":[1800000000,1800003600],"precipitation":[null,0.0]}}""").forecast
+        val daily =
+            parseSingle("""{"utc_offset_seconds":0,"daily":{"time":[1800000000],"temperature_2m_min":[0.0]}}""").forecast
+
+        assertEquals(Millimetres(0.0), current.current?.precipitation)
+        assertEquals(listOf(null, Millimetres(0.0)), hourly.hourly.map { it.precipitation })
+        assertEquals(Celsius(0.0), daily.daily.single().temperatureMin)
+    }
+
+    @Test
+    fun `percentages are range checked before rounding`() {
+        val hourly =
+            parseSingle(
+                """{"hourly":{"time":[3600,7200,10800,14400],"relative_humidity_2m":[-0.4,100.4,0.0,100.0],""" +
+                    """"precipitation_probability":[-0.4,100.4,0.0,100.0]}}""",
+            ).forecast.hourly
+
+        val expected = listOf(null, null, Percent(0), Percent(100))
+        assertEquals(expected, hourly.map { it.relativeHumidity })
+        assertEquals(expected, hourly.map { it.precipitationProbability })
+    }
+
+    @Test
     fun `nulls and absent variables stay null and are never zero`() {
         val remote = parseSingle(fixture("synthetic_nulls.json"))
         val forecast = remote.forecast
@@ -208,7 +254,7 @@ class OpenMeteoForecastParserTest {
         val axes = listOf("[]", "[7200, 3600]", "[3600, 3600]", "[3600, null]", "[9223372036854775807]", "null")
         for (axis in axes) {
             val remote =
-                parseSingle("""{"current":{"time":3600},"hourly":{"time":$axis,"temperature_2m":[1.0,2.0]}}""")
+                parseSingle("""{"current":{"time":3600,"temperature_2m":1.0},"hourly":{"time":$axis,"temperature_2m":[1.0,2.0]}}""")
 
             assertTrue("axis $axis", remote.forecast.hourly.isEmpty())
             assertTrue(
@@ -220,8 +266,11 @@ class OpenMeteoForecastParserTest {
 
     @Test
     fun `daily rows need a utc offset and distinct dates`() {
-        val withoutOffset = parseSingle("""{"current":{"time":3600},"daily":{"time":[3600]}}""")
-        val sameDay = parseSingle("""{"current":{"time":3600},"utc_offset_seconds":0,"daily":{"time":[3600,7200]}}""")
+        val withoutOffset = parseSingle("""{"current":{"time":3600,"temperature_2m":1.0},"daily":{"time":[3600]}}""")
+        val sameDay =
+            parseSingle(
+                """{"current":{"time":3600,"temperature_2m":1.0},"utc_offset_seconds":0,"daily":{"time":[3600,7200]}}""",
+            )
 
         assertTrue(withoutOffset.forecast.daily.isEmpty())
         assertTrue(
@@ -233,7 +282,7 @@ class OpenMeteoForecastParserTest {
 
     @Test
     fun `current block without a time is dropped with a warning`() {
-        val remote = parseSingle("""{"current":{"temperature_2m":3.0},"hourly":{"time":[3600]}}""")
+        val remote = parseSingle("""{"current":{"temperature_2m":3.0},"hourly":{"time":[3600],"temperature_2m":[3.0]}}""")
 
         assertNull(remote.forecast.current)
         assertTrue(MappingWarning(ForecastBlock.CURRENT, MappingIssue.INVALID_TIME_AXIS, "time") in remote.warnings)

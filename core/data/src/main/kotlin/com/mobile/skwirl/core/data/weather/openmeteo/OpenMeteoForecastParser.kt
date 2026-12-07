@@ -35,13 +35,15 @@ internal class OpenMeteoForecastParser(
         }
     }
 
-    /** The first element of an array carries no `location_id`; later ones carry their request index. */
+    /** Every entry carries its request index as `location_id`, except that the first may omit it. */
     private fun matchesRequest(
         locations: List<ForecastResponseDto>,
         requested: Int,
     ): Boolean =
         locations.size == requested &&
-            locations.withIndex().all { (index, dto) -> dto.locationId == null || dto.locationId == index }
+            locations.withIndex().all { (index, dto) ->
+                dto.locationId == index || (index == 0 && dto.locationId == null)
+            }
 
     private fun mapAll(
         locations: List<ForecastResponseDto>,

@@ -28,6 +28,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.io.InterruptedIOException
+import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.time.Clock
 import java.time.Duration
@@ -38,12 +40,7 @@ import java.util.concurrent.TimeUnit
 class OpenMeteoForecastClientTest {
     private val server = MockWebServer()
     private val pauses = mutableListOf<Duration>()
-    private val httpClient =
-        OpenMeteoHttpClient
-            .create()
-            .newBuilder()
-            .readTimeout(Duration.ofMillis(500))
-            .build()
+    private val httpClient = OpenMeteoHttpClient.create()
 
     @Before
     fun setUp() {
@@ -252,13 +249,22 @@ class OpenMeteoForecastClientTest {
     }
 
     @Test
-    fun `read timeout is a retried network timeout`() {
-        repeat(3) { enqueueStall() }
+    fun `read and call timeouts are retried network timeouts`() {
+        for (timeout in listOf(SocketTimeoutException(), InterruptedIOException("timeout"))) {
+            var attempts = 0
+            val timingOut =
+                httpClient
+                    .newBuilder()
+                    .addInterceptor {
+                        attempts++
+                        throw timeout
+                    }.build()
 
-        val error = fetch().errorOrNull()
+            val error = fetch(client = client(http = timingOut)).errorOrNull()
 
-        assertEquals(NetworkFailureKind.TIMEOUT, (error as WeatherError.Network).kind)
-        assertEquals(3, server.requestCount)
+            assertEquals(WeatherError.Network(NetworkFailureKind.TIMEOUT, timeout.javaClass.simpleName), error)
+            assertEquals(3, attempts)
+        }
     }
 
     @Test
@@ -282,13 +288,66 @@ class OpenMeteoForecastClientTest {
     }
 
     @Test
-    fun `dropped connection is a connection error`() {
-        val noOkHttpRetry = httpClient.newBuilder().retryOnConnectionFailure(false).build()
-        repeat(3) { server.enqueue(MockResponse.Builder().onRequestStart(SocketEffect.CloseSocket()).build()) }
+    fun `dropped connection is a connection error within the request budget`() {
+        repeat(6) { server.enqueue(MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build()) }
 
-        val error = fetch(client = client(http = noOkHttpRetry)).errorOrNull()
+        val error = fetch().errorOrNull()
 
         assertEquals(NetworkFailureKind.CONNECTION, (error as WeatherError.Network).kind)
+        assertEquals(3, server.requestCount)
+    }
+
+    @Test
+    fun `persistent 503 asking for an immediate retry stays within three requests`() {
+        repeat(8) { enqueue(503, retryAfter = "0") }
+
+        val error = fetch().errorOrNull()
+
+        assertEquals(WeatherError.Http(503, "HTTP 503"), error)
+        assertEquals(3, server.requestCount)
+        assertEquals(listOf(Duration.ofMillis(500), Duration.ofSeconds(1)), pauses)
+    }
+
+    @Test
+    fun `503 with an enormous Retry-After gives up without crashing`() {
+        repeat(3) { enqueue(503, retryAfter = "99999999999") }
+
+        assertEquals(WeatherError.Http(503, "HTTP 503"), fetch().errorOrNull())
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun `request timeout status and redirects are not repeated behind the retry budget`() {
+        repeat(2) { enqueue(408) }
+
+        assertEquals(WeatherError.Http(408, "HTTP 408"), fetch().errorOrNull())
+        assertEquals(1, server.requestCount)
+
+        server.close()
+        MockWebServer().use { redirecting ->
+            redirecting.start()
+            repeat(3) {
+                redirecting.enqueue(
+                    MockResponse
+                        .Builder()
+                        .code(302)
+                        .addHeader("Location", "/v1/forecast")
+                        .build(),
+                )
+            }
+
+            val error = fetch(client = client(baseUrl = redirecting.url("/"))).errorOrNull()
+
+            assertEquals(WeatherError.Http(302, "HTTP 302"), error)
+            assertEquals(1, redirecting.requestCount)
+        }
+    }
+
+    @Test
+    fun `a response with timestamps only is a parse error`() {
+        enqueue(200, """{"current":{"time":1800000000}}""")
+
+        assertTrue(fetch().errorOrNull() is WeatherError.Parse)
     }
 
     @Test
@@ -304,13 +363,12 @@ class OpenMeteoForecastClientTest {
     @Test
     fun `cancelling an in-flight request propagates cancellation`() {
         enqueueStall()
-        val patient = httpClient.newBuilder().readTimeout(Duration.ofSeconds(30)).build()
         var returned = false
 
         runBlocking {
             val call =
                 async(Dispatchers.Default) {
-                    client(http = patient).fetchForecast(zagreb).also { returned = true }
+                    client().fetchForecast(zagreb).also { returned = true }
                 }
             checkNotNull(server.takeRequest(5, TimeUnit.SECONDS)) { "request never reached the server" }
             withTimeout(5_000) { call.cancelAndJoin() }

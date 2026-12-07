@@ -1,5 +1,8 @@
 package com.mobile.skwirl.core.data.weather.openmeteo
 
+import com.mobile.skwirl.core.domain.weather.CurrentConditions
+import com.mobile.skwirl.core.domain.weather.DailyForecast
+import com.mobile.skwirl.core.domain.weather.HourlyForecast
 import com.mobile.skwirl.core.domain.weather.Percent
 import com.mobile.skwirl.core.domain.weather.WeatherCondition
 import java.time.Instant
@@ -14,11 +17,24 @@ private const val MAX_EPOCH_SECONDS = 253_402_300_799L
 
 internal val validEpochSeconds = 0L..MAX_EPOCH_SECONDS
 
+private val PERCENT_RANGE = Percent.MIN_PERCENT.toDouble()..Percent.MAX_PERCENT.toDouble()
+
+// "Has a weather value" means "differs from the same entry with every measurement missing".
+
+internal fun CurrentConditions.hasWeatherValue(): Boolean = this != CurrentConditions(validAt, null, null, null, null, null, null, null)
+
+internal fun HourlyForecast.hasWeatherValue(): Boolean = this != HourlyForecast(time, null, null, null, null, null, null, null, null, null)
+
+/** Sunrise and sunset are astronomy, not weather. */
+internal fun DailyForecast.hasWeatherValue(): Boolean =
+    copy(sunrise = null, sunset = null) != DailyForecast(date, null, null, null, null, null, null)
+
 /** Zero is treated as "no value", not as 1970. */
 internal fun instantOrNull(epochSeconds: Long?): Instant? =
     epochSeconds?.takeIf { it > 0 && it in validEpochSeconds }?.let(Instant::ofEpochSecond)
 
-internal fun percentOrNull(value: Double?): Percent? = Percent.orNull(value?.takeIf { it.isFinite() }?.roundToInt())
+/** The raw value is range checked, so that rounding cannot turn `-0.4` or `100.4` into a valid percentage. */
+internal fun percentOrNull(value: Double?): Percent? = Percent.orNull(value?.takeIf { it in PERCENT_RANGE }?.roundToInt())
 
 /** Unrecognised codes are kept as [WeatherCondition.Unknown]; a fractional number is not a code. */
 internal fun conditionOrNull(code: Double?): WeatherCondition? =
