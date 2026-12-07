@@ -9,8 +9,8 @@ and tests with it. Update the **Verified in** column with the task ID and real r
 maven-metadata. The "latest stable" values below are from this audit, made the same day. Gradle resolved every T-002
 catalog version successfully. **Lead re-verification (same day):** live maven-metadata confirmed AGP 9.5.3, Compose BOM
 2026.12.00, core-ktx 1.19.1, activity-compose 1.13.0, lifecycle 2.11.1, androidx.test ext-junit 1.3.0, espresso-core 3.7.0
-and Kotlin 2.5.0 as latest stable. The build lint reported that Gradle 9.9.3 is newer than the 9.6.0 wrapper. That isn't
-re-verified and needs a follow-up task (verified against `services.gradle.org` and upgraded in T-012).
+and Kotlin 2.5.0 as latest stable. The build lint reported that Gradle 9.9.3 is newer than the 9.6.0 wrapper; that follow-up
+was completed in T-012 (verified against `services.gradle.org`, wrapper upgraded to 9.9.3).
 
 ## Installed environment (observed)
 
