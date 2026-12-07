@@ -27,13 +27,13 @@ Apply these rules to every composable in the Weather dashboard, Search, Journey,
 - Mark city/location header with `semantics { heading() }`.
 - Group current temperature, condition, feels-like, and high/low into logical focus stops (`Modifier.semantics(mergeDescendants = true) {}`) instead of fragmenting every number/symbol.
 - Distinguish observed vs. forecast readings in spoken text; include units ("18 degrees Celsius").
-- Mark decorative weather art and mascot with `contentDescription = null` (or `semantics { invisibleToUser() }`).
+- Mark decorative weather art and mascot with `contentDescription = null` (or `semantics { hideFromAccessibility() }`; `invisibleToUser()` is deprecated since Compose 1.8).
 - Reflow layout at 200% font scale so hero temperature and condition never clip.
 
 ### Hourly Strip
 - Section title uses `semantics { heading() }` plus a concise summary (e.g., "Next 24 hours, rain expected at 16:00").
 - Each hour item merges time, condition, temp, and precip% (`mergeDescendants = true`) with explicit units and missing-data text (e.g., "Precipitation unavailable").
-- Provide a **vertical list alternative at large font scale** (e.g., `LocalConfiguration.current.fontScale >= 1.5f` or user toggle) so items remain readable without cramped horizontal scrolling or clipping.
+- Always offer a **"View as list" toggle**; default to the vertical list at large font scale (starting threshold `fontScale >= 1.5f`, untested) so items stay readable without cramped horizontal scrolling or clipping.
 
 ### Daily Range Bars (7-Day List)
 - Each day row uses `mergeDescendants = true` (with `clearAndSetSemantics {}` on the visual range bar canvas) to expose a complete textual equivalent: day, condition, low/high temps with units, precip%, and missing-data text.
@@ -65,7 +65,7 @@ Apply these rules to every composable in the Weather dashboard, Search, Journey,
 - Provide a complete **checkpoint timeline/list** exposing checkpoint name, ETA, distance, weather, and hazard risk reasons.
 - Users must be able to plan, inspect, adjust departure, and start/stop a journey without touching map pins or color-coded polylines.
 - Encode every hazard level (including `UNKNOWN`) with text + distinct icon + colour.
-- Use `isTraversalGroup = true` / `traversalIndex` if map overlays risk hijacking TalkBack or D-pad focus order.
+- Use `isTraversalGroup = true` / `traversalIndex` if map overlays risk hijacking **TalkBack traversal** order. Keyboard/D-pad focus is separate: control it with `focusable`/`FocusRequester`/`focusProperties` and verify it independently.
 
 ### Alerts & Notifications (Trip Guard)
 - Convey hazard type, severity, distance/ETA, and recommended action in text; never require audio, colour, or watching a moving map.
