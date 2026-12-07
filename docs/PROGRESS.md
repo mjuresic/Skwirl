@@ -37,7 +37,7 @@ Parallel-safe docs tasks in solo mode meanwhile: D-001, D-002 (Claude + Mobbin),
 | B-7 | No API 33 system image / physical device | W-015 min-API run, Q-002 | install image; benchmarks marked pending |
 | B-8 | ~~agy writer permissions~~ resolved: owner added scoped allow rules; still no curl / out-of-cwd reads | — | inline data in briefs |
 | B-9 | ~~Android CLI update~~ done (1.1.17123800); telemetry still on unless `--no-metrics` is passed | — | always pass `--no-metrics` |
-| B-10 | No programmatic quota for any provider (interactive `/status`/`/usage` only) | provider selection | manual selection by owner |
+| B-10 | Programmatic quota only for agy (`agy usage --json`); Claude/Codex interactive (or T3 Usage view) | provider selection | manual selection by owner |
 
 ## Task status
 
@@ -54,7 +54,7 @@ Parallel-safe docs tasks in solo mode meanwhile: D-001, D-002 (Claude + Mobbin),
 | S-009 | deferred | until ≥5 squad tasks |
 | T-001 | done (2026-12-07) | `git log`: template import → gitignore hardening → SPEC → planning docs. Secrets check: none tracked. `./gradlew :app:assembleDebug :app:testDebugUnitTest` → BUILD SUCCESSFUL. `git diff --check` flags only pre-existing template whitespace (gradlew.bat CRLF, settings.gradle.kts, libs.versions.toml) and SPEC.md Markdown line breaks — left intact; template whitespace for T-003. |
 | T-002 | done (2026-12-07) | Squad run: writer claude-opus-5-5 (headless worktree), reviewer codex gpt-6.2-astra high → approve (2 doc nits fixed). Kotlin 2.5.0 (KGP 2.2.10 -> 2.5.0 via root compose plugin), JVM 17 toolchain, Compose BOM 2026.12.00, compileSdk 37.1/target 37/min 33. Lead on main after merge c616bc5: `clean assembleDebug assembleRelease testDebugUnitTest lintDebug` → BUILD SUCCESSFUL. Live Maven metadata matches catalog. Side effect: SDK platform 37.1 auto-installed. |
-| T-003 | todo | |
+| T-003 | in-progress (orchestrator: cli-lead; writer antigravity, reviewer claude; 2026-12-07) | |
 | T-004 | todo | |
 | T-005 | todo | |
 | T-006 | todo | |
@@ -86,6 +86,7 @@ Expand a range row into individual rows when its first task starts.
   Rejected: zetbrush/multiagents (no licence, permission bypass); triforge/metaswarm (too heavy). Candidates for later: ryderderder/orchestrator, porch review.
 - 2026-12-07 — Only the lead writes PROGRESS in squad mode (ADR-0003 amendment).
 - 2026-12-07 — Owner approved ADR-0007, the M00-B install/validation plan, and T-001 first.
+- 2026-12-07 — T3 Code (Beta) 0.1.13 = preferred orchestration candidate under owner evaluation; CLI workflow stays fallback; one orchestrator per task (ADR-0007 addendum, `docs/T3CODE_INTEGRATION.md`). Skwirl is not a T3 project yet (checked read-only).
 - 2026-12-07 — agy `--output-format json` `.response` may contain progress text before the schema JSON; the lead parses the last JSON object (T-012).
 - 2026-12-07 — Claude writer `--allowedTools` patterns don't match piped/compound Bash (`curl … | grep`); give writers pre-verified version data or allow the plain command (T-002 lesson).
 - 2026-12-07 — Workers never stage/commit; the lead commits verified changes with an `Implemented-by:` trailer (S-006 finding).

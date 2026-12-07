@@ -44,6 +44,8 @@ Data implements domain contracts; UI depends on domain + design system; `:app` w
 - Conventional, logical, green commits (`feat(weather): …`, `build: …`, `test: …`). `git diff --check` + staged review first.
 - Parallel writers use separate worktrees/branches `squad/<TASK>-<provider>`; workers never stage/commit — the lead commits
   verified changes with an `Implemented-by:` trailer. Reviewers are read-only.
+- **One orchestrator per task/worktree** (`cli-lead` or `t3code`), claimed in PROGRESS + `.agents/state/runs/<TASK>/OWNER`;
+  never touch a task or worktree another orchestrator owns (`docs/T3CODE_INTEGRATION.md`).
 - Never force-push, rewrite shared history, backdate, merge to `main` or push without explicit human approval.
 - Disclose AI assistance truthfully; use the attribution trailer your tool/user requires.
 

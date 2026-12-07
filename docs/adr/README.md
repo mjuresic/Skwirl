@@ -11,7 +11,7 @@ Alternatives rejected, Consequences/cost. "Proposed" ADRs are finalised by the t
 | 0004 | Screenshot testing with Roborazzi | Proposed → W-016 |
 | 0005 | Static analysis and formatting stack | Proposed → T-005 |
 | 0006 | Firebase build isolation and consent | Proposed → T-009 |
-| 0007 | Multi-provider agent orchestration approach | Accepted 2026-12-07; validation S-001…S-008 |
+| 0007 | Multi-provider agent orchestration approach | Accepted 2026-12-07; validated; addendum: T3 Code preferred candidate |
 
 Planned (created by their tasks): navigation (W-007), data caching (W-004), provider choice (W-002/J-005),
 risk rules / RiskProfile v1 (J-003), time handling (W-001), optional AI (X-006).

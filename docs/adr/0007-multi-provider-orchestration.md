@@ -62,3 +62,13 @@ schemas, sandboxes and resume.
 + Auditable, minimal dependencies, provider-agnostic, works with one provider only (degraded mode).
 − Dispatch is manual/semi-manual (copy-paste commands from `docs/AGENT_WORKFLOW.md`); no live dashboard; quota visible only
   where a CLI exposes it (Claude `/status`/`/usage`, Codex `/status`, agy `/usage` — interactive), otherwise manual provider choice.
+
+## Addendum 1 — T3 Code as preferred orchestration candidate (2026-12-07)
+The owner downloaded T3 Code (Beta) 0.1.13 (`pingdotgg/t3code`, MIT) and is evaluating it manually. It is now the **preferred
+candidate** for the orchestration and monitoring layer: it drives the same signed-in CLIs (Claude Code, Codex, Antigravity), gives
+each thread a worktree, supports cross-provider handoff, a usage/limits view, phone approvals and a host CLI (`t3 thread`).
+Decisions: no other orchestration framework is installed and no custom runtime is built; roles, skills, task contracts,
+workflows, schemas and PROGRESS are kept unchanged; the CLI workflow stays the fallback; **exactly one orchestrator manages a
+task or worktree** (claim in PROGRESS + `OWNER` file). Guardrails (permission mode, Codex launch args, no push/PR without
+approval, keep agent credits, telemetry off, no T3 Workflow scripts) are in `docs/T3CODE_INTEGRATION.md`. Adoption beyond
+evaluation needs an owner decision recorded here.

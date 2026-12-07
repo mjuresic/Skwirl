@@ -20,5 +20,8 @@ secrets.properties
 .env
 .env.*
 
+# Antigravity creates empty workspace skill dirs on start (T3 Code docs)
+.gemini/
+
 # Agent squad run state (briefs, checkpoints, results, screenshots) - never committed
 .agents/state/

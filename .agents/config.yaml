@@ -3,6 +3,11 @@
 version: 1
 status: validated           # S-001..S-008 passed 2026-12-07; agy limited to read-only roles (see providers.antigravity.constraints)
 
+orchestrators:
+  active_default: cli-lead            # validated CLI workflow (docs/AGENT_WORKFLOW.md)
+  candidate: t3code                   # T3 Code (Beta) 0.1.13 under owner evaluation (docs/T3CODE_INTEGRATION.md)
+  rule: one orchestrator per task/worktree; claim in PROGRESS + .agents/state/runs/<TASK>/OWNER
+
 execution:
   mode: balanced            # balanced (default) | economy | quality — see docs/AGENT_WORKFLOW.md §Token management
   max_parallel_writers: 2
@@ -66,7 +71,7 @@ providers:
     readonly_flags: "--mode plan"
     writer_flags: "--mode accept-edits --sandbox"   # plus scoped permissions.allow rules for ./gradlew and git
     resume: "agy -p \"<follow-up>\" --conversation <id>"
-    quota: "interactive /usage (alias /quota) only"
+    quota: "`agy usage --json` (headless; weekly + 5-hour % remaining per model group) — verified 2026-12-07"
     models: {high: gemini-4-neon-high, efficient: gemini-4-carbon-low}   # from `agy models` 2026-12-07
     instruction_file: "AGENTS.md + GEMINI.md (both read natively)"
     skills_dir: .agents/skills

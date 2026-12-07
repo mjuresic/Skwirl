@@ -1,6 +1,8 @@
 # Agent workflow — Skwirl engineering squad
 
 Operating manual for running Skwirl with Claude Code, Codex CLI and Antigravity CLI (`agy`) on **subscriptions only**.
+T3 Code is the preferred orchestration candidate under evaluation: see `docs/T3CODE_INTEGRATION.md`; this CLI workflow is the
+validated fallback. One orchestrator per task/worktree.
 Decision record: ADR-0007. Configuration: `.agents/config.yaml`. Status: **proposed — not yet validated** (see §9).
 
 ## 1. Model in one paragraph
