@@ -209,4 +209,59 @@ Wide journey layout: timeline pane beside the map, timeline first in traversal [
 
 ## RainViewer
 
-pending D-001
+- **Source:** public pages on rainviewer.com, read with a web fetch tool, accessed 2026-12-07 (SPEC §2.1, §2.4).
+- **Evidence limits:** the tool returns model-summarised page text, not images. The app was not installed or seen, so
+  observations rest on RainViewer's own descriptions. No screenshots or assets were saved.
+
+Source keys, all under `https://www.rainviewer.com`: [home](https://www.rainviewer.com/),
+[features](https://www.rainviewer.com/features.html), [9.0](https://www.rainviewer.com/blog/9-0-for-android.html) (2026-12-02),
+[8.0](https://www.rainviewer.com/blog/radar-wins-the-map-screen.html) (2026-09-09),
+[player](https://www.rainviewer.com/blog/all-new-radar-animation-player.html) (2023-02-15),
+[NWS](https://www.rainviewer.com/blog/rainviewer-adds-national-weather-service-alerts.html) (2022-09-06),
+[colours](https://www.rainviewer.com/api/color-schemes.html),
+[maps API](https://www.rainviewer.com/api/weather-maps-api.html).
+
+| Ref · source · accessed | Observation | Skwirl verdict and reason |
+|---|---|---|
+| V1 forecast hierarchy · 9.0 · 2026-12-07 | Forecast tab order: 2 h nowcast, intensity chart, radar preview, hourly and daily, condition cards; two columns on wide screens | **Adopt** a short precipitation answer high up and two-column reflow. **Reject** the order: P0 has no nowcast data, so hero stays first |
+| V2 totals · 9.0 · 2026-12-07 | Last-24 h and next-24 h rainfall shown as a pair beside current temperature and H/L | **Reject** a past/future pair: Skwirl has no observed data in P0. A next-24 h total, labelled as forecast, is a possible later addition |
+| V3 dry periods · 9.0 · 2026-12-07 | Hourly and daily rain amounts appear only where rain occurs | **Reject** blank-as-dry: Skwirl keeps 0 distinct from missing "—" (§5.1) |
+| V4 time and status · 8.0 · 2026-12-07 | Map player shows one time value instead of several readings; a LIVE badge marks current data | **Adopt** one prominent time per view. **Reject** "LIVE": cached model output needs valid time and age |
+| V5 timeline gaps · 8.0 · 2026-12-07 | Frame markers; on iOS their density adapts to the range so real coverage gaps stay visible | **Adopt**: show missing hours or frames as gaps; never interpolate them away |
+| V6 playback · player, 8.0, features · 2026-12-07 | Ranges have included 1 h back to 2 h ahead, 6 h and a 48 h archive; interval and speed sit behind one arrow button | P3: **adopt** a short window with Play/Pause and previous/next buttons, static by default with reduced motion. **Reject** long archives |
+| V7 nowcast vs forecast · home, features · 2026-12-07 | Radar-based 2 h nowcast (own product, updated every 10 min) is listed apart from the model forecast | **Adopt** three words, never mixed: *Observed* (radar), *Nowcast* (extrapolation), *Forecast* (model) |
+| V8 layer control · 8.0 · 2026-12-07 | Layer button shows the active layer's name as text, not an icon | **Adopt**: visible, speakable state |
+| V9 map controls · 8.0 · 2026-12-07 | Favourites and share removed from the map; an eye button gives fullscreen map with minimised player | **Adopt** few map controls. **Reject** the unlabelled eye mode for P3 |
+| V10 point inspection · 8.0, features · 2026-12-07 | Tap the map for precipitation at that point (listed as a paid feature) | **Reject** as the only route: needs a text equivalent for the selected place (§2.5) |
+| V11 location selection · 8.0, features · 2026-12-07 | Android map search opened only saved places (full search "planned"), iOS searched anywhere; free tier saves 2 places | **Reject** both limits: Skwirl searches any place and saving is not tier-capped |
+| V12 legend · colours · 2026-12-07 | One scheme (Universal Blue); legend table is dBZ with separate rain and snow colours, no intensity words in the fetched text | **Reject** a bare dBZ/colour key: use "Light/Moderate/Heavy", rain or snow in words, thresholds stated |
+| V13 alerts · home, NWS · 2026-12-07 | Alerts by place, precipitation type and intensity; official warnings are separate, and NWS ones (2022 post, US) show event and expiry times | **Adopt** source plus validity window. **Reject** letting forecast-derived advice look official; no push alerts in P0 |
+| V14 coverage · maps API · 2026-12-07 | A coverage mask marks where no radar exists | P3: **adopt**; "no coverage" must not read as "no rain" |
+
+### Radar API feasibility (P3 only)
+
+Pages: [API](https://www.rainviewer.com/api.html), [transition FAQ](https://www.rainviewer.com/api/transition-faq.html),
+[maps API](https://www.rainviewer.com/api/weather-maps-api.html), [terms](https://www.rainviewer.com/terms.html)
+(effective 2025-06-02), [feed](https://api.rainviewer.com/public/weather-maps.json).
+
+| Topic | What the pages say | Status |
+|---|---|---|
+| Quota / rate limit | **Conflict:** transition FAQ sets 100 requests per IP per minute (from 2026-01-01); API page FAQ says no hard limits are posted, abuse may be blocked | Both statements verified on 2026-12-07; enforced limit could not verify |
+| Attribution | **Conflict in strength:** terms of use on the API page "kindly ask" for a source mention with link; its FAQ says you "must" credit with a link. Treat as required | Verified on 2026-12-07 |
+| Caching | "Cache aggressively" / caching recommended. No permitted retention period or offline redistribution rule found; site terms restrict copying content | Recommendation verified on 2026-12-07; permitted duration could not verify |
+| Commercial use | Free for personal, educational and small community projects; commercial or high-volume use needs agreed terms | Verified on 2026-12-07 |
+| Availability | No SLA, no availability guarantee, access may be withdrawn. Feed answered with 13 past frames at 10 min steps; `nowcast` and satellite arrays empty. No key needed | Verified on 2026-12-07 (one request; tiles not requested; status page content could not verify) |
+| Limits of data | Past 2 h only, max zoom 7, 256/512 px tiles, Universal Blue only; nowcast discontinued 2026-01-01 although the API page FAQ still mentions nowcast frames | Verified on 2026-12-07 |
+| Coverage by country | Not checked (sources page and coverage tiles not fetched) | Could not verify |
+
+Recommendation: feasible only as an optional, removable P3 overlay of *observed* radar for an interview/educational build,
+with visible attribution, client caching and graceful failure. Do not plan a nowcast on it. At zoom 7 it suits regional
+context, not street level. Re-verify terms, limits and coverage of the demo area before implementation.
+
+### Takeaways for the dashboard
+
+1. Keep "Forecast for <time>" for all P0 values; reserve "Observed", "Nowcast" and "Live" until a source supports them.
+2. One valid time near the hero, retrieval time and age separate and labelled (V4); matches the decisions above.
+3. Put the plain-language precipitation line high in the hourly section, with units and a time window (V1).
+4. Zero, missing and outside coverage are three different states, in text (V3, V5, V14).
+5. Any intensity or severity scale uses words first, colour second, with its source named (V12, V13).
