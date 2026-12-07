@@ -3,10 +3,18 @@ plugins {
     alias(libs.plugins.skwirl.android.library)
     alias(libs.plugins.skwirl.hilt)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.androidx.room)
 }
 
 android {
     namespace = "com.mobile.skwirl.core.data"
+
+    // Room in-memory unit tests run on the JVM under Robolectric and need Android resources and manifest.
+    testOptions.unitTests.isIncludeAndroidResources = true
+}
+
+room {
+    schemaDirectory("$projectDir/schemas")
 }
 
 dependencies {
@@ -18,7 +26,15 @@ dependencies {
 
     implementation(libs.retrofit)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
 
+    testImplementation(project(":core:testing"))
+    testImplementation(libs.androidx.test.core)
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.turbine)
 }

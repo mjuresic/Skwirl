@@ -46,7 +46,7 @@ was completed in T-012 (verified against `services.gradle.org`, wrapper upgraded
 | Hilt `com.google.dagger` (`hilt-android`, `-compiler`, `-android-testing`, Gradle plugin) | — | 2.61 | **Needs the `kotlin-metadata-jvm` constraint below on Kotlin 2.5.0** | T-008 ✅ with the constraint (`qualityCheck`, debug + release assemble, 4 instrumented tests on API 37) |
 | `org.jetbrains.kotlin:kotlin-metadata-jvm` | — | 2.5.0 | KSP processor classpaths only (`skwirl.hilt`), tied to `kotlin`. Replaces Dagger's 2.3.21, [dagger#5415](https://github.com/google/dagger/issues/5415) | T-008 ✅ (`2.3.21 -> 2.5.0`) |
 | androidx.hilt (lifecycle-viewmodel-compose) | — | 1.4.0 | | — |
-| Room | — | 2.8.5 | KSP | — |
+| Room (`room-runtime`, `room-ktx`, `room-compiler`, `androidx.room` Gradle plugin) | — | 2.8.5 | KSP (`kotlin-metadata-jvm` constraint from `skwirl.hilt`), schema export via `room { schemaDirectory(...) }`, Apache-2.0 | W-004 ✅ (`:core:data` Robolectric unit tests + `qualityCheck` + schema v1 export) |
 | DataStore | — | 1.3.0 | | — |
 | WorkManager | — | 2.12.0 | only if genuinely deferrable work exists | — |
 | kotlinx-coroutines (BOM, `-core`, `-test`) | — | 1.11.0 | BOM constrains the app runtime too; without it the app resolved 1.9.0 transitively while unit tests ran 1.11.0 | T-006 ✅ (unit tests; release assemble); W-001 ✅ (`-core` in `:core:domain`, `:core:domain:test` + `qualityCheck`) |
@@ -75,7 +75,7 @@ was completed in T-012 (verified against `services.gradle.org`, wrapper upgraded
 | Truth | 1.4.5 | optional; not adopted in T-006, JUnit assertions suffice | — |
 | AndroidX Test core / runner / ext-junit / espresso | 1.7.0 / 1.7.0 / 1.3.0 / 3.7.0 | ext-junit + espresso in catalog since T-002 (template had 1.1.5 / 3.5.1); core + runner added in T-006. 1.8.0 / 1.4.0 / 3.8.0 lines are alpha only | T-006 ✅ (instrumented launch smoke test 1/1 on Pixel_7_Pro AVD, Android 17; API 33 not tested) |
 | UI Automator | 2.4.1 | | — |
-| Robolectric | 4.18.1 | JVM Compose tests in `:core:designsystem` (also Roborazzi later). Runs SDK 33: the test JVM is the JDK 17 toolchain and SDK 36+ needs Java 21. Downloads its `android-all` jar from Maven Central on first run | W-006 ✅ (JVM Compose tests, native graphics) |
+| Robolectric | 4.18.1 | JVM Compose tests in `:core:designsystem` (also Roborazzi later) and Room in-memory tests in `:core:data`. Runs SDK 33: the test JVM is the JDK 17 toolchain and SDK 36+ needs Java 21. Downloads its `android-all` jar from Maven Central on first run | W-006 ✅ (JVM Compose tests, native graphics); W-004 ✅ (`:core:data` Room in-memory tests) |
 | Compose UI test (`ui-test-junit4`, `ui-test-junit4-accessibility`, `ui-test-manifest`), `foundation` | BOM (1.13.1) | `enableAccessibilityChecks()` needs API 34+ **and a device**: under Robolectric ATF stops at `AndroidComposeView` and reports every check NOT_RUN | W-006 ✅ (JVM semantics tests; ATF checks 4/4 on Pixel_7_Pro AVD, Android 17) |
 | Roborazzi | 1.81.0 | screenshot tests, ADR-0004 | — |
 | Compose Preview Screenshot Testing plugin | none stable (0.0.1-alpha16) | rejected, ADR-0004 | — |
@@ -125,6 +125,13 @@ was completed in T-012 (verified against `services.gradle.org`, wrapper upgraded
   to 1.5.0
 - `https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-serialization-core/maven-metadata.xml` → 1.13.0
 - Licence (SPEC §9): each of these POMs declares Apache License 2.0.
+
+**W-004 verification (2026-12-07)**, `maven-metadata.xml` and POM read on Google Maven:
+- `https://dl.google.com/android/maven2/androidx/room/room-runtime/maven-metadata.xml` → 2.8.5 (same for `room-ktx`,
+  `room-compiler`, `room-testing`, `room-gradle-plugin`, and plugin marker `androidx.room.gradle.plugin`)
+- Licence (SPEC §9): `room-runtime-2.8.5.pom` declares The Apache Software License, Version 2.0.
+- Compatibility: verified with Kotlin 2.5.0, KSP 2.3.15, AGP 9.5.3, Gradle 9.9.3 (configuration cache stored), Hilt
+  2.61, and Robolectric 4.18.1 (`sdk = 33`).
 
 ## Firebase (P0 observability, ADR-0006)
 
