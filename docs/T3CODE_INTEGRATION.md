@@ -57,9 +57,24 @@ A task is managed by exactly one orchestrator, `t3code` (default) or `cli-lead` 
 | `delegate_task` to Claude, Codex, Antigravity (cross-provider) | verified (capabilities query) |
 | Mobbin MCP | verified from a Claude thread: claude.ai connector, tools `mcp__claude_ai_Mobbin__*`; Claude only |
 | Lottie MCP | unavailable (B-5, D-004) |
-| Official Android skills (`android-cli`, `agp-9-upgrade`) | Claude verified; delegated-worker discovery checked in the T-004 pilot |
+| Official Android skills (`android-cli`, `agp-9-upgrade`) | verified: Claude lead + Antigravity delegated worker (9/9 skills, T-004) |
 | Emulator boot + screenshot via T3 device tools | verified (`Pixel_7_Pro`, API 37) |
-| Worktree isolation via `delegate_task` | checked in the T-004 pilot |
+| Worktree isolation via `delegate_task` | verified in T-004: main HEAD unchanged and clean during writer + review |
+
+## Pilot result (T-004, 2026-12-07)
+
+Successful: Antigravity writer in a `delegate_task` worktree, Codex read-only review (approve, 0 findings), lead verification,
+owner-approved local merge `f24f779`, post-merge validation green. Notes: T3 renames worktree branches to semantic names after
+start (merge by SHA, find the branch via `git worktree list`); stopping the lead thread also stops its delegated tasks.
+
+## Operating policy (owner, 2026-12-07)
+
+- Up to 2 concurrent workers on independent tasks; build-file tasks stay exclusive.
+- Efficient models (Sonnet, gpt-6.1-sol, gemini-4-carbon) for routine work; high tier only for complex engineering.
+- Cross-provider independent review stays mandatory for code/build changes.
+- No approval needed for task selection, delegation, testing or task-branch commits. Approval still required to merge into
+  `main` and to push. Small tasks integrate linearly (rebase + fast-forward) when that keeps history meaningful.
+- No further orchestration-infrastructure work; priority is the first polished, accessible weather screen.
 
 ## Fallback
 

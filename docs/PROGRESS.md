@@ -79,7 +79,7 @@ progress text.
 | T-002 | done (2026-12-07) | Squad run: writer claude-opus-5-5 (headless worktree), reviewer codex gpt-6.2-astra high → approve (2 doc nits fixed). Kotlin 2.5.0 (KGP 2.2.10 -> 2.5.0 via root compose plugin), JVM 17 toolchain, Compose BOM 2026.12.00, compileSdk 37.1/target 37/min 33. Lead on main after merge c616bc5: `clean assembleDebug assembleRelease testDebugUnitTest lintDebug` → BUILD SUCCESSFUL. Live Maven metadata matches catalog. Side effect: SDK platform 37.1 auto-installed. |
 | T-003 | done (2026-12-07) | Squad run: writer antigravity gemini-4-neon-medium, reviewer claude-opus-5-5 (read-only) → approve; review fixes committed (explicit `.agents/**` exclude, IDE trailing-comma hints, ADR/audit wording). Tooling commit builds alone (spotlessCheck fails there as intended); after style commit all green. Lead on main after merge e030216: `spotlessCheck clean assembleDebug assembleRelease testDebugUnitTest lintDebug` → BUILD SUCCESSFUL. Deviation: Spotless targets Kotlin + KTS only (no XML/Markdown) — recorded in ADR-0005. |
 | T-004 | done (2026-12-07) | T3 pilot (orchestrator t3code). Writer antigravity gemini-4-neon high (`delegate_task` isolation=worktree, `~/.t3/worktrees/Skwirl/…`); worker discovered 9/9 skills incl. `android-cli`, `agp-9-upgrade`. Main HEAD unchanged (278a24d) and clean during worker + review. Lead in worktree: `spotlessCheck clean :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest` → exit 0, SARIF 0 results, no baseline; probe unused string → `Error … [UnusedResources]`, reverted. Review codex gpt-6.2-astra (shared checkout, read-only) → approve, 0 findings, reran lint itself. Owner approved merge; on main after merge f24f779 same command → exit 0. `config/lint/lint.xml`: 3 version-update checks informational with rationale. |
-| T-005 | in-progress (orchestrator: t3code; writer claude claude-opus-5-5; reviewer codex; 2026-12-07) | |
+| T-005 | in-progress (orchestrator: t3code; writer claude claude-sonnet-5-5; reviewer codex; 2026-12-07; restarted after lead-thread stop, no prior edits) | |
 | T-006 | todo | |
 | T-007 | todo | |
 | T-008 | todo | |
@@ -125,6 +125,10 @@ Expand a range row into individual rows when its first task starts.
 - 2026-12-07 — T3 `delegate_task` worktrees get a T3-generated semantic branch name (e.g. `squad/configure-android-lint-gate`),
   renamed after start; the lead resolves the branch via `git worktree list` and merges by commit SHA (T-004 lesson).
 - 2026-12-07 — Each new Android module must apply the shared lint policy and be covered by `qualityCheck` (T-004 review note → T-006/T-007).
+
+- 2026-12-07 — **T3 pilot successful** (T-004); T3 is the working orchestrator. Owner policy: ≤2 concurrent workers, efficient
+  models for routine work, cross-provider review kept, no approval for routine selection/delegation/testing/branch commits,
+  approval only for merge into main and push; linear integration for small tasks. Priority: first polished accessible weather screen.
 
 ## Handoff notes
 
