@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original Skwirl artwork: partly cloudy (sun and cloud). Tinted at the call site; see docs/design/ICONS.md. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M6,20C4.3,20 3,18.7 3,17C3,15.5 4,14.3 5.4,14C6,12.2 7.7,11 9.5,11C11.7,11 13.5,12.6 13.8,14.7C15.1,14.9 16,15.9 16,17.2C16,18.7 14.8,20 13.3,20Z"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.8" />
+    <path
+        android:pathData="M13,7.5a3,3 0 1,0 6,0a3,3 0 1,0 -6,0Z"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.8" />
+    <path
+        android:pathData="M12.61,4.11L11.76,3.26M16.00,2.70L16.00,1.50M19.39,4.11L20.24,3.26M20.80,7.50L22.00,7.50M19.39,10.89L20.24,11.74"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.8" />
+</vector>

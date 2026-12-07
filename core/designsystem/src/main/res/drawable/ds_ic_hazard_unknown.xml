@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original Skwirl artwork: UNKNOWN severity, dashed circle with question mark. Tinted at the call site; see docs/design/ICONS.md. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M21.78,9.92A10,10 0 0,1 21.78,14.08M20.39,17.45A10,10 0 0,1 17.45,20.39M14.08,21.78A10,10 0 0,1 9.92,21.78M6.55,20.39A10,10 0 0,1 3.61,17.45M2.22,14.08A10,10 0 0,1 2.22,9.92M3.61,6.55A10,10 0 0,1 6.55,3.61M9.92,2.22A10,10 0 0,1 14.08,2.22M17.45,3.61A10,10 0 0,1 20.39,6.55"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2" />
+    <path
+        android:pathData="M9.4,9.6C9.4,8.2 10.6,7.2 12,7.2C13.4,7.2 14.6,8.2 14.6,9.6C14.6,11.6 12,11.5 12,13.6M12,16.8v0.1"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.8" />
+</vector>

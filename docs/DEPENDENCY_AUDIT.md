@@ -71,10 +71,11 @@ was completed in T-012 (verified against `services.gradle.org`, wrapper upgraded
 | Truth | 1.4.5 | optional; not adopted in T-006, JUnit assertions suffice | — |
 | AndroidX Test core / runner / ext-junit / espresso | 1.7.0 / 1.7.0 / 1.3.0 / 3.7.0 | ext-junit + espresso in catalog since T-002 (template had 1.1.5 / 3.5.1); core + runner added in T-006. 1.8.0 / 1.4.0 / 3.8.0 lines are alpha only | T-006 ✅ (instrumented launch smoke test 1/1 on Pixel_7_Pro AVD, Android 17; API 33 not tested) |
 | UI Automator | 2.4.1 | | — |
-| Robolectric | 4.18.1 | for Roborazzi | — |
+| Robolectric | 4.18.1 | JVM Compose tests in `:core:designsystem` (also Roborazzi later). Runs SDK 33: the test JVM is the JDK 17 toolchain and SDK 36+ needs Java 21. Downloads its `android-all` jar from Maven Central on first run | W-006 ✅ (JVM Compose tests, native graphics) |
+| Compose UI test (`ui-test-junit4`, `ui-test-junit4-accessibility`, `ui-test-manifest`), `foundation` | BOM (1.13.1) | `enableAccessibilityChecks()` needs API 34+ **and a device**: under Robolectric ATF stops at `AndroidComposeView` and reports every check NOT_RUN | W-006 ✅ (JVM semantics tests; ATF checks 4/4 on Pixel_7_Pro AVD, Android 17) |
 | Roborazzi | 1.81.0 | screenshot tests, ADR-0004 | — |
 | Compose Preview Screenshot Testing plugin | none stable (0.0.1-alpha16) | rejected, ADR-0004 | — |
-| ATF accessibility-test-framework | 2.1 | used by `enableAccessibilityChecks()` | — |
+| ATF accessibility-test-framework | 4.1.1 (transitive) | used by `enableAccessibilityChecks()`; version comes from `ui-test-junit4-accessibility` 1.13.1, not pinned by us | W-006 ✅ (instrumented) |
 | Benchmark macro / baselineprofile plugin | 1.5.0 / 1.5.0 | | — |
 | profileinstaller | 1.4.1 | | — |
 | LeakCanary | 2.14 | debug only | — |
@@ -89,6 +90,11 @@ was completed in T-012 (verified against `services.gradle.org`, wrapper upgraded
 - `https://dl.google.com/android/maven2/androidx/compose/compose-bom/maven-metadata.xml` → 2026.12.00 (Compose UI test)
 - `https://repo1.maven.org/maven2/junit/junit/maven-metadata.xml` → 4.13.2;
   `https://repo1.maven.org/maven2/com/google/truth/truth/maven-metadata.xml` → 1.4.5
+
+**W-006 verification (2026-12-07)**, `maven-metadata.xml` read for each:
+- `https://repo1.maven.org/maven2/org/robolectric/robolectric/maven-metadata.xml` → 4.18.1 (4.19 is beta only)
+- `https://dl.google.com/android/maven2/androidx/compose/compose-bom/maven-metadata.xml` → 2026.12.00; its POM maps
+  `ui-test-junit4-accessibility` to 1.13.1
 
 ## Firebase (P0 observability, ADR-0006)
 

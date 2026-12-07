@@ -1,0 +1,157 @@
+package com.mobile.skwirl.core.designsystem.component
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.LayoutDirection
+import com.mobile.skwirl.core.designsystem.R
+import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/** Horizontal positions in pixels, left to right. Null parts are not drawn. */
+internal data class RangeBarGeometry(
+    val fill: ClosedFloatingPointRange<Float>?,
+    val markerCenter: Float?,
+)
+
+/**
+ * Places a day's [low]..[high] and the [current] marker on the shared week scale. A short or empty range keeps
+ * [minFillWidth]; a scale with no span centres everything; the marker stays fully inside the bar.
+ */
+@Suppress("LongParameterList") // Pure geometry: six plain numbers are clearer than a one-use holder type.
+internal fun rangeBarGeometry(
+    low: Float?,
+    high: Float?,
+    current: Float?,
+    scale: ClosedFloatingPointRange<Float>,
+    width: Float,
+    minFillWidth: Float,
+    markerRadius: Float,
+): RangeBarGeometry {
+    val span = scale.endInclusive - scale.start
+
+    fun position(value: Float) = if (span <= 0f) width / 2 else ((value - scale.start) / span).coerceIn(0f, 1f) * width
+
+    val fill =
+        if (low == null || high == null) {
+            null
+        } else {
+            var start = position(min(low, high))
+            var end = position(max(low, high))
+            val minimum = min(minFillWidth, width)
+            if (end - start < minimum) {
+                start = ((start + end - minimum) / 2).coerceIn(0f, width - minimum)
+                end = start + minimum
+            }
+            start..end
+        }
+    val radius = min(markerRadius, width / 2)
+    return RangeBarGeometry(fill, current?.let { position(it).coerceIn(radius, width - radius) })
+}
+
+/** Text equivalent of the bar, rounded to whole degrees Celsius, naming anything that is missing. */
+@Composable
+fun temperatureRangeDescription(
+    low: Float?,
+    high: Float?,
+    current: Float? = null,
+): String {
+    val lowValue = low?.roundToInt()
+    val highValue = high?.roundToInt()
+    val lowText =
+        when {
+            lowValue == null -> stringResource(R.string.ds_range_low_missing)
+            highValue == null -> pluralStringResource(R.plurals.ds_range_low_with_unit, abs(lowValue), lowValue)
+            else -> stringResource(R.string.ds_range_low, lowValue)
+        }
+    val highText =
+        if (highValue == null) {
+            stringResource(R.string.ds_range_high_missing)
+        } else {
+            pluralStringResource(R.plurals.ds_range_high, abs(highValue), highValue)
+        }
+    val range = stringResource(R.string.ds_range_description, lowText, highText)
+    val currentValue = current?.roundToInt() ?: return range
+    return range + " " + pluralStringResource(R.plurals.ds_range_current, abs(currentValue), currentValue)
+}
+
+/**
+ * A day's temperature range on the week's shared scale, with an optional current-temperature marker (TOKENS.md §4).
+ * Place it only on `surface` or `surfaceContainerLow`. 80 dp wide unless the caller gives it more, e.g. the remaining width of a row.
+ *
+ * @param low null (or [high] null) draws the empty track.
+ * @param scaleMin lowest of all lows, highs and the current temperature shown together.
+ * @param scaleMax highest of the same values.
+ * @param contentDescription text equivalent. Pass null when the surrounding merged row already says the same values;
+ *   the bar then has no semantics at all.
+ */
+@Composable
+fun TemperatureRangeBar(
+    low: Float?,
+    high: Float?,
+    scaleMin: Float,
+    scaleMax: Float,
+    modifier: Modifier = Modifier,
+    current: Float? = null,
+    contentDescription: String? = temperatureRangeDescription(low, high, current),
+) {
+    val colors = SkwirlTheme.colors
+    val sizes = SkwirlTheme.sizes
+    Canvas(
+        modifier =
+            modifier
+                // A preferred size: a caller's weight() or fillMaxWidth() wins, otherwise the bar is its minimum width.
+                .size(width = sizes.rangeMinWidth, height = sizes.rangeMarkerRing)
+                .clearAndSetSemantics {
+                    if (contentDescription != null) this.contentDescription = contentDescription
+                },
+    ) {
+        val geometry =
+            rangeBarGeometry(
+                low = low,
+                high = high,
+                current = current,
+                scale = scaleMin..scaleMax,
+                width = size.width,
+                minFillWidth = sizes.rangeMinFillWidth.toPx(),
+                markerRadius = sizes.rangeMarkerRing.toPx() / 2,
+            )
+        val trackHeight = sizes.rangeTrackHeight.toPx()
+        drawPill(colors.rangeTrack, 0f..size.width, trackHeight)
+        geometry.fill?.let { drawPill(colors.rangeFill, it, trackHeight) }
+        geometry.markerCenter?.let { x ->
+            val center = Offset(mirrored(x), size.height / 2)
+            drawCircle(colors.rangeMarkerRing, radius = sizes.rangeMarkerRing.toPx() / 2, center = center)
+            drawCircle(colors.rangeMarkerCore, radius = sizes.rangeMarkerCore.toPx() / 2, center = center)
+        }
+    }
+}
+
+private fun DrawScope.mirrored(x: Float) = if (layoutDirection == LayoutDirection.Rtl) size.width - x else x
+
+private fun DrawScope.drawPill(
+    color: Color,
+    span: ClosedFloatingPointRange<Float>,
+    height: Float,
+) {
+    val left = min(mirrored(span.start), mirrored(span.endInclusive))
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(left, (size.height - height) / 2),
+        size = Size(span.endInclusive - span.start, height),
+        cornerRadius = CornerRadius(height / 2),
+    )
+}

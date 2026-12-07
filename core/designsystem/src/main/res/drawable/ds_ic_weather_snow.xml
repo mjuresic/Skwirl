@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original Skwirl artwork: snow (cloud over two flakes). Tinted at the call site; see docs/design/ICONS.md. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M7,15C4.8,15 3,13.2 3,11C3,9 4.5,7.3 6.5,7C7.3,4.7 9.5,3 12,3C15,3 17.5,5.3 17.9,8.1C19.7,8.4 21,9.8 21,11.5C21,13.4 19.4,15 17.5,15Z"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.8" />
+    <path
+        android:pathData="M7.50,19.50L9.41,20.60M7.50,19.50L7.50,21.70M7.50,19.50L5.59,20.60M7.50,19.50L5.59,18.40M7.50,19.50L7.50,17.30M7.50,19.50L9.41,18.40M16.50,19.50L18.41,20.60M16.50,19.50L16.50,21.70M16.50,19.50L14.59,20.60M16.50,19.50L14.59,18.40M16.50,19.50L16.50,17.30M16.50,19.50L18.41,18.40"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.3" />
+</vector>

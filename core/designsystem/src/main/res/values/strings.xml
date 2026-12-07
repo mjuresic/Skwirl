@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ds_hazard_low">Low</string>
+    <string name="ds_hazard_caution">Caution</string>
+    <string name="ds_hazard_high">High</string>
+    <string name="ds_hazard_unknown">Unknown</string>
+    <string name="ds_hazard_data_missing">Some data missing</string>
+    <string name="ds_hazard_spoken">Forecast risk: %1$s</string>
+    <string name="ds_hazard_spoken_data_missing">Forecast risk: %1$s. Some data missing</string>
+
+    <string name="ds_stale_title">Out of date</string>
+    <string name="ds_stale_detail">Retrieved %1$s (%2$s)</string>
+    <string name="ds_action_refresh">Refresh</string>
+    <string name="ds_action_refresh_description">Refresh forecast</string>
+    <string name="ds_state_refreshing">Refreshing…</string>
+    <string name="ds_action_retry">Retry</string>
+
+    <string name="ds_value_not_available">Not available</string>
+
+    <string name="ds_range_low">Low %1$d</string>
+    <plurals name="ds_range_low_with_unit">
+        <item quantity="one">Low %1$d degree Celsius</item>
+        <item quantity="other">Low %1$d degrees Celsius</item>
+    </plurals>
+    <string name="ds_range_low_missing">Low not available</string>
+    <plurals name="ds_range_high">
+        <item quantity="one">high %1$d degree Celsius</item>
+        <item quantity="other">high %1$d degrees Celsius</item>
+    </plurals>
+    <string name="ds_range_high_missing">high not available</string>
+    <string name="ds_range_description">%1$s, %2$s.</string>
+    <plurals name="ds_range_current">
+        <item quantity="one">Currently forecast %1$d degree.</item>
+        <item quantity="other">Currently forecast %1$d degrees.</item>
+    </plurals>
+</resources>

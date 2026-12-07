@@ -1,0 +1,45 @@
+# Icon provenance (W-006)
+
+Every drawable below is **original Skwirl artwork**, drawn for this repository during W-006 with AI assistance (Claude):
+24 × 24 viewport, stroked outline paths written as vector XML. Nothing was copied or traced from an icon library,
+competitor app or stock set, and there is no third-party licence or attribution to carry.
+
+Location: `core/designsystem/src/main/res/drawable/`. Colour comes from the call site (tint); the `#FF000000` stroke in
+the files is only a mask.
+
+## Weather conditions (`WeatherIconType`)
+
+| Type | File | Shape |
+|---|---|---|
+| `CLEAR` | `ds_ic_weather_clear.xml` | Sun with eight rays |
+| `PARTLY_CLOUDY` | `ds_ic_weather_partly_cloudy.xml` | Sun above a small cloud |
+| `CLOUDY` | `ds_ic_weather_cloudy.xml` | Cloud |
+| `FOG` | `ds_ic_weather_fog.xml` | Cloud over two level lines |
+| `DRIZZLE` | `ds_ic_weather_drizzle.xml` | Cloud over dots |
+| `RAIN` | `ds_ic_weather_rain.xml` | Cloud over three slanted lines |
+| `FREEZING_RAIN` | `ds_ic_weather_freezing_rain.xml` | Cloud, one slanted line and an ice crystal |
+| `SNOW` | `ds_ic_weather_snow.xml` | Cloud over two flakes |
+| `SHOWERS` | `ds_ic_weather_showers.xml` | Sun, cloud and rain lines |
+| `THUNDERSTORM` | `ds_ic_weather_thunderstorm.xml` | Cloud and lightning bolt |
+| `UNKNOWN` | `ds_ic_weather_unknown.xml` | Question mark |
+
+There are no night variants yet.
+
+## Hazard severity (TOKENS.md §2, shapes differ by outline)
+
+| Level | File | Shape |
+|---|---|---|
+| LOW | `ds_ic_hazard_low.xml` | Circle with horizontal bar (no check mark or shield) |
+| CAUTION | `ds_ic_hazard_caution.xml` | Triangle with "!" |
+| HIGH | `ds_ic_hazard_high.xml` | Octagon with "!" |
+| UNKNOWN | `ds_ic_hazard_unknown.xml` | Dashed circle with "?" |
+
+## Status and data (`SkwirlIcons`)
+
+`ds_ic_droplet.xml` (precipitation), `ds_ic_clock.xml` (out of date), `ds_ic_offline.xml` (struck-through cloud),
+`ds_ic_error.xml` (circle with "!").
+
+## Use
+
+Icons are decorative (`contentDescription = null`) because the condition, severity or status is always written next to
+them. Add new icons here with their origin; if one is ever taken from a library, record the source, version and licence.
