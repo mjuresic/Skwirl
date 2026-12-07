@@ -1,0 +1,24 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.bat]
+end_of_line = crlf
+
+[*.{kt,kts}]
+indent_style = space
+indent_size = 4
+continuation_indent_size = 4
+# 140 chars accommodates Compose modifier chains and named-argument calls while staying readable in side-by-side diffs.
+max_line_length = 140
+# Aligns with kotlin.code.style=official in gradle.properties and ktlint 1.x defaults.
+ktlint_code_style = ktlint_official
+# Allow PascalCase naming for @Composable functions.
+ktlint_function_naming_ignore_when_annotated_with = Composable

@@ -9,7 +9,13 @@ stable but targets Kotlin 2.0.x; Detekt 2.x is alpha-only (2.0.0-alpha.7) and is
 built-in Kotlin.
 
 ## Decision
-- Formatting: Spotless 8.12.0 + ktlint 1.8.0 (+ compose-rules ktlint ruleset), configured via `.editorconfig`.
+- Formatting (finalised in T-003): Spotless `8.12.0` applied at the root `build.gradle.kts` across all Kotlin (`**/*.kt`)
+  and Kotlin Gradle script (`**/*.gradle.kts`) files, excluding `**/build/**`. Style is owned solely by ktlint `1.8.0`
+  with `io.nlopez.compose.rules:ktlint:0.6.10` for Kotlin sources, configured via the root `.editorconfig`:
+  - `ktlint_code_style = ktlint_official` (aligns with `kotlin.code.style=official` in `gradle.properties` and ktlint 1.x defaults).
+  - `max_line_length = 140` (accommodates Compose modifier chains and named-argument calls without excessive wrapping while remaining readable in side-by-side diffs).
+  - `ktlint_function_naming_ignore_when_annotated_with = Composable` (allows PascalCase `@Composable` functions).
+  - Markdown, XML, Gradle wrapper scripts (`gradlew*`), `.agents/**`, and `SPEC.md` are intentionally excluded from Spotless formatting so vendored files and Markdown line breaks remain verbatim.
 - Lint: Android Lint on all Android modules, `abortOnError`, `warningsAsErrors` for selected checks, no baseline.
 - Detekt: T-005 spikes 1.23.8 against the actual toolchain (plain + type resolution). If it runs without crashes or
   systematic false positives → adopt it, formatting rules disabled (ktlint owns style). If not → **defer Detekt**,
