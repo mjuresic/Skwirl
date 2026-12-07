@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The `background` token (docs/design/TOKENS.md §3); WindowThemeTest keeps it equal to SkwirlTheme. -->
+    <color name="window_background">#F8F9FC</color>
+</resources>

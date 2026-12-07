@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-
-    <style name="Theme.Skwirl" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Only what shows before Compose draws (SkwirlTheme styles the rest). DayNight, so a dark start does not flash. -->
+    <style name="Theme.Skwirl" parent="android:Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@color/window_background</item>
+    </style>
 </resources>

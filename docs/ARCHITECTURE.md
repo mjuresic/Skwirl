@@ -39,6 +39,22 @@ graph TD
 - `:core:testing` is consumed only through `testImplementation`/`androidTestImplementation`.
 - No circular dependencies (Gradle rejects them).
 
+## Navigation (W-007)
+
+Decisions and how to add a screen: [ADR-0010](adr/0010-navigation.md).
+
+`MainActivity` shows `SkwirlApp` (`:app`, `navigation/`): a `NavigationSuiteScaffold` around a Navigation 3 `NavDisplay`.
+Keys and the key-to-screen mapping live in `:app`; features expose screens (`WeatherHomeScreen`) and receive navigation as
+callbacks, so they depend on neither Navigation 3 nor each other.
+
+| Aspect | Behaviour |
+|---|---|
+| Destinations | Weather (start); Journey only with `BuildConfig.JOURNEY_ENABLED` (`-Pskwirl.journey=true`) |
+| Back stacks | One per destination, saved across rotation and process death |
+| Back | Pops the current stack, then returns to Weather, then leaves the app |
+| Layout | Bar below 600 dp width, rail from 600 dp (expanded at large font), none with a single destination |
+| Insets | Edge to edge; screens apply `safeDrawing`, the scaffold consumes what the bar or rail covers |
+
 ## Dependency injection (Hilt)
 
 `SkwirlApplication` (`@HiltAndroidApp`) is the composition root and `MainActivity` is an `@AndroidEntryPoint`.

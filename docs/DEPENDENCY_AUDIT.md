@@ -38,8 +38,11 @@ was completed in T-012 (verified against `services.gradle.org`, wrapper upgraded
 | androidx.core:core-ktx | 1.10.1 | 1.19.1 | | T-002 ✅ |
 | androidx.activity:activity-compose | 1.8.0 | 1.13.0 | | T-002 ✅ |
 | androidx.lifecycle (runtime-ktx now; runtime-compose, viewmodel-navigation3 later) | 2.6.1 | 2.11.1 | catalog key `lifecycle` | T-002 ✅ |
-| androidx.navigation3 | — | 1.2.2 | matches SPEC reference point | — |
-| androidx.compose.material3.adaptive (+ adaptive-navigation3) | — | 1.3.0 | matches SPEC reference point | — |
+| androidx.navigation3 (`-runtime`, `-ui`) | — | 1.2.2 | matches SPEC reference point; 1.3.0 is alpha only. Apache-2.0 | W-007 ✅ (`qualityCheck`; back stack restored after process death on API 37) |
+| androidx.compose.material3.adaptive:adaptive | — | 1.3.0 | matches SPEC reference point; version from the Compose BOM; 1.4.0 is alpha only. `adaptive-navigation3` not added yet. Apache-2.0 | W-007 ✅ |
+| `material3-adaptive-navigation-suite` | — | 1.5.0 | version from the Compose BOM; 1.6.0 is alpha only. Apache-2.0 | W-007 ✅ |
+| `lifecycle-viewmodel-navigation3` | — | 2.11.1 | `lifecycle` ref; 2.12.0 is alpha only. Apache-2.0 | W-007 ✅ (build; no ViewModel uses it yet) |
+| `kotlinx-serialization-core` | — | 1.13.0 | `@Serializable` nav keys in `:app`, `kotlinxSerialization` ref. Apache-2.0 | W-007 ✅ |
 | Hilt `com.google.dagger` (`hilt-android`, `-compiler`, `-android-testing`, Gradle plugin) | — | 2.61 | **Needs the `kotlin-metadata-jvm` constraint below on Kotlin 2.5.0** | T-008 ✅ with the constraint (`qualityCheck`, debug + release assemble, 4 instrumented tests on API 37) |
 | `org.jetbrains.kotlin:kotlin-metadata-jvm` | — | 2.5.0 | KSP processor classpaths only (`skwirl.hilt`), tied to `kotlin`. Replaces Dagger's 2.3.21, [dagger#5415](https://github.com/google/dagger/issues/5415) | T-008 ✅ (`2.3.21 -> 2.5.0`) |
 | androidx.hilt (lifecycle-viewmodel-compose) | — | 1.4.0 | | — |
@@ -112,6 +115,16 @@ was completed in T-012 (verified against `services.gradle.org`, wrapper upgraded
   → 2.5.0
 - Licence (SPEC §9): the POMs of retrofit 3.0.0, okhttp and mockwebserver3 5.5.1 and kotlinx-serialization-json 1.13.0 on
   Maven Central each declare Apache License 2.0.
+
+**W-007 verification (2026-12-07)**, `maven-metadata.xml` read for each, under `https://dl.google.com/android/maven2/`:
+- `androidx/navigation3/navigation3-runtime/maven-metadata.xml` and `.../navigation3-ui/` → 1.2.2
+- `androidx/lifecycle/lifecycle-viewmodel-navigation3/maven-metadata.xml` → 2.11.1
+- `androidx/compose/material3/adaptive/adaptive/maven-metadata.xml` → 1.3.0
+- `androidx/compose/material3/material3-adaptive-navigation-suite/maven-metadata.xml` → 1.5.0
+- `androidx/compose/compose-bom/2026.12.00/compose-bom-2026.12.00.pom` maps `adaptive` to 1.3.0 and the navigation suite
+  to 1.5.0
+- `https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-serialization-core/maven-metadata.xml` → 1.13.0
+- Licence (SPEC §9): each of these POMs declares Apache License 2.0.
 
 ## Firebase (P0 observability, ADR-0006)
 
