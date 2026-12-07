@@ -150,7 +150,8 @@ the task · enabling any provider auth or billing change. The lead asks with `.a
 
 | Capability | Claude Code | Codex CLI | Antigravity `agy` |
 |---|---|---|---|
-| Installed here | yes 2.1.332, subscription verified | yes 0.174.0, ChatGPT auth verified | yes 1.5.25, **sign-in pending** |
+| Installed here | yes 2.1.332, subscription verified | yes 0.174.0, ChatGPT auth verified | yes 1.5.25, Google OAuth verified |
+| Validated roles | all | all (workers don't commit) | read-only roles (review, research) with **inlined** context; writer use needs owner-approved allow rules |
 | Subscription auth | Claude plan login | ChatGPT sign-in, `forced_login_method="chatgpt"` | Google OAuth personal (AI Pro/Ultra) |
 | Headless JSON / schema | `-p --output-format json --json-schema` | `exec --json --output-schema -o` | `-p --output-format json --json-schema` |
 | Read-only mode | `--permission-mode plan` + allowedTools | `-s read-only` | `--mode plan` (no explicit read-only documented) |
@@ -163,7 +164,9 @@ Verified 2026-12-07 (Claude + Codex): schema-valid structured results, skill dis
 `.agents/skills`), read-only write refusal, parallel worktrees, cross-provider handoff and crash recovery.
 Constraints found: Codex `workspace-write` cannot write `.agents/**` or a worktree's Git index (workers don't commit);
 Claude plan mode may write plan notes to `~/.claude/plans/` (outside the repo); merge gate is procedural, not enforced by Git.
-Still unverified: everything for `agy` (not signed in); programmatic quota for any provider; a real usage-limit error.
+agy (2026-12-07): headless auto-denies `command`, `write_file` and out-of-cwd `read_file` in plan mode and exits 0 with an
+empty response — the lead must check stderr for "auto-denied". Inline diffs/spec into agy review briefs.
+Still unverified: programmatic quota for any provider; a real usage-limit error; agy as a writer running gradle.
 
 ## 9. Validation plan (before production code) — tasks S-001…S-009
 Each S-task records real evidence in PROGRESS; nothing below has been executed yet.
