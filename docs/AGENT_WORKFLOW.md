@@ -83,6 +83,8 @@ agy -p "$(cat "$RUN/brief-1.md")" --mode accept-edits --sandbox --output-format 
 Reviewers/researchers use read-only flags instead: Claude `--permission-mode plan` + `--allowedTools` read/git-diff/gradlew;
 Codex `-s read-only`; agy `--mode plan`. Exact flags are verified in S-001; adjust `config.yaml` if they differ.
 Flags never used: `--dangerously-skip-permissions`, `danger-full-access`, `--approve-for-me`/auto-approve-all.
+Claude `--allowedTools` Bash patterns match whole commands: pipes/compound commands (`curl … | grep`) are denied even if each
+part looks allowed (T-002: 27 denials). Put verified data in the brief, or allow the plain command and ask for no pipes.
 
 ### Review (different provider, read-only)
 ```bash

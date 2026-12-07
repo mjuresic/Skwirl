@@ -12,8 +12,9 @@ Single source of truth for status. Update in the same commit as each task. Statu
 
 ## Next
 
-**Squad gate closed (2026-12-07).** Next: **T-002** — toolchain/dependency upgrade (exclusive task; standard workflow:
-writer Codex or Claude, cross-provider review). Awaiting owner go-ahead to start application build work.
+Next: **T-003** (Spotless/ktlint) — or T-012 (wrapper) first; both exclusive. Parallel-safe docs: D-001, D-002, D-006.
+Owner action pending: add agy `permissions.allow` rules to `~/.gemini/antigravity-cli/settings.json` (keep existing
+`trustedWorkspaces`); Claude Code's classifier blocks agents from editing another agent's permission config.
 Parallel-safe docs tasks in solo mode meanwhile: D-001, D-002 (Claude + Mobbin), D-006.
 
 ## Environment facts (verified 2026-12-07)
@@ -53,7 +54,7 @@ Parallel-safe docs tasks in solo mode meanwhile: D-001, D-002 (Claude + Mobbin),
 | S-008 | done (2026-12-07) | Claude writer killed (SIGKILL, exit 137) right after its step-1 checkpoint — real crash, no result JSON. `usage_limited` result clearly **simulated** by lead. Codex recovered from checkpoint + files: steps 2–5, 0 duplicates. No real usage-limit error observed (quota not deliberately exhausted). |
 | S-009 | deferred | until ≥5 squad tasks |
 | T-001 | done (2026-12-07) | `git log`: template import → gitignore hardening → SPEC → planning docs. Secrets check: none tracked. `./gradlew :app:assembleDebug :app:testDebugUnitTest` → BUILD SUCCESSFUL. `git diff --check` flags only pre-existing template whitespace (gradlew.bat CRLF, settings.gradle.kts, libs.versions.toml) and SPEC.md Markdown line breaks — left intact; template whitespace for T-003. |
-| T-002 | todo | |
+| T-002 | done (2026-12-07) | Squad run: writer claude-opus-5-5 (headless worktree), reviewer codex gpt-6.2-astra high → approve (2 doc nits fixed). Kotlin 2.5.0 (KGP 2.2.10 -> 2.5.0 via root compose plugin), JVM 17 toolchain, Compose BOM 2026.12.00, compileSdk 37.1/target 37/min 33. Lead on main after merge c616bc5: `clean assembleDebug assembleRelease testDebugUnitTest lintDebug` → BUILD SUCCESSFUL. Live Maven metadata matches catalog. Side effect: SDK platform 37.1 auto-installed. |
 | T-003 | todo | |
 | T-004 | todo | |
 | T-005 | todo | |
@@ -63,6 +64,7 @@ Parallel-safe docs tasks in solo mode meanwhile: D-001, D-002 (Claude + Mobbin),
 | T-009 | todo | |
 | T-010 | todo | |
 | T-011 | todo | |
+| T-012 | todo | Gradle 9.9.3 available (wrapper 9.6.0) — found during T-002 |
 | D-001 | todo | |
 | D-002 | todo | |
 | D-003 | todo | |
@@ -85,6 +87,7 @@ Expand a range row into individual rows when its first task starts.
   Rejected: zetbrush/multiagents (no licence, permission bypass); triforge/metaswarm (too heavy). Candidates for later: ryderderder/orchestrator, porch review.
 - 2026-12-07 — Only the lead writes PROGRESS in squad mode (ADR-0003 amendment).
 - 2026-12-07 — Owner approved ADR-0007, the M00-B install/validation plan, and T-001 first.
+- 2026-12-07 — Claude writer `--allowedTools` patterns don't match piped/compound Bash (`curl … | grep`); give writers pre-verified version data or allow the plain command (T-002 lesson).
 - 2026-12-07 — Workers never stage/commit; the lead commits verified changes with an `Implemented-by:` trailer (S-006 finding).
 - 2026-12-07 — Codex workers run with `--ignore-user-config` so the owner's desktop plugins (Slack, Calendar, browser, computer use) and memories never load in Skwirl runs; `forced_login_method` passed with `-c`.
 

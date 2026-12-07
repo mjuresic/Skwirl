@@ -26,7 +26,8 @@ docs-only design tasks may run in solo mode.
 ```text
 M00-B Squad        ADR-0007 approval → S-001 → S-002, S-003, S-004 ; T-001 + S-004 → S-006 → S-005, S-007 ; S-005 → S-008
                    (S-009 deferred until ≥5 squad tasks)   ══ SQUAD GATE: S-001…S-008 ══ before T-002
-M0 Foundation      T-001 → T-002 → T-003 → T-004 ─┐
+M0 Foundation      T-002 → T-012 (wrapper; any time before T-011)
+                   T-001 → T-002 → T-003 → T-004 ─┐
                                     └→ T-005 ─────┴→ T-006 → T-007 → T-008 → T-009 ─┐
                                                                        └→ T-010 ────┴→ T-011
    Design (parallel, no code deps)  D-001, D-002 → D-003 ;  D-006
@@ -74,6 +75,7 @@ Q-001 may start right after the P0 gate (benchmarks of weather CUJs) and be exte
 | T-009 | Firebase with no-op default build | P0 | T-008 |
 | T-010 | R8 release + review variant | P0 | T-008 |
 | T-011 | CI + Renovate | P0 | T-006, T-009, T-010 |
+| T-012 | Gradle wrapper → latest stable | P0 | T-002 |
 | D-001 | RainViewer research | P0 | — |
 | D-002 | Mobbin MCP research | P0 | — |
 | D-003 | Screen inventory, wireframes, tokens | P0 | D-001, D-002 |
