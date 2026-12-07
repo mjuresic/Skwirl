@@ -54,5 +54,6 @@ Data implements domain contracts; UI depends on domain + design system; `:app` w
 ```bash
 ./gradlew qualityCheck          # aggregate gate (after T-006; before that see the task file)
 ./gradlew assembleDebug testDebugUnitTest lintDebug
+./gradlew spotlessCheck         # formatting gate (ktlint + Compose rules); fix with ./gradlew spotlessApply
 ```
 JDK 25 Gradle daemon. `adb` is at `$ANDROID_HOME/platform-tools/adb`; prefer the official `android` CLI (`--no-metrics`).
