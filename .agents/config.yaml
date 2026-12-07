@@ -22,33 +22,40 @@ providers:
     cli: claude
     auth: "Claude subscription login (claude /login); verify with /status — must not show API key billing"
     forbid_env: [ANTHROPIC_API_KEY]
-    headless: 'claude -p "$(cat BRIEF)" --output-format json --json-schema "$(cat .agents/templates/result.schema.json)"'
+    verified: "2026-12-07 S-001: v2.1.332; `claude auth status` → authMethod claude.ai (subscription); -p ok with --permission-mode plan"
+    headless: 'claude -p "$(cat BRIEF)" --model <tier model> --output-format json --json-schema "$(cat .agents/templates/result.schema.json)"'
+    note: "always pass --model (default is Opus); JSON total_cost_usd is an estimate, not proof of API billing"
     readonly_flags: '--permission-mode plan --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(./gradlew:*)"'
     writer_flags: '--permission-mode acceptEdits'      # run from inside the task worktree
     resume: 'claude -p --resume <session-id> "<follow-up>"'
     quota: "interactive /status and /usage only"
     models: {high: claude-opus-5-5, efficient: claude-sonnet-5-5, light: claude-haiku-5-5}
     instruction_file: CLAUDE.md (imports AGENTS.md)
-    skills_dir: .claude/skills    # adapter: symlinks to .agents/skills (verify: true)
+    skills_dir: .claude/skills    # Android CLI installs copies here; Skwirl skills are symlinks (discovery verified S-002)
   codex:
     cli: codex
-    install: "brew install --cask codex"       # owner runs it; S-001
+    install: "brew install --cask codex"       # installed 0.174.0 on 2026-12-07
     auth: 'ChatGPT sign-in (codex login); config.toml: forced_login_method = "chatgpt"; verify: codex login status'
+    verified: "2026-12-07 S-001: `codex login status` → Logged in using ChatGPT; read-only exec returned ok"
     forbid_env: [OPENAI_API_KEY, CODEX_API_KEY]
-    headless: 'codex exec -C <dir> --json --output-schema .agents/templates/result.schema.json -o <run>/result.json "$(cat BRIEF)"'
+    # --ignore-user-config keeps the owner's desktop plugins/MCP/memories out of worker runs; it also drops
+    # forced_login_method, so pass it explicitly. Always redirect stdin or exec waits for more input.
+    headless: 'codex exec --ignore-user-config -c forced_login_method=''"chatgpt"'' -m <tier model> -C <dir> --json --output-schema .agents/templates/result.schema.json -o <run>/result.json "$(cat BRIEF)" < /dev/null'
+    note: "exec auto-rejects approval requests (safe). Never --dangerously-bypass-approvals-and-sandbox."
     readonly_flags: "-s read-only"
     writer_flags: "-s workspace-write"
     resume: "codex exec resume <SESSION_ID> \"<follow-up>\""
-    quota: "interactive /status (verify: true)"
+    quota: "interactive /status (not yet checked)"
     models: {high: gpt-6.2-astra, efficient: gpt-6.1-sol}   # sol observed in ~/.codex/config.toml; astra verify: true
     instruction_file: AGENTS.md
-    skills_dir: .agents/skills    # verify: true
+    skills_dir: .agents/skills    # discovery verified S-002
   antigravity:
     cli: agy
-    install: "official installer https://antigravity.google/cli/install.sh (SHA512-verified) — owner reviews script then runs"
+    install: "official installer https://antigravity.google/cli/install.sh — reviewed and run 2026-12-07, agy 1.5.25 in ~/.local/bin"
+    verified: "2026-12-07: flags --mode/--sandbox/--output-format/--json-schema/--conversation (-r)/--print-timeout exist; NOT signed in yet"
     auth: "Google OAuth personal (oauth-personal) with Google AI Pro/Ultra; no GEMINI_API_KEY, no modelProvider override"
     forbid_env: [GEMINI_API_KEY, GOOGLE_API_KEY, AGY_ADC_AUTH]
-    headless: 'agy -p "$(cat BRIEF)" --output-format json --json-schema .agents/templates/result.schema.json'
+    headless: 'agy -p "$(cat BRIEF)" --output-format json --json-schema .agents/templates/result.schema.json --print-timeout 30m < /dev/null'
     readonly_flags: "--mode plan"
     writer_flags: "--mode accept-edits --sandbox"   # plus scoped permissions.allow rules for ./gradlew and git
     resume: "agy -p \"<follow-up>\" --conversation <id>"
@@ -79,7 +86,7 @@ mcp:
   android_studio: {status: not_configured, note: "android studio subcommands need Android Studio Quail 2+; verify installed version"}
 
 android:
-  cli: android                      # official Android CLI; pass --no-metrics in automation
-  skills_install: "android skills add <id> --project=. --agent=<claude|codex|gemini>"   # selected skills only, see .agents/skills/README.md
+  cli: android                      # official Android CLI 1.1.17123800; pass --no-metrics (accepted, undocumented in --help)
+  skills_install: "android --no-metrics skills add <id> --project=. --agent=claude-code,codex,antigravity-cli"   # selected skills only
   emulator: Pixel_7_Pro             # API 37; API 33 image missing (B-7)
   screenshot: "android screen capture"   # fallback: $ANDROID_HOME/platform-tools/adb exec-out screencap -p

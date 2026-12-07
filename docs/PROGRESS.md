@@ -12,7 +12,7 @@ Single source of truth for status. Update in the same commit as each task. Statu
 
 ## Next
 
-1. **S-001** — install Codex + agy (approved 2026-12-07); owner completes interactive subscription sign-ins.
+1. **Owner:** sign in to Antigravity once — run `agy` in a terminal, choose Google OAuth (personal), then `/usage` to confirm the plan. Then S-001/S-002 finish.
 2. Then S-002…S-008 in order (`docs/PLAN.md`); squad gate must close before T-002.
 Parallel-safe docs tasks in solo mode meanwhile: D-001, D-002 (Claude + Mobbin), D-006.
 
@@ -35,15 +35,17 @@ Parallel-safe docs tasks in solo mode meanwhile: D-001, D-002 (Claude + Mobbin),
 | B-5 | No Lottie MCP configured | D-004 | native Compose motion |
 | B-6 | No Git remote / `gh` CLI | T-011 CI execution | local equivalent command; CI unverified |
 | B-7 | No API 33 system image / physical device | W-015 min-API run, Q-002 | install image; benchmarks marked pending |
-| B-8 | Codex CLI and Antigravity `agy` not installed (Codex config exists, no binary) | S-001, all cross-provider work | Claude-only squad with fresh-session review |
-| B-9 | Android CLI update 1.0 → 1.1 pending; telemetry on unless `--no-metrics` | S-002 | keep 1.0, pass `--no-metrics` |
+| B-8 | agy installed but not signed in (needs interactive Google OAuth by owner: run `agy`) | S-001 completion, agy discovery, 3-provider tests | Claude + Codex only |
+| B-9 | ~~Android CLI update~~ done (1.1.17123800); telemetry still on unless `--no-metrics` is passed | — | always pass `--no-metrics` |
 | B-10 | No programmatic quota for any provider (interactive `/status`/`/usage` only) | provider selection | manual selection by owner |
 
 ## Task status
 
 | ID | Status | Validation evidence / notes |
 |---|---|---|
-| S-001 – S-008 | todo (ADR-0007 approved 2026-12-07) | nothing executed yet |
+| S-001 | in-progress (Claude Code, 2026-12-07) | Claude 2.1.332: `claude auth status` → authMethod claude.ai, `-p` → ok. Codex 0.174.0 installed (brew cask): `codex login status` → Logged in using ChatGPT; `forced_login_method="chatgpt"` added to ~/.codex/config.toml (backup `config.toml.bak-skwirl-20261207`); read-only exec → ok. agy 1.5.25 installed (installer reviewed): flags verified via --help; **headless run → "authentication required" — owner must sign in interactively.** No *_API_KEY env vars. |
+| S-002 | in-progress (Claude Code, 2026-12-07) | Android CLI 1.0 → 1.1.17123800. Installed `android-cli`, `agp-9-upgrade` (project scope; copies in `.agents/skills` + `.claude/skills`), Apache licence added, Skwirl skills symlinked for Claude. Discovery: Claude ✓ 9/9, Codex ✓ 9/9, agy pending sign-in. |
+| S-003 – S-008 | todo | nothing executed yet |
 | S-009 | deferred | until ≥5 squad tasks |
 | T-001 | done (2026-12-07) | `git log`: template import → gitignore hardening → SPEC → planning docs. Secrets check: none tracked. `./gradlew :app:assembleDebug :app:testDebugUnitTest` → BUILD SUCCESSFUL. `git diff --check` flags only pre-existing template whitespace (gradlew.bat CRLF, settings.gradle.kts, libs.versions.toml) and SPEC.md Markdown line breaks — left intact; template whitespace for T-003. |
 | T-002 | todo | |
@@ -78,6 +80,7 @@ Expand a range row into individual rows when its first task starts.
   Rejected: zetbrush/multiagents (no licence, permission bypass); triforge/metaswarm (too heavy). Candidates for later: ryderderder/orchestrator, porch review.
 - 2026-12-07 — Only the lead writes PROGRESS in squad mode (ADR-0003 amendment).
 - 2026-12-07 — Owner approved ADR-0007, the M00-B install/validation plan, and T-001 first.
+- 2026-12-07 — Codex workers run with `--ignore-user-config` so the owner's desktop plugins (Slack, Calendar, browser, computer use) and memories never load in Skwirl runs; `forced_login_method` passed with `-c`.
 
 ## Handoff notes
 

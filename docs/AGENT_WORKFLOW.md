@@ -73,8 +73,9 @@ cd ../skwirl-wt/$T
 claude -p "$(cat "$RUN/brief-1.md")" --permission-mode acceptEdits --output-format json \
   --json-schema "$(cat ../../Skwirl/.agents/templates/result.schema.json)" > "$RUN/raw-1.json"
 # Codex (writer)
-codex exec -C . -s workspace-write --json --output-schema ../../Skwirl/.agents/templates/result.schema.json \
-  -o "$RUN/result.json" "$(cat "$RUN/brief-1.md")" > "$RUN/raw-1.jsonl"
+codex exec --ignore-user-config -c forced_login_method='"chatgpt"' -C . -s workspace-write --json \
+  --output-schema ../../Skwirl/.agents/templates/result.schema.json \
+  -o "$RUN/result.json" "$(cat "$RUN/brief-1.md")" < /dev/null > "$RUN/raw-1.jsonl"
 # Antigravity (writer) — scoped permissions.allow rules for git/./gradlew required (S-001)
 agy -p "$(cat "$RUN/brief-1.md")" --mode accept-edits --sandbox --output-format json \
   --json-schema ../../Skwirl/.agents/templates/result.schema.json > "$RUN/raw-1.json"
@@ -86,8 +87,9 @@ Flags never used: `--dangerously-skip-permissions`, `danger-full-access`, `--app
 ### Review (different provider, read-only)
 ```bash
 # lead fills .agents/templates/review-brief.md → "$RUN/review-brief-1.md", then e.g.:
-codex exec -C ../skwirl-wt/$T -s read-only --output-schema .agents/templates/review.schema.json \
-  -o "$RUN/review-1.json" "$(cat "$RUN/review-brief-1.md")"
+codex exec --ignore-user-config -c forced_login_method='"chatgpt"' -C ../skwirl-wt/$T -s read-only \
+  --output-schema .agents/templates/review.schema.json \
+  -o "$RUN/review-1.json" "$(cat "$RUN/review-brief-1.md")" < /dev/null
 jq '.verdict, (.findings[] | "\(.severity) \(.file):\(.line // 0) \(.summary)")' "$RUN/review-1.json"
 ```
 
@@ -137,7 +139,7 @@ the task · enabling any provider auth or billing change. The lead asks with `.a
 
 | Capability | Claude Code | Codex CLI | Antigravity `agy` |
 |---|---|---|---|
-| Installed here | yes 2.1.332 | **no** | **no** |
+| Installed here | yes 2.1.332, subscription verified | yes 0.174.0, ChatGPT auth verified | yes 1.5.25, **sign-in pending** |
 | Subscription auth | Claude plan login | ChatGPT sign-in, `forced_login_method="chatgpt"` | Google OAuth personal (AI Pro/Ultra) |
 | Headless JSON / schema | `-p --output-format json --json-schema` | `exec --json --output-schema -o` | `-p --output-format json --json-schema` |
 | Read-only mode | `--permission-mode plan` + allowedTools | `-s read-only` | `--mode plan` (no explicit read-only documented) |
