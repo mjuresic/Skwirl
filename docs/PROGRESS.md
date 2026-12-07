@@ -13,7 +13,7 @@ Single source of truth for status. Update in the same commit as each task. Statu
 
 ## Next eligible tasks (dependencies done)
 
-Now: **W-001** (domain) + **W-006** (design system) in parallel. Then: T-008 (Hilt etc., exclusive build), W-002, per `docs/PLAN.md`. Critical path to the first weather screen: T-007 → T-008, W-001 → W-002 → W-004 → W-005, D-003 → W-006 → W-007 → W-008 → W-009.
+Now: **W-001** (domain) in review repair; W-006 done; **T-008** next. Then: T-008 (Hilt etc., exclusive build), W-002, per `docs/PLAN.md`. Critical path to the first weather screen: T-007 → T-008, W-001 → W-002 → W-004 → W-005, D-003 → W-006 → W-007 → W-008 → W-009.
 
 ## Environment facts (verified 2026-12-07)
 
@@ -87,7 +87,7 @@ progress text.
 | D-005 | todo | needs B-2 |
 | D-006 | done (2026-12-07) | T3: writer antigravity gemini-4-neon medium (worktree) → `docs/ACCESSIBILITY.md` (targets, per-component Compose checklist, test methods, matrix, empty findings log, untested AT, CUJ 6 script; no tests claimed). Light review codex gpt-6.1-sol → approve, 2 minor + 1 nit fixed by lead (3571e2f). Fast-forwarded with owner approval; AGENTS.md now points to the checklist. |
 | W-001 | in-progress (orchestrator: t3code; writer antigravity gemini-4-neon high; reviewer codex; 2026-12-07) | |
-| W-006 | in-progress (orchestrator: t3code; writer claude-sonnet-5-5 high; reviewer codex; 2026-12-07) | |
+| W-006 | done (2026-12-07) | T3: writer claude-sonnet-5-5 high (worktree): D-003 tokens as light/dark M3 schemes (dynamic colour off; token-for-token test), spacing/shape/motion via `SkwirlTheme`, reduced-motion helper, original weather/hazard icons (`docs/design/ICONS.md`), SectionHeader, StatTile, HazardBadge, StaleBanner/StatusBanner, ErrorRetry, TemperatureRangeBar, preview helpers. 33 Robolectric tests; worker ran 4 ATF accessibility-check tests on API 37 emulator (instrumented only — ATF inert under Robolectric). Review codex gpt-6.2-astra → request_changes (1 major: range bar with missing bound) → fixed by lead with regression test. On main after fast-forward ac24b7b: `clean qualityCheck assembleDebug` → exit 0. Not run: TalkBack/manual, API 33. Known: XML window theme still light (W-007). |
 | W-002 – W-005, W-007 – W-020 | todo | |
 | J-001 – J-014 | locked (P0 gate) | |
 | G-001 – G-007 | locked (P0 gate) | |
