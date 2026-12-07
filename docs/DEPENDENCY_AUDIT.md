@@ -62,7 +62,7 @@ was completed in T-012 (verified against `services.gradle.org`, wrapper upgraded
 | ktlint | 1.8.0 | via Spotless | — |
 | Detekt `io.gitlab.arturbosch.detekt` | 1.23.8 | Built for Kotlin 2.0.x; AGP 9 support unconfirmed | — |
 | Detekt `dev.detekt` 2.x | **none** (2.0.0-alpha.7 newest) | Alpha only → not allowed by default; see ADR-0005 | — |
-| Compose rules for detekt `io.nlopez.compose.rules` | 0.6.10 | | — |
+| Compose rules `io.nlopez.compose.rules:ktlint` (and `:detekt` for T-005) | 0.6.10 | ktlint artifact used via Spotless | T-003 ✅ (ktlint) |
 | Kover | 0.9.11 | | — |
 | JUnit 4 | 4.13.2 | | T-002 ✅ |
 | Turbine | 1.2.1 | | — |
