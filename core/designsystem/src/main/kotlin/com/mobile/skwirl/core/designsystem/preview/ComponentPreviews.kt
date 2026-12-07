@@ -1,7 +1,4 @@
-// Previews for every design system component. Detekt's UnusedPrivateMember only knows the plain @Preview annotation,
-// not the @PreviewSkwirl multi-preview, so it is suppressed for this preview-only file.
-@file:Suppress("UnusedPrivateMember")
-
+// Previews for every design system component (Skwirl multi-preview annotations are allow-listed in detekt.yml).
 package com.mobile.skwirl.core.designsystem.preview
 
 import androidx.compose.foundation.layout.Arrangement

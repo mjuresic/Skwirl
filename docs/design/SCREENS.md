@@ -204,7 +204,7 @@ or navigation [E1, E3]; no gesture-only action; 200% font behaviour is in TOKENS
 Reading order (identical for keyboard/D-pad):
 
 1. Place (heading, button) → Save → Refresh → More
-2. Banner (title + detail as one node) → banner action
+2. Banner title (live region) → banner detail (separate node, not live) → banner action
 3. Hero, one node: "Forecast: 18 degrees Celsius, partly cloudy, feels like 16. High 21, low 12. Local time 14:20,
    Monday 7 December."
 4. Provenance, one node: "Forecast for 14:15. Retrieved 14:17. Source Open-Meteo. Times are local to Split."

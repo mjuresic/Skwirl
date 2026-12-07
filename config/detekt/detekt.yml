@@ -27,6 +27,6 @@ style:
   NewLineAtEndOfFile:
     active: false
   UnusedPrivateMember:
-    ignoreAnnotated: ['Preview']
+    ignoreAnnotated: ['Preview', 'PreviewSkwirl', 'PreviewSkwirlThemes', 'PreviewSkwirlLargeFont', 'PreviewSkwirlWidths']
   WildcardImport:
     active: false

@@ -78,7 +78,7 @@ Automated checks complement — and **never replace** — manual screen-reader v
 
 | Method | Type | What It Verifies |
 |---|---|---|
-| Compose UI tests (`enableAccessibilityChecks`) | Automated | Semantics tree, roles, headings, state descriptions, touch targets, and contrast on supported Compose test APIs *(exact API availability and dependency version must be verified when implementing)*. |
+| Compose UI tests (`enableAccessibilityChecks`) | Automated | Semantics tree, roles, headings, state descriptions, touch targets, and contrast on supported Compose test APIs Verified in W-006: `enableAccessibilityChecks` (ATF) is **inert under Robolectric** (all results NOT_RUN), so these checks run as instrumented tests (`:core:designsystem:connectedDebugAndroidTest`, API 34+ emulator) and are not part of `qualityCheck`; Robolectric tests cover semantics only. |
 | Android Studio UI Check | Semi-auto | `@Preview` states across light/dark, font scales 1.0/1.5/2.0, compact/expanded widths, and contrast/truncation warnings. |
 | Accessibility Scanner | Human-assisted | Touch target size, contrast ratios, and clickable label checks on emulator/device builds. |
 | Manual TalkBack | Manual (human) | Swipe traversal, grouped summaries, polite announcements, focus retention on refresh/navigation, zero decorative stops. |
