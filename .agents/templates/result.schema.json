@@ -1,27 +1,185 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "SkwirlTaskResult",
   "type": "object",
   "additionalProperties": false,
-  "required": ["task_id", "role", "provider", "status", "summary", "files_changed", "commits", "checks", "acceptance", "shared_change_requests", "follow_ups", "blockers"],
+  "required": [
+    "task_id",
+    "role",
+    "provider",
+    "model",
+    "status",
+    "summary",
+    "files_changed",
+    "commits",
+    "checks",
+    "acceptance",
+    "screenshots",
+    "shared_change_requests",
+    "follow_ups",
+    "blockers",
+    "checkpoint"
+  ],
   "properties": {
-    "task_id": {"type": "string", "pattern": "^[A-Z]-[0-9]{3}$"},
-    "role": {"type": "string"},
-    "provider": {"type": "string", "enum": ["claude", "codex", "antigravity", "human"]},
-    "model": {"type": "string"},
-    "status": {"type": "string", "enum": ["completed", "partial", "blocked", "failed", "usage_limited"]},
-    "summary": {"type": "string", "maxLength": 1200},
-    "files_changed": {"type": "array", "items": {"type": "string"}},
-    "commits": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["sha", "message"], "properties": {"sha": {"type": "string"}, "message": {"type": "string"}}}},
-    "checks": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["command", "outcome", "evidence"], "properties": {
-      "command": {"type": "string"}, "outcome": {"type": "string", "enum": ["pass", "fail", "not_run"]}, "evidence": {"type": "string", "maxLength": 2000}}}},
-    "acceptance": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["criterion", "met", "evidence"], "properties": {
-      "criterion": {"type": "string"}, "met": {"type": "boolean"}, "evidence": {"type": "string"}}}},
-    "screenshots": {"type": "array", "items": {"type": "string"}},
-    "shared_change_requests": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["path", "change", "reason"], "properties": {
-      "path": {"type": "string"}, "change": {"type": "string"}, "reason": {"type": "string"}}}},
-    "follow_ups": {"type": "array", "items": {"type": "string"}},
-    "blockers": {"type": "array", "items": {"type": "string"}},
-    "checkpoint": {"type": "string", "description": "path to last checkpoint.md"}
-  }
+    "task_id": {
+      "type": "string",
+      "description": "Task ID such as W-001"
+    },
+    "role": {
+      "type": "string"
+    },
+    "provider": {
+      "type": "string",
+      "enum": [
+        "claude",
+        "codex",
+        "antigravity",
+        "human"
+      ]
+    },
+    "model": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "completed",
+        "partial",
+        "blocked",
+        "failed",
+        "usage_limited"
+      ]
+    },
+    "summary": {
+      "type": "string",
+      "description": "At most ~1200 characters"
+    },
+    "files_changed": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "commits": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sha",
+          "message"
+        ],
+        "properties": {
+          "sha": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "command",
+          "outcome",
+          "evidence"
+        ],
+        "properties": {
+          "command": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "fail",
+              "not_run"
+            ]
+          },
+          "evidence": {
+            "type": "string",
+            "description": "Real output tail or reason not run"
+          }
+        }
+      }
+    },
+    "acceptance": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "criterion",
+          "met",
+          "evidence"
+        ],
+        "properties": {
+          "criterion": {
+            "type": "string"
+          },
+          "met": {
+            "type": "boolean"
+          },
+          "evidence": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "screenshots": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "shared_change_requests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "change",
+          "reason"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "change": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "follow_ups": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "blockers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "checkpoint": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Path to last checkpoint.md, or null"
+    }
+  },
+  "title": "SkwirlTaskResult"
 }

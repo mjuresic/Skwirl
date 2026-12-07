@@ -1,22 +1,143 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "SkwirlReview",
   "type": "object",
   "additionalProperties": false,
-  "required": ["task_id", "reviewer_provider", "implementer_provider", "verdict", "findings", "checks", "scope_ok"],
+  "required": [
+    "task_id",
+    "reviewer_provider",
+    "implementer_provider",
+    "reviewed_range",
+    "verdict",
+    "scope_ok",
+    "findings",
+    "independent_checks",
+    "checks"
+  ],
   "properties": {
-    "task_id": {"type": "string", "pattern": "^[A-Z]-[0-9]{3}$"},
-    "reviewer_provider": {"type": "string"},
-    "implementer_provider": {"type": "string"},
-    "reviewed_range": {"type": "string", "description": "base_sha...head_sha"},
-    "verdict": {"type": "string", "enum": ["approve", "request_changes", "blocked"]},
-    "scope_ok": {"type": "boolean", "description": "only owned paths changed"},
-    "findings": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["severity", "file", "summary", "evidence"], "properties": {
-      "severity": {"type": "string", "enum": ["blocker", "major", "minor", "nit"]},
-      "category": {"type": "string", "enum": ["correctness", "tests", "accessibility", "security_privacy", "architecture", "performance", "scope", "docs", "git"]},
-      "file": {"type": "string"}, "line": {"type": "integer"}, "summary": {"type": "string"}, "evidence": {"type": "string"}, "suggested_fix": {"type": "string"}}}},
-    "independent_checks": {"type": "array", "items": {"type": "string"}, "description": "e.g. re-derived expected values for algorithm tests"},
-    "checks": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["command", "outcome"], "properties": {
-      "command": {"type": "string"}, "outcome": {"type": "string", "enum": ["pass", "fail", "not_run"]}, "evidence": {"type": "string"}}}}
-  }
+    "task_id": {
+      "type": "string"
+    },
+    "reviewer_provider": {
+      "type": "string"
+    },
+    "implementer_provider": {
+      "type": "string"
+    },
+    "reviewed_range": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "base_sha...head_sha"
+    },
+    "verdict": {
+      "type": "string",
+      "enum": [
+        "approve",
+        "request_changes",
+        "blocked"
+      ]
+    },
+    "scope_ok": {
+      "type": "boolean",
+      "description": "Only owned paths changed"
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "severity",
+          "category",
+          "file",
+          "line",
+          "summary",
+          "evidence",
+          "suggested_fix"
+        ],
+        "properties": {
+          "severity": {
+            "type": "string",
+            "enum": [
+              "blocker",
+              "major",
+              "minor",
+              "nit"
+            ]
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "correctness",
+              "tests",
+              "accessibility",
+              "security_privacy",
+              "architecture",
+              "performance",
+              "scope",
+              "docs",
+              "git"
+            ]
+          },
+          "file": {
+            "type": "string"
+          },
+          "line": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "suggested_fix": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "independent_checks": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "e.g. re-derived expected values for algorithm tests"
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "command",
+          "outcome",
+          "evidence"
+        ],
+        "properties": {
+          "command": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "fail",
+              "not_run"
+            ]
+          },
+          "evidence": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "title": "SkwirlReview"
 }
