@@ -42,10 +42,28 @@ androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-co
 # Last compose-rules release for Detekt 1.x. 0.5+ targets Detekt 2.x and 1.x silently ignores it (ADR-0005).
 detekt-compose-rules = { group = "io.nlopez.compose.rules", name = "detekt", version.ref = "detektComposeRules" }
 
+# Gradle plugin artifacts for the build-logic convention plugins (compileOnly: the plugins themselves are put on the
+# build classpath by the root build script, so these only provide the APIs and must stay on the same versions).
+android-gradlePlugin = { group = "com.android.tools.build", name = "gradle", version.ref = "agp" }
+kotlin-gradlePlugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-plugin", version.ref = "kotlin" }
+compose-gradlePlugin = { group = "org.jetbrains.kotlin", name = "compose-compiler-gradle-plugin", version.ref = "kotlin" }
+detekt-gradlePlugin = { group = "io.gitlab.arturbosch.detekt", name = "detekt-gradle-plugin", version.ref = "detekt" }
+kover-gradlePlugin = { group = "org.jetbrains.kotlinx", name = "kover-gradle-plugin", version.ref = "kover" }
+
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
+android-library = { id = "com.android.library", version.ref = "agp" }
+# Pure Kotlin/JVM modules (:core:domain, :core:testing). Same KGP artifact and version as AGP's built-in Kotlin.
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 # Declaring this Kotlin plugin at the root aligns AGP built-in Kotlin's KGP to the same version (ADR-0001).
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
 detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }
 kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
+
+# Convention plugins from the build-logic included build (no version: resolved from build-logic).
+skwirl-android-application = { id = "skwirl.android.application" }
+skwirl-android-library = { id = "skwirl.android.library" }
+skwirl-android-compose = { id = "skwirl.android.compose" }
+skwirl-jvm-library = { id = "skwirl.jvm.library" }
+skwirl-quality = { id = "skwirl.quality" }

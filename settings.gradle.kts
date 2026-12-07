@@ -1,4 +1,6 @@
 pluginManagement {
+    // Convention plugins (skwirl.*), see build-logic/ and ADR-0002.
+    includeBuild("build-logic")
     repositories {
         google {
             content {
@@ -24,3 +26,8 @@ dependencyResolutionManagement {
 
 rootProject.name = "Skwirl"
 include(":app")
+include(":core:data")
+include(":core:designsystem")
+include(":core:domain")
+include(":core:testing")
+include(":feature:weather")
