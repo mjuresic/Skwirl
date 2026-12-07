@@ -143,7 +143,8 @@ the task · enabling any provider auth or billing change. The lead asks with `.a
 - **adb/emulator** from `$ANDROID_HOME` as fallback (adb not on PATH).
 - **Android Studio agent integration:** `android studio …` requires Android Studio Quail 2+ with the project open — verify
   version before relying on it.
-- **MCP:** Mobbin (Claude Code plugin; UI/UX role). Lottie: none configured — S-003 evaluates.
+- **MCP:** Mobbin (Claude Code plugin; UI/UX role; verified S-003). Lottie: official hosted LottieFiles MCP exists
+  (`claude mcp add --transport http lottiefiles https://mcp.lottiefiles.com/mcp`, OAuth) — added only in D-004 after owner approval.
 
 ## 8. Provider capability matrix (to be confirmed by S-001)
 
@@ -158,8 +159,11 @@ the task · enabling any provider auth or billing change. The lead asks with `.a
 | Native instruction file | CLAUDE.md (imports AGENTS.md) | AGENTS.md | AGENTS.md + GEMINI.md |
 | Mobbin MCP | yes | not configured | not configured |
 
-Unsupported/uncertain today: programmatic quota for any provider in headless mode; an explicit read-only mode for `agy`
-(plan mode used; verify it cannot write); Codex `.agents/skills` discovery; Claude symlinked skills.
+Verified 2026-12-07 (Claude + Codex): schema-valid structured results, skill discovery (incl. Claude symlinks, Codex
+`.agents/skills`), read-only write refusal, parallel worktrees, cross-provider handoff and crash recovery.
+Constraints found: Codex `workspace-write` cannot write `.agents/**` or a worktree's Git index (workers don't commit);
+Claude plan mode may write plan notes to `~/.claude/plans/` (outside the repo); merge gate is procedural, not enforced by Git.
+Still unverified: everything for `agy` (not signed in); programmatic quota for any provider; a real usage-limit error.
 
 ## 9. Validation plan (before production code) — tasks S-001…S-009
 Each S-task records real evidence in PROGRESS; nothing below has been executed yet.

@@ -81,8 +81,8 @@ roles:
   perf_release:  {file: roles/12-performance-release-engineer.md, prefer: [codex, claude], fallback: [antigravity],       tier: efficient}
 
 mcp:
-  mobbin:   {status: available, providers: [claude], note: "Claude Code plugin; other providers need their own config (verify)"}
-  lottie:   {status: not_configured, note: "identify official server, licence and auth in S-003 before use"}
+  mobbin:   {status: available, providers: [claude], note: "verified S-003 (search_screens returned results); Codex/agy would need https://api.mobbin.com/mcp + OAuth — not configured, UI/UX role stays on Claude"}
+  lottie:   {status: available_not_configured, note: "official hosted LottieFiles MCP https://mcp.lottiefiles.com/mcp (OAuth, LottieFiles account) and Creator MCP; add only in D-004 with owner sign-in"}
   android_studio: {status: not_configured, note: "android studio subcommands need Android Studio Quail 2+; verify installed version"}
 
 android:
