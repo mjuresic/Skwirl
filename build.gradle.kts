@@ -36,6 +36,7 @@ tasks.register("qualityCheck") {
     dependsOn(
         "spotlessCheck",
         ":app:lintDebug",
+        ":app:lintRelease",
         ":app:detekt",
         ":app:testDebugUnitTest",
         ":app:koverXmlReportDebug",

@@ -15,13 +15,15 @@ JDK 17 toolchain.
 | Gate | Command |
 |---|---|
 | Formatting (ktlint + Compose rules) | `./gradlew spotlessCheck` (fix with `./gradlew spotlessApply`) |
-| Android Lint | `./gradlew :app:lintDebug` |
+| Android Lint (both variants) | `./gradlew :app:lintDebug :app:lintRelease` |
 | Detekt (syntax-only, [ADR-0005](docs/adr/0005-static-analysis-stack.md)) | `./gradlew :app:detekt` |
 | JVM unit tests | `./gradlew :app:testDebugUnitTest` |
 | Coverage (Kover) | `./gradlew :app:koverXmlReportDebug :app:koverHtmlReportDebug` |
 
 Coverage reports: `app/build/reports/kover/reportDebug.xml` and `app/build/reports/kover/htmlDebug/index.html`.
-They measure JVM unit tests of the debug variant only; instrumented tests do not contribute. No classes are excluded.
+They measure JVM unit tests of the debug variant only; instrumented tests do not contribute. No classes are excluded,
+so compiler-generated code (e.g. Compose `ComposableSingletons`, lambda classes) counts in the totals and can lower
+or shift percentages; read per-class results for the code under test rather than the headline number.
 
 Not part of `qualityCheck`:
 
