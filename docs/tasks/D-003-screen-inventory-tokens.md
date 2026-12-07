@@ -24,3 +24,8 @@ Contrast computed with a script or tool; record method. `git diff --check`.
 
 ## Commit
 `docs: define screen inventory, wireframes and design tokens`
+
+## Inputs from D-002 (2026-12-07)
+- Start from `docs/DESIGN_RESEARCH.md` "Weather screen design decisions" and "Screen inventory".
+- Verify ≥3:1 contrast for daily range bar, current-temperature marker and track (light + dark).
+- Design the Trip Guard view (not covered by the Mobbin research).

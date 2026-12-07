@@ -27,3 +27,7 @@ Compose UI tests with `enableAccessibilityChecks()`: content, stale, error retry
 
 ## Commit
 `feat(ui): build accessible weather dashboard`
+
+## Inputs from D-002 / D-006 (2026-12-07)
+- Hourly strip has an explicit "View as list" alternative; default to the list at large font scale (starting threshold 1.5,
+  untested — confirm on device). Follow `docs/DESIGN_RESEARCH.md` weather screen decisions and `docs/ACCESSIBILITY.md`.
