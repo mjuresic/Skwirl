@@ -17,7 +17,6 @@ Single source of truth for status. Update in the same commit as each task. Statu
 |---|---|---|---|
 | T-005 Detekt compatibility spike | build/spike | **exclusive**, after or before T-004, never parallel with it | writer Claude (needs network); may need owner decision on Detekt 2.x alpha |
 | D-001 RainViewer research | docs | parallel-safe | researcher agy or Claude (web access) |
-| D-006 Accessibility baseline | docs | parallel-safe | Claude or agy |
 
 Then: T-006 (needs T-005) → T-007 → … per `docs/PLAN.md`. D-003 needs D-001 + D-002.
 
@@ -91,7 +90,7 @@ progress text.
 | D-003 | todo | |
 | D-004 | todo | P2 |
 | D-005 | todo | needs B-2 |
-| D-006 | in-progress (orchestrator: t3code; writer antigravity gemini-4-neon; 2026-12-07) | |
+| D-006 | done (2026-12-07) | T3: writer antigravity gemini-4-neon medium (worktree) → `docs/ACCESSIBILITY.md` (targets, per-component Compose checklist, test methods, matrix, empty findings log, untested AT, CUJ 6 script; no tests claimed). Light review codex gpt-6.1-sol → approve, 2 minor + 1 nit fixed by lead (3571e2f). Fast-forwarded with owner approval; AGENTS.md now points to the checklist. |
 | W-001 – W-020 | todo | |
 | J-001 – J-014 | locked (P0 gate) | |
 | G-001 – G-007 | locked (P0 gate) | |

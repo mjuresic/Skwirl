@@ -29,7 +29,7 @@ These rules apply to every coding agent (Claude Code, Codex, Antigravity, others
 - No secrets, tokens, `local.properties` contents, keystores, `google-services.json`, coordinates or private config in Git,
   logs, prompts or results. Subscriptions only: never use or suggest paid API-key fallback.
 - Stable pinned dependencies only (`gradle/libs.versions.toml`, `docs/DEPENDENCY_AUDIT.md`); re-verify at source before changes.
-- Accessibility and tests are acceptance criteria of every UI/behaviour task, shipped in the same commit.
+- Accessibility (checklist: `docs/ACCESSIBILITY.md`) and tests are acceptance criteria of every UI/behaviour task, shipped in the same commit.
 - Optional P2/P3 integrations are isolated and removable; core works without Mapbox token, Firebase, location or network.
 - Never use permission-bypass flags (`--dangerously-skip-permissions`, `danger-full-access`, auto-approve-all).
 
