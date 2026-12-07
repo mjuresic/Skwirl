@@ -19,6 +19,10 @@ detekt = "1.23.8"
 detektComposeRules = "0.4.28"
 kover = "0.9.11"
 robolectric = "4.18.1"
+hilt = "2.61"
+ksp = "2.3.15"
+# Latest stable; 3.0 is alpha only.
+leakcanary = "2.14"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -47,6 +51,14 @@ androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "a
 androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
 # Last compose-rules release for Detekt 1.x. 0.5+ targets Detekt 2.x and 1.x silently ignores it (ADR-0005).
 detekt-compose-rules = { group = "io.nlopez.compose.rules", name = "detekt", version.ref = "detektComposeRules" }
+hilt-android = { group = "com.google.dagger", name = "hilt-android", version.ref = "hilt" }
+hilt-android-testing = { group = "com.google.dagger", name = "hilt-android-testing", version.ref = "hilt" }
+hilt-compiler = { group = "com.google.dagger", name = "hilt-compiler", version.ref = "hilt" }
+# Constraint on the annotation processor classpath only: Dagger 2.61 brings 2.3.21, which cannot read Kotlin 2.5 metadata
+# (https://github.com/google/dagger/issues/5415). Tied to `kotlin` so it follows upgrades. Applied by skwirl.hilt.
+kotlin-metadata-jvm = { group = "org.jetbrains.kotlin", name = "kotlin-metadata-jvm", version.ref = "kotlin" }
+# Debug builds only (debugImplementation); it installs itself.
+leakcanary-android = { group = "com.squareup.leakcanary", name = "leakcanary-android", version.ref = "leakcanary" }
 
 # Gradle plugin artifacts for the build-logic convention plugins (compileOnly: the plugins themselves are put on the
 # build classpath by the root build script, so these only provide the APIs and must stay on the same versions).
@@ -66,10 +78,13 @@ kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "ko
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
 detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }
 kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
+hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 
 # Convention plugins from the build-logic included build (no version: resolved from build-logic).
 skwirl-android-application = { id = "skwirl.android.application" }
 skwirl-android-library = { id = "skwirl.android.library" }
 skwirl-android-compose = { id = "skwirl.android.compose" }
+skwirl-hilt = { id = "skwirl.hilt" }
 skwirl-jvm-library = { id = "skwirl.jvm.library" }
 skwirl-quality = { id = "skwirl.quality" }

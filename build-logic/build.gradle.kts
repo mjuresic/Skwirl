@@ -37,6 +37,13 @@ gradlePlugin {
                     .pluginId
             implementationClass = "com.mobile.skwirl.buildlogic.AndroidComposeConventionPlugin"
         }
+        register("hilt") {
+            id =
+                libs.plugins.skwirl.hilt
+                    .get()
+                    .pluginId
+            implementationClass = "com.mobile.skwirl.buildlogic.HiltConventionPlugin"
+        }
         register("jvmLibrary") {
             id =
                 libs.plugins.skwirl.jvm.library

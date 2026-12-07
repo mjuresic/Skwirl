@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.skwirl.android.application)
     alias(libs.plugins.skwirl.android.compose)
+    alias(libs.plugins.skwirl.hilt)
 }
 
 android {
@@ -11,7 +12,8 @@ android {
         versionCode = 1
         versionName = "1.0"
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Runs instrumented tests in HiltTestApplication.
+        testInstrumentationRunner = "com.mobile.skwirl.SkwirlTestRunner"
     }
 
     buildTypes {
@@ -29,6 +31,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":core:data"))
     implementation(project(":core:designsystem"))
     implementation(project(":feature:weather"))
 
@@ -48,5 +51,8 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.hilt.android.testing)
+    kspAndroidTest(libs.hilt.compiler)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+    debugImplementation(libs.leakcanary.android)
 }

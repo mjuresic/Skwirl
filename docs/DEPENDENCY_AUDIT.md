@@ -20,7 +20,7 @@ was completed in T-012 (verified against `services.gradle.org`, wrapper upgraded
 | Gradle daemon JVM | JDK 25 (`gradle-daemon-jvm.properties`, foojay resolver); Android Studio JBR 25.0.4.1 |
 | Android SDK platforms | android-35, 36, 36.1, 37.0, 37.1 (37.1 auto-installed by AGP during T-002) · build-tools up to 37.0.0 |
 | Emulator | AVD `Pixel_7_Pro`, system image API 37.0 arm64 only (no API 33 image installed) |
-| Tools | `adb` present in SDK `platform-tools` but not on PATH; `gh` not installed; `cmdline-tools` not installed |
+| Tools | `adb` present in SDK `platform-tools` but not on PATH; `gh` not installed; `cmdline-tools/latest` present as of T-008 (`apkanalyzer`) |
 | Baseline build | `./gradlew :app:assembleDebug :app:testDebugUnitTest` → BUILD SUCCESSFUL (2026-12-07, template code) |
 
 ## Toolchain and core
@@ -31,7 +31,7 @@ was completed in T-012 (verified against `services.gradle.org`, wrapper upgraded
 | Gradle wrapper | 9.6.0 | 9.9.3 | `gradle-9.9.3-bin.zip`, distribution SHA-256 pinned, `validateDistributionUrl=true` (`services.gradle.org`, 2026-12-07) | T-012 ✅ (clean debug+release build, unit tests, lint `--warning-mode=all`, zero Gradle deprecation warnings, config cache reuse) |
 | Kotlin (KGP / compose / serialization plugins) | 2.2.10 | 2.5.0 | KGP aligned to 2.5.0 via root `kotlin-compose` plugin (`buildEnvironment`: `2.2.10 -> 2.5.0`), ADR-0001 | T-002 ✅ KGP + Compose compiler (build+test+lint); serialization plugin not yet applied — verify when first used |
 | Build-logic plugin APIs (T-007) | — | catalog versions | `compileOnly` in `build-logic`: `com.android.tools.build:gradle`, `kotlin-gradle-plugin`, `compose-compiler-gradle-plugin`, `detekt-gradle-plugin`, `kover-gradle-plugin`, all on the existing `agp`/`kotlin`/`detekt`/`kover` refs; `com.android.library`, `com.android.lint` (AGP artifact) and `org.jetbrains.kotlin.jvm` (KGP artifact) add no new versions. `buildEnvironment` still shows `kotlin-gradle-plugin:2.2.10 -> 2.5.0` | T-007 ✅ |
-| KSP | — | 2.3.15 | KSP2 versioning decoupled from Kotlin | — |
+| KSP | — | 2.3.15 | KSP2 versioning decoupled from Kotlin; works with Kotlin 2.5.0 and AGP built-in Kotlin | T-008 ✅ (`:app`, `:core:data`; debug, release, androidTest) |
 | compileSdk / targetSdk | 37 / 37 | 37.1 / 37 | Both final (`source.properties`: empty CodeName, PreviewSdkInt=0). compileSdk 37.1 required by Compose 1.13.1 AAR metadata | T-002 ✅ |
 | JVM bytecode / toolchain | 11 / none | 17 / `jvmToolchain(17)` | ADR-0001 | T-002 ✅ |
 | Compose BOM | 2026.02.01 | 2026.12.00 | Compose 1.13.1; needs compileSdk ≥ 37.1. Material3 1.5.0 latest stable artifact | T-002 ✅ |
@@ -40,7 +40,8 @@ was completed in T-012 (verified against `services.gradle.org`, wrapper upgraded
 | androidx.lifecycle (runtime-ktx now; runtime-compose, viewmodel-navigation3 later) | 2.6.1 | 2.11.1 | catalog key `lifecycle` | T-002 ✅ |
 | androidx.navigation3 | — | 1.2.2 | matches SPEC reference point | — |
 | androidx.compose.material3.adaptive (+ adaptive-navigation3) | — | 1.3.0 | matches SPEC reference point | — |
-| Hilt `com.google.dagger` | — | 2.61 | | — |
+| Hilt `com.google.dagger` (`hilt-android`, `-compiler`, `-android-testing`, Gradle plugin) | — | 2.61 | **Needs the `kotlin-metadata-jvm` constraint below on Kotlin 2.5.0** | T-008 ✅ with the constraint (`qualityCheck`, debug + release assemble, 4 instrumented tests on API 37) |
+| `org.jetbrains.kotlin:kotlin-metadata-jvm` | — | 2.5.0 | KSP processor classpaths only (`skwirl.hilt`), tied to `kotlin`. Replaces Dagger's 2.3.21, [dagger#5415](https://github.com/google/dagger/issues/5415) | T-008 ✅ (`2.3.21 -> 2.5.0`) |
 | androidx.hilt (lifecycle-viewmodel-compose) | — | 1.4.0 | | — |
 | Room | — | 2.8.5 | KSP | — |
 | DataStore | — | 1.3.0 | | — |
@@ -78,7 +79,7 @@ was completed in T-012 (verified against `services.gradle.org`, wrapper upgraded
 | ATF accessibility-test-framework | 4.1.1 (transitive) | used by `enableAccessibilityChecks()`; version comes from `ui-test-junit4-accessibility` 1.13.1, not pinned by us | W-006 ✅ (instrumented) |
 | Benchmark macro / baselineprofile plugin | 1.5.0 / 1.5.0 | | — |
 | profileinstaller | 1.4.1 | | — |
-| LeakCanary | 2.14 | debug only | — |
+| LeakCanary | 2.14 | debug only; 3.0 is alpha (the metadata `<release>` points at `3.0-alpha-9`) | T-008 ✅ (starts on API 37; absent from release dex and manifest) |
 
 **T-006 re-verification (2026-12-07)**, `maven-metadata.xml` read for each:
 - `https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-test/maven-metadata.xml` → 1.11.0
@@ -95,6 +96,14 @@ was completed in T-012 (verified against `services.gradle.org`, wrapper upgraded
 - `https://repo1.maven.org/maven2/org/robolectric/robolectric/maven-metadata.xml` → 4.18.1 (4.19 is beta only)
 - `https://dl.google.com/android/maven2/androidx/compose/compose-bom/maven-metadata.xml` → 2026.12.00; its POM maps
   `ui-test-junit4-accessibility` to 1.13.1
+
+**T-008 verification (2026-12-07)**, `maven-metadata.xml` read for each:
+- `https://repo1.maven.org/maven2/com/google/dagger/hilt-android/maven-metadata.xml` → 2.61 (same for
+  `hilt-compiler`, `hilt-android-gradle-plugin`); release notes: `https://github.com/google/dagger/releases`
+- `https://repo1.maven.org/maven2/com/google/devtools/ksp/symbol-processing-gradle-plugin/maven-metadata.xml` → 2.3.15;
+  release notes: `https://github.com/google/ksp/releases`
+- `https://repo1.maven.org/maven2/com/squareup/leakcanary/leakcanary-android/maven-metadata.xml` → latest non-alpha 2.14
+- `https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlin-metadata-jvm/maven-metadata.xml` → 2.5.0 listed
 
 ## Firebase (P0 observability, ADR-0006)
 

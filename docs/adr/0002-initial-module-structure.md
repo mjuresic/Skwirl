@@ -38,6 +38,21 @@ Graph, rules and plugin table: [docs/ARCHITECTURE.md](../ARCHITECTURE.md).
   is excluded because it holds test code.
 - `:core:domain` started with a wiring marker (`DomainLayer`) plus a purity test; W-001 replaced the marker with the weather domain.
 
+## As implemented in T-008
+- **`skwirl.hilt`** applies Hilt and KSP to `:app` and `:core:data`. Features and `:core:designsystem` do not apply it
+  until they have something to inject.
+- **DI providers and qualifiers live in `:core:data`**, not `:app`: its repositories consume the qualifiers and cannot
+  depend on `:app`. This makes `:app` depend on `:core:data`. A separate `:core:common` module for three annotations and
+  two small modules was not worth it; revisit if a module outside `:core:data` needs a qualified dispatcher.
+- **Debug diagnostics** use a Hilt `Set<StartupTask>` that only `app/src/debug` contributes to, so release needs no stub
+  and no build-type check. A debug `Application` subclass was rejected (it complicates `@HiltAndroidApp` and test setup);
+  so was a debug `ContentProvider` (boilerplate for the same effect).
+- **`kotlin-metadata-jvm` constraint:** Dagger 2.61 depends on 2.3.21, which fails on Kotlin 2.5.0 output with
+  `Provided Metadata instance has version 2.5.0, while maximum supported version is 2.4.0`. `skwirl.hilt` raises it to
+  the project's Kotlin version on the KSP processor classpaths only, as discussed in
+  [google/dagger#5415](https://github.com/google/dagger/issues/5415). Cost: a combination Dagger has not released or
+  tested itself. Remove it once a Dagger release depends on 2.5.0 or newer.
+
 ## Alternatives rejected
 Single module (weak boundary enforcement for pure domain); per-use-case modules (ceremony, slower builds);
 precompiled script plugins (catalog access needs workarounds; class plugins are as short here).

@@ -25,10 +25,11 @@ Coverage reports (merged over `:app`, `:core:data`, `:core:designsystem`, `:core
 `build/reports/kover/reportCoverage.xml` and `build/reports/kover/htmlCoverage/index.html`. They measure JVM unit tests
 of the debug variant (Android) and `jvm` target (Kotlin modules) only; instrumented tests do not contribute.
 `:core:testing` is excluded (test fakes). No classes are excluded, so compiler-generated code (e.g. Compose
-`ComposableSingletons`, lambda classes) counts in the totals and can lower or shift percentages; read per-class results
+`ComposableSingletons`, lambda classes, Dagger/Hilt factories) counts in the totals and can lower or shift percentages; read per-class results
 for the code under test rather than the headline number.
 
-Modules and build logic: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Modules, dependency injection, debug diagnostics (StrictMode, LeakCanary) and build logic:
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 Not part of `qualityCheck`:
 
