@@ -28,3 +28,7 @@ MockWebServer: success, nulls, unknown code, mismatched arrays, 500, 429 with Re
 
 ## Commit
 `feat(weather): add Open-Meteo forecast client`
+
+## Note from D-003 (2026-12-07)
+Consider also requesting hourly `apparent_temperature` and `relative_humidity_2m` (verify at source) so feels-like and
+humidity stay available when cached current values age past the current hour.

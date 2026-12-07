@@ -25,3 +25,6 @@ Compose UI tests: type → results → select; empty; error retry; a11y checks.
 
 ## Commit
 `feat(search): add accessible city search screen`
+
+## Design input (D-003, 2026-12-07)
+Implement `docs/design/SCREENS.md` and `docs/design/TOKENS.md` (contrast verified by `docs/design/contrast.py`); do not re-decide them.

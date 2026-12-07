@@ -106,7 +106,7 @@ get containers (§2.4). Solid theme surfaces behind all text; weather icons are 
 ```text
 [Place name ▾]                     [Save] [Refresh] [More]
 [status banner — only when stale / offline / refresh failed]
-Local time 14:20 · Sat 7 Dec
+Local time 14:20 · Mon 7 Dec
  18°C   (icon)  Partly cloudy
 Feels like 16°C        H 21°C · L 12°C
 Forecast for 14:15 · Retrieved 14:17 · Open-Meteo

@@ -10,7 +10,7 @@ Skwirl uses Android accessibility guidance and relevant **WCAG 2.2 AA** criteria
 
 | Area | Engineering Target |
 |---|---|
-| Contrast | ≥ 4.5:1 normal text; ≥ 3:1 large text (≥ 18sp / 14sp bold) and meaningful controls/graphics in light, dark, and high-contrast themes. |
+| Contrast | ≥ 4.5:1 normal text; ≥ 3:1 large text (WCAG 18pt / 14pt bold ≈ 24sp / 18.7sp bold) and meaningful controls/graphics in light, dark, and high-contrast themes. |
 | Touch targets | ≥ 48dp × 48dp minimum interactive area with generous spacing; no drag-only or gesture-only hidden actions; no short response timeouts. |
 | Text & display scaling | Support up to **200% font scale** and **largest display size**; reflow and scroll instead of clamping `fontScale`. Zero clipped temps, labels, or banners. |
 | Non-colour encoding | Never convey severity, precipitation, or status by colour alone; pair colour with text labels and distinct icons/shapes (including `UNKNOWN`). |
@@ -39,8 +39,8 @@ Apply these rules to every composable in the Weather dashboard, Search, Journey,
 - Each day row uses `mergeDescendants = true` (with `clearAndSetSemantics {}` on the visual range bar canvas) to expose a complete textual equivalent: day, condition, low/high temps with units, precip%, and missing-data text.
 - Visual range bar meets ≥ 3:1 contrast against its track and never relies on colour alone or creates an unlabeled focus stop.
 
-### Details Grid (Humidity, Wind, UV, Pressure, Visibility, Sun)
-- Each metric tile uses `mergeDescendants = true` so label, value, unit, and qualitative rating ("UV Index 6, High") read as one stop.
+### Details Grid (Humidity, Wind/Gusts, Visibility, Sunrise/Sunset — per SPEC §5.3)
+- Each metric tile uses `mergeDescendants = true` so label, value, unit, and qualitative rating where one exists (e.g. "Wind 25 km/h, gusts 48 km/h") read as one stop.
 - Metric icons set `contentDescription = null` when the text label already conveys the metric.
 - Reflow multi-column grid to fewer columns / single column at large font scale or compact widths without text truncation.
 

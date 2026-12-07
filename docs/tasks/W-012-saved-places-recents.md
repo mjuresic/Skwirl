@@ -24,3 +24,6 @@ DAO/DataStore tests; state holder tests; UI test save → relaunch → restored.
 
 ## Commit
 `feat(search): add saved places and recent searches`
+
+## Design input (D-003, 2026-12-07)
+Implement `docs/design/SCREENS.md` and `docs/design/TOKENS.md` (contrast verified by `docs/design/contrast.py`); do not re-decide them.

@@ -31,3 +31,6 @@ Compose UI tests with `enableAccessibilityChecks()`: content, stale, error retry
 ## Inputs from D-002 / D-006 (2026-12-07)
 - Hourly strip has an explicit "View as list" alternative; default to the list at large font scale (starting threshold 1.5,
   untested — confirm on device). Follow `docs/DESIGN_RESEARCH.md` weather screen decisions and `docs/ACCESSIBILITY.md`.
+
+## Design input (D-003, 2026-12-07)
+Implement `docs/design/SCREENS.md` and `docs/design/TOKENS.md` (contrast verified by `docs/design/contrast.py`); do not re-decide them.

@@ -27,3 +27,6 @@ Compose UI tests with accessibility checks for interactive components (Robolectr
 
 ## Commit
 `feat(ui): add Skwirl design system and theme`
+
+## Design input (D-003, 2026-12-07)
+Implement `docs/design/SCREENS.md` and `docs/design/TOKENS.md` (contrast verified by `docs/design/contrast.py`); do not re-decide them.
