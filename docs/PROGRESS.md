@@ -5,7 +5,7 @@ Single source of truth for status. Update in the same commit as each task. Statu
 
 ## Current state — 2026-12-07 (end of CLI-lead session)
 
-- Phase: M00-B complete (squad validated); M0 foundation in progress: **T-001…T-005, T-012, D-001, D-002, D-003, D-006 done**. No app features yet.
+- Phase: M00-B complete (squad validated); M0 foundation in progress: **T-001…T-006, T-012, D-001, D-002, D-003, D-006 done**. No app features yet.
 - Git: local `main` (latest integration: T-005 + D-001 fast-forwarded, 8ded4a7; PROGRESS commit on top), working tree clean, no other branches or worktrees, **no remote, nothing pushed**.
 - Gates: Squad gate closed · P0 open · P1 locked · P2/P3 locked.
 - Orchestrator: **T3 Code is the preferred orchestrator** (owner decision 2026-12-07, ADR-0007 addendum 2); CLI workflow is
@@ -13,7 +13,7 @@ Single source of truth for status. Update in the same commit as each task. Statu
 
 ## Next eligible tasks (dependencies done)
 
-Now: **T-006** (exclusive build) in progress; D-003 done. Then: T-007 (after T-006) and W-001 (after T-007), per `docs/PLAN.md`. Critical path to the first weather screen: T-007 → T-008, W-001 → W-002 → W-004 → W-005, D-003 → W-006 → W-007 → W-008 → W-009.
+Now: **T-007** (exclusive build) in progress. Then: W-001 + W-006 in parallel (after T-007), per `docs/PLAN.md`. Critical path to the first weather screen: T-007 → T-008, W-001 → W-002 → W-004 → W-005, D-003 → W-006 → W-007 → W-008 → W-009.
 
 ## Environment facts (verified 2026-12-07)
 
@@ -73,8 +73,8 @@ progress text.
 | T-003 | done (2026-12-07) | Squad run: writer antigravity gemini-4-neon-medium, reviewer claude-opus-5-5 (read-only) → approve; review fixes committed (explicit `.agents/**` exclude, IDE trailing-comma hints, ADR/audit wording). Tooling commit builds alone (spotlessCheck fails there as intended); after style commit all green. Lead on main after merge e030216: `spotlessCheck clean assembleDebug assembleRelease testDebugUnitTest lintDebug` → BUILD SUCCESSFUL. Deviation: Spotless targets Kotlin + KTS only (no XML/Markdown) — recorded in ADR-0005. |
 | T-004 | done (2026-12-07) | T3 pilot (orchestrator t3code). Writer antigravity gemini-4-neon high (`delegate_task` isolation=worktree, `~/.t3/worktrees/Skwirl/…`); worker discovered 9/9 skills incl. `android-cli`, `agp-9-upgrade`. Main HEAD unchanged (278a24d) and clean during worker + review. Lead in worktree: `spotlessCheck clean :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest` → exit 0, SARIF 0 results, no baseline; probe unused string → `Error … [UnusedResources]`, reverted. Review codex gpt-6.2-astra (shared checkout, read-only) → approve, 0 findings, reran lint itself. Owner approved merge; on main after merge f24f779 same command → exit 0. `config/lint/lint.xml`: 3 version-update checks informational with rationale. |
 | T-005 | done (2026-12-07) | T3: writer claude-sonnet-5-5 (worktree) → **Detekt 1.23.8 adopted syntax-only** (`./gradlew detekt`), compose rules 0.4.28, `config/detekt/detekt.yml`, no baseline; type resolution unsupported (no detektMain; Kotlin 2.5 metadata errors), `jdkHome` unset to avoid JDK 25 version-parse crash; evidence in ADR-0005 (Accepted). Lead: removed worker probe file; planted empty generic catch → EmptyCatchBlock/TooGenericExceptionCaught fail. Review codex gpt-6.2-astra → request_changes (1 major: global MagicNumber property exemption) → lead scoped it to `Color.kt` file-level suppression; palette passes, unrelated magic number fails. Full gate on main after fast-forward 8df2ca7: `spotlessCheck clean detekt :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest` → exit 0. Known: Detekt plugin reintroduces Gradle 10/11 deprecation warnings → T-013. |
-| T-006 | in-progress (orchestrator: t3code; writer claude-sonnet-5-5; reviewer codex; 2026-12-07) | |
-| T-007 | todo | |
+| T-006 | done (2026-12-07) | T3: writer claude-sonnet-5-5 (worktree): coroutines-test 1.11.0, Turbine 1.2.1, AndroidX Test core/runner 1.7.0, Kover 0.9.11 (XML+HTML, no exclusions), root `qualityCheck`; JVM smoke test (runTest virtual time + Turbine) and MainActivity launch test (worker ran it on API 37 emulator: 1/1 pass); README quality gates. Review codex gpt-6.2-astra → request_changes (1 major: release lint missing; 1 minor: README generated-code note) → fixed by lead. On main after fast-forward 33c67a4: `clean qualityCheck :app:assembleRelease` → exit 0. Notes: coroutines BOM moves shipped runtime 1.9.0→1.11.0; coverage 0/63 lines (no production code under test yet); Kover adds a Gradle 10 deprecation (`Task.getAnt()`) → T-013/Gradle 10 planning. |
+| T-007 | in-progress (orchestrator: t3code; writer claude-opus-5-5 medium; reviewer codex; 2026-12-07) | |
 | T-008 | todo | |
 | T-009 | todo | |
 | T-010 | todo | |

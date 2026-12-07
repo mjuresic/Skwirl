@@ -28,3 +28,10 @@ One trivial JVM test in `:core:domain` to prove the module is wired into `qualit
 
 ## Commit
 `build: add convention plugins and initial module structure`
+
+## Inputs from T-006 (2026-12-07)
+- Wire every new module's gates into root `qualityCheck`: Android modules `lintDebug` + `lintRelease`, `detekt` (same
+  syntax-only setup incl. the `jdkHome` override, ADR-0005), unit tests (`testDebugUnitTest`; pure Kotlin `:<module>:test`).
+- Merge coverage at the root: apply Kover to the root, `kover(project(...))` per module, one custom variant (`coverage`:
+  `add("debug")` for Android, `add("jvm")` for Kotlin), reports `koverXmlReportCoverage`/`koverHtmlReportCoverage`; verify the
+  merged XML contains classes from an Android module and `:core:domain`. Update README report paths.

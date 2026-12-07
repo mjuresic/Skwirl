@@ -52,7 +52,7 @@ Data implements domain contracts; UI depends on domain + design system; `:app` w
 ## Commands
 
 ```bash
-./gradlew qualityCheck          # aggregate gate (after T-006; before that see the task file)
+./gradlew qualityCheck          # aggregate gate: spotless, lint (debug+release), detekt, unit tests, Kover
 ./gradlew assembleDebug testDebugUnitTest lintDebug
 ./gradlew spotlessCheck         # formatting gate (ktlint + Compose rules); fix with ./gradlew spotlessApply
 ```
