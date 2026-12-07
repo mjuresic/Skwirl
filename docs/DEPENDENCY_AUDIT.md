@@ -60,9 +60,10 @@ was completed in T-012 (verified against `services.gradle.org`, wrapper upgraded
 |---|---|---|---|
 | Spotless Gradle plugin | 8.12.0 | | — |
 | ktlint | 1.8.0 | via Spotless | — |
-| Detekt `io.gitlab.arturbosch.detekt` | 1.23.8 | Built for Kotlin 2.0.x; AGP 9 support unconfirmed | — |
+| Detekt `io.gitlab.arturbosch.detekt` | 1.23.8 | Built for Kotlin 2.0.21. Syntax-only here: `jdkHome` unset for JDK 25, no type resolution or variant tasks, ADR-0005 | T-005 ✅ (syntax-only `detekt`) |
 | Detekt `dev.detekt` 2.x | **none** (2.0.0-alpha.7 newest) | Alpha only → not allowed by default; see ADR-0005 | — |
-| Compose rules `io.nlopez.compose.rules:ktlint` (and `:detekt` for T-005) | 0.6.10 | ktlint artifact used via Spotless | T-003 ✅ (ktlint) |
+| Compose rules `io.nlopez.compose.rules:ktlint` | 0.6.10 | via Spotless | T-003 ✅ |
+| Compose rules `io.nlopez.compose.rules:detekt` | 0.6.10 | **Pinned to 0.4.28**: last release for Detekt 1.x; 0.5+ targets 2.x alpha and is silently ignored by 1.x | T-005 ✅ (0.4.28) |
 | Kover | 0.9.11 | | — |
 | JUnit 4 | 4.13.2 | | T-002 ✅ |
 | Turbine | 1.2.1 | | — |

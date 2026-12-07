@@ -1,0 +1,34 @@
+# Applied on top of Detekt's default config (buildUponDefaultConfig). See ADR-0005.
+# No baseline. Compose rules are activated by the compose-rules plugin's bundled config.
+
+# Compose adjustments from https://detekt.dev/docs/1.23.8/introduction/compose
+complexity:
+  LongParameterList:
+    ignoreDefaultParameters: true
+  TooManyFunctions:
+    ignoreAnnotatedFunctions: ['Preview']
+
+naming:
+  FunctionNaming:
+    ignoreAnnotated: ['Composable']
+  # Spotless/ktlint owns file naming.
+  MatchingDeclarationName:
+    active: false
+  TopLevelPropertyNaming:
+    # Allows Compose PascalCase constants as well as SCREAMING_SNAKE_CASE.
+    constantPattern: '[A-Z][_A-Za-z0-9]*'
+
+# Spotless/ktlint owns formatting (no detekt-formatting plugin); disable the overlapping built-in rules.
+style:
+  MagicNumber:
+    ignorePropertyDeclaration: true
+  MaxLineLength:
+    active: false
+  ModifierOrder:
+    active: false
+  NewLineAtEndOfFile:
+    active: false
+  UnusedPrivateMember:
+    ignoreAnnotated: ['Preview']
+  WildcardImport:
+    active: false

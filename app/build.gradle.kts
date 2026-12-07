@@ -1,6 +1,9 @@
+import io.gitlab.arturbosch.detekt.Detekt
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.detekt)
 }
 
 android {
@@ -51,7 +54,21 @@ kotlin {
     jvmToolchain(17)
 }
 
+detekt {
+    config.setFrom(rootProject.file("config/detekt/detekt.yml"))
+    buildUponDefaultConfig = true
+    // All source sets: the plugin's default list omits androidTest and variant folders.
+    source.setFrom("src")
+}
+
+// Syntax-only analysis (ADR-0005): Detekt 1.23.8 embeds Kotlin 2.0.21, which crashes on the JDK 25 daemon
+// version string when --jdk-home is passed. jdkHome only serves type resolution, which is unsupported here.
+tasks.withType<Detekt>().configureEach {
+    jdkHome.convention(null as Directory?)
+}
+
 dependencies {
+    detektPlugins(libs.detekt.compose.rules)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
