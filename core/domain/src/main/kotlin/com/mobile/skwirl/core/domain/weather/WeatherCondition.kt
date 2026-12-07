@@ -150,7 +150,8 @@ sealed interface WeatherCondition {
             WMO_HEAVY_THUNDERSTORM,
             WeatherCategory.THUNDERSTORM,
             PrecipitationKind.UNKNOWN,
-            PrecipitationIntensity.HEAVY,
+            // Open-Meteo gives storm severity only; precipitation intensity is unspecified.
+            PrecipitationIntensity.UNKNOWN,
         ),
         THUNDERSTORM_WITH_HEAVY_HAIL(
             WMO_THUNDERSTORM_HEAVY_HAIL,

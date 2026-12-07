@@ -250,7 +250,7 @@ class WeatherConditionTest {
                     WeatherCondition.Known.HEAVY_THUNDERSTORM,
                     WeatherCategory.THUNDERSTORM,
                     PrecipitationKind.UNKNOWN,
-                    PrecipitationIntensity.HEAVY,
+                    PrecipitationIntensity.UNKNOWN,
                 ),
                 ExpectedWmo(
                     99,
