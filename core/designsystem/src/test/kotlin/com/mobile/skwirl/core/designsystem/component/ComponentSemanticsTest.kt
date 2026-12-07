@@ -260,6 +260,17 @@ class ComponentSemanticsTest {
     }
 
     @Test
+    fun rangeBarWithAMissingBoundShowsAVisibleDashInsteadOfTrackAndMarker() {
+        setThemed { TemperatureRangeBar(low = null, high = 17f, scaleMin = 0f, scaleMax = 20f, current = 12f) }
+
+        rule
+            .onNode(
+                hasText(MISSING_RANGE_PLACEHOLDER) and
+                    hasContentDescription("Low not available, high 17 degrees Celsius. Currently forecast 12 degrees."),
+            ).assertIsDisplayed()
+    }
+
+    @Test
     fun rangeBarIsAtLeast80DpAndSilentWhenTheRowSpeaksForIt() {
         setThemed {
             Row(Modifier.testTag("row").semantics(mergeDescendants = true) {}) {

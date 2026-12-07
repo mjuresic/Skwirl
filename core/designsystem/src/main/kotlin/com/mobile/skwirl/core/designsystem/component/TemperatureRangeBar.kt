@@ -1,8 +1,11 @@
 package com.mobile.skwirl.core.designsystem.component
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -13,6 +16,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import com.mobile.skwirl.core.designsystem.R
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
@@ -92,7 +96,7 @@ fun temperatureRangeDescription(
  * A day's temperature range on the week's shared scale, with an optional current-temperature marker (TOKENS.md §4).
  * Place it only on `surface` or `surfaceContainerLow`. 80 dp wide unless the caller gives it more, e.g. the remaining width of a row.
  *
- * @param low null (or [high] null) draws the empty track.
+ * @param low null (or [high] null) shows a visible "—" instead of the bar and no marker (SCREENS.md, 7 days).
  * @param scaleMin lowest of all lows, highs and the current temperature shown together.
  * @param scaleMax highest of the same values.
  * @param contentDescription text equivalent. Pass null when the surrounding merged row already says the same values;
@@ -110,6 +114,10 @@ fun TemperatureRangeBar(
 ) {
     val colors = SkwirlTheme.colors
     val sizes = SkwirlTheme.sizes
+    if (low == null || high == null) {
+        MissingRangePlaceholder(contentDescription, modifier)
+        return
+    }
     Canvas(
         modifier =
             modifier
@@ -139,6 +147,33 @@ fun TemperatureRangeBar(
         }
     }
 }
+
+/** Visible "—" in place of a bar whose range is incomplete; spoken text stays the full description (or none). */
+@Composable
+private fun MissingRangePlaceholder(
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+) {
+    val sizes = SkwirlTheme.sizes
+    Box(
+        modifier = modifier.size(width = sizes.rangeMinWidth, height = sizes.rangeMarkerRing),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = MISSING_RANGE_PLACEHOLDER,
+            style = SkwirlTheme.typography.bodyMedium,
+            color = SkwirlTheme.colorScheme.onSurfaceVariant,
+            modifier =
+                if (contentDescription != null) {
+                    Modifier.semantics { this.contentDescription = contentDescription }
+                } else {
+                    Modifier.clearAndSetSemantics {}
+                },
+        )
+    }
+}
+
+internal const val MISSING_RANGE_PLACEHOLDER = "\u2014"
 
 private fun DrawScope.mirrored(x: Float) = if (layoutDirection == LayoutDirection.Rtl) size.width - x else x
 
