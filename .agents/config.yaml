@@ -1,0 +1,85 @@
+# Skwirl agent squad configuration (provider-independent). Read by humans and agents; no tool parses it yet.
+# Values marked `verify: true` were not confirmed on this machine; S-001 confirms them and records evidence in PROGRESS.
+version: 1
+status: approved            # becomes "validated" after S-001..S-008 pass (ADR-0007)
+
+execution:
+  mode: balanced            # balanced (default) | economy | quality — see docs/AGENT_WORKFLOW.md §Token management
+  max_parallel_writers: 2
+  max_parallel_readonly: 2  # researchers/reviewers in addition to writers
+  max_review_rounds: 2      # implement → review → repair → re-review; then escalate to human
+  max_repair_attempts_per_failure: 1
+  paid_api_fallback: forbidden
+  human_approval_required_for: [merge_to_main, push, new_dependency_family, adr_acceptance, deleting_files_outside_task, installing_tools]
+
+paths:
+  worktree_root: ../skwirl-wt          # one subdirectory per task, outside the repo
+  run_state: .agents/state/runs        # git-ignored; brief, checkpoints, results, reviews per task
+  branch_pattern: "squad/{task}-{provider}"
+
+providers:
+  claude:
+    cli: claude
+    auth: "Claude subscription login (claude /login); verify with /status — must not show API key billing"
+    forbid_env: [ANTHROPIC_API_KEY]
+    headless: 'claude -p "$(cat BRIEF)" --output-format json --json-schema "$(cat .agents/templates/result.schema.json)"'
+    readonly_flags: '--permission-mode plan --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(./gradlew:*)"'
+    writer_flags: '--permission-mode acceptEdits'      # run from inside the task worktree
+    resume: 'claude -p --resume <session-id> "<follow-up>"'
+    quota: "interactive /status and /usage only"
+    models: {high: claude-opus-5-5, efficient: claude-sonnet-5-5, light: claude-haiku-5-5}
+    instruction_file: CLAUDE.md (imports AGENTS.md)
+    skills_dir: .claude/skills    # adapter: symlinks to .agents/skills (verify: true)
+  codex:
+    cli: codex
+    install: "brew install --cask codex"       # owner runs it; S-001
+    auth: 'ChatGPT sign-in (codex login); config.toml: forced_login_method = "chatgpt"; verify: codex login status'
+    forbid_env: [OPENAI_API_KEY, CODEX_API_KEY]
+    headless: 'codex exec -C <dir> --json --output-schema .agents/templates/result.schema.json -o <run>/result.json "$(cat BRIEF)"'
+    readonly_flags: "-s read-only"
+    writer_flags: "-s workspace-write"
+    resume: "codex exec resume <SESSION_ID> \"<follow-up>\""
+    quota: "interactive /status (verify: true)"
+    models: {high: gpt-6.2-astra, efficient: gpt-6.1-sol}   # sol observed in ~/.codex/config.toml; astra verify: true
+    instruction_file: AGENTS.md
+    skills_dir: .agents/skills    # verify: true
+  antigravity:
+    cli: agy
+    install: "official installer https://antigravity.google/cli/install.sh (SHA512-verified) — owner reviews script then runs"
+    auth: "Google OAuth personal (oauth-personal) with Google AI Pro/Ultra; no GEMINI_API_KEY, no modelProvider override"
+    forbid_env: [GEMINI_API_KEY, GOOGLE_API_KEY, AGY_ADC_AUTH]
+    headless: 'agy -p "$(cat BRIEF)" --output-format json --json-schema .agents/templates/result.schema.json'
+    readonly_flags: "--mode plan"
+    writer_flags: "--mode accept-edits --sandbox"   # plus scoped permissions.allow rules for ./gradlew and git
+    resume: "agy -p \"<follow-up>\" --conversation <id>"
+    quota: "interactive /usage (alias /quota) only"
+    models: {high: verify, efficient: verify}       # list with `agy models`
+    instruction_file: "AGENTS.md + GEMINI.md (both read natively)"
+    skills_dir: .agents/skills
+
+# Role → provider preference. First available provider with quota is used; selection is manual when quota is unknown.
+# Reviewer must differ from the implementer's provider whenever possible.
+roles:
+  lead:          {file: roles/01-engineering-lead.md,     prefer: [claude],               fallback: [codex, antigravity], tier: high}
+  architect:     {file: roles/02-android-architect.md,    prefer: [claude, codex],        fallback: [antigravity],       tier: high}
+  researcher:    {file: roles/03-technical-researcher.md, prefer: [antigravity, claude],  fallback: [codex],             tier: efficient}
+  ux_designer:   {file: roles/04-ui-ux-designer.md,       prefer: [claude],               fallback: [antigravity],       tier: efficient, needs_mcp: [mobbin]}
+  motion:        {file: roles/05-motion-visual-designer.md, prefer: [claude, antigravity], fallback: [codex],             tier: efficient, needs_mcp: [lottie]}
+  feature_dev:   {file: roles/06-android-feature-developer.md, prefer: [codex, claude],   fallback: [antigravity],       tier: efficient}
+  data_eng:      {file: roles/07-data-integration-engineer.md, prefer: [codex, claude],   fallback: [antigravity],       tier: efficient}
+  algorithms:    {file: roles/08-algorithms-engineer.md,  prefer: [claude, codex],        fallback: [antigravity],       tier: high}
+  reviewer:      {file: roles/09-independent-code-reviewer.md, prefer: [cross_provider],  fallback: [same_provider_fresh_session], tier: high, readonly: true}
+  qa:            {file: roles/10-qa-test-engineer.md,     prefer: [codex, antigravity],   fallback: [claude],            tier: efficient}
+  a11y:          {file: roles/11-accessibility-specialist.md, prefer: [claude, antigravity], fallback: [codex],           tier: efficient, readonly_by_default: true}
+  perf_release:  {file: roles/12-performance-release-engineer.md, prefer: [codex, claude], fallback: [antigravity],       tier: efficient}
+
+mcp:
+  mobbin:   {status: available, providers: [claude], note: "Claude Code plugin; other providers need their own config (verify)"}
+  lottie:   {status: not_configured, note: "identify official server, licence and auth in S-003 before use"}
+  android_studio: {status: not_configured, note: "android studio subcommands need Android Studio Quail 2+; verify installed version"}
+
+android:
+  cli: android                      # official Android CLI; pass --no-metrics in automation
+  skills_install: "android skills add <id> --project=. --agent=<claude|codex|gemini>"   # selected skills only, see .agents/skills/README.md
+  emulator: Pixel_7_Pro             # API 37; API 33 image missing (B-7)
+  screenshot: "android screen capture"   # fallback: $ANDROID_HOME/platform-tools/adb exec-out screencap -p
