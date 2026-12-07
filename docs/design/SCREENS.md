@@ -190,8 +190,10 @@ or navigation [E1, E3]; no gesture-only action; 200% font behaviour is in TOKENS
 ```
 
 - No permission prompt before the user taps "Use my location" [E5]. Last chosen place opens on launch.
-- **One banner at a time**, priority: offline > refresh failed > stale. Stale = retrieval older than 15 min (repository
-  expiry policy, adjustable; SPEC §5.3). A banner does not first appear while a refresh is running; a visible one stays,
+- **One banner at a time**, priority: offline > refresh failed > stale. Stale uses the repository's adjustable freshness
+  defaults (SPEC §5.3): current block stale after 15 min, hourly/daily forecast after 60 min. The dashboard shows one
+  banner, driven by the oldest *displayed* section: the 15 min rule while a current block is shown; the 60 min rule when the
+  current block is unavailable and only hourly/daily content is shown. A banner does not first appear while a refresh is running; a visible one stays,
   action disabled, until the result.
 - Age: "just now", "{n} min ago", "{n} h ago", "{n} days ago", always followed by the absolute time [E4].
 - Only the banner **title** is a live region, so the ticking age is never re-announced. Appearing banners do not steal
