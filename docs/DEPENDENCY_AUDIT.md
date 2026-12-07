@@ -10,13 +10,13 @@ maven-metadata. The "latest stable" values below are from this audit, made the s
 catalog version successfully. **Lead re-verification (same day):** live maven-metadata confirmed AGP 9.5.3, Compose BOM
 2026.12.00, core-ktx 1.19.1, activity-compose 1.13.0, lifecycle 2.11.1, androidx.test ext-junit 1.3.0, espresso-core 3.7.0
 and Kotlin 2.5.0 as latest stable. The build lint reported that Gradle 9.9.3 is newer than the 9.6.0 wrapper. That isn't
-re-verified and needs a follow-up task.
+re-verified and needs a follow-up task (verified against `services.gradle.org` and upgraded in T-012).
 
 ## Installed environment (observed)
 
 | Item | Observed |
 |---|---|
-| Gradle wrapper | 9.6.0 (SHA-pinned) |
+| Gradle wrapper | 9.9.3 (SHA-256 pinned, `validateDistributionUrl=true`; upgraded from 9.6.0 in T-012) |
 | Gradle daemon JVM | JDK 25 (`gradle-daemon-jvm.properties`, foojay resolver); Android Studio JBR 25.0.4.1 |
 | Android SDK platforms | android-35, 36, 36.1, 37.0, 37.1 (37.1 auto-installed by AGP during T-002) · build-tools up to 37.0.0 |
 | Emulator | AVD `Pixel_7_Pro`, system image API 37.0 arm64 only (no API 33 image installed) |
@@ -28,6 +28,7 @@ re-verified and needs a follow-up task.
 | Artifact | Template | Latest stable 2026-12-07 | Notes | Verified in |
 |---|---|---|---|---|
 | AGP `com.android.tools.build:gradle` | 9.5.3 | 9.5.3 | AGP 9 built-in Kotlin; POM bundles KGP 2.2.10 | T-002 ✅ |
+| Gradle wrapper | 9.6.0 | 9.9.3 | `gradle-9.9.3-bin.zip`, distribution SHA-256 pinned, `validateDistributionUrl=true` (`services.gradle.org`, 2026-12-07) | T-012 ✅ (clean debug+release build, unit tests, lint `--warning-mode=all`, zero Gradle deprecation warnings, config cache reuse) |
 | Kotlin (KGP / compose / serialization plugins) | 2.2.10 | 2.5.0 | KGP aligned to 2.5.0 via root `kotlin-compose` plugin (`buildEnvironment`: `2.2.10 -> 2.5.0`), ADR-0001 | T-002 ✅ KGP + Compose compiler (build+test+lint); serialization plugin not yet applied — verify when first used |
 | KSP | — | 2.3.15 | KSP2 versioning decoupled from Kotlin | — |
 | compileSdk / targetSdk | 37 / 37 | 37.1 / 37 | Both final (`source.properties`: empty CodeName, PreviewSdkInt=0). compileSdk 37.1 required by Compose 1.13.1 AAR metadata | T-002 ✅ |
