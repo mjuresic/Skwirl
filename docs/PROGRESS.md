@@ -5,23 +5,22 @@ Single source of truth for status. Update in the same commit as each task. Statu
 
 ## Current state — 2026-12-07 (end of CLI-lead session)
 
-- Phase: M00-B complete (squad validated); M0 foundation in progress: **T-001, T-002, T-012, T-003 done**. No app features yet.
-- Git: local `main` (T-003 merged in `e030216`; this handoff commit on top), working tree clean, no other branches or worktrees, **no remote, nothing pushed**.
+- Phase: M00-B complete (squad validated); M0 foundation in progress: **T-001, T-002, T-012, T-003, T-004 done**. No app features yet.
+- Git: local `main` (T-004 merged in `f24f779`; PROGRESS commit on top), working tree clean, no other branches or worktrees, **no remote, nothing pushed**.
 - Gates: Squad gate closed · P0 open · P1 locked · P2/P3 locked.
 - Orchestrator: **T3 Code is the preferred orchestrator** (owner decision 2026-12-07, ADR-0007 addendum 2); CLI workflow is
-  fallback only. **T-004 claimed by t3code** as the first native T3 pilot.
+  fallback only. T-004 completed as the first native T3 pilot (success).
 
 ## Next eligible tasks (dependencies done)
 
 | Task | Kind | Concurrency | Suggested assignment |
 |---|---|---|---|
-| T-004 Android Lint gate | build | **exclusive** (shared build files) | writer agy or Claude; reviewer different provider |
 | T-005 Detekt compatibility spike | build/spike | **exclusive**, after or before T-004, never parallel with it | writer Claude (needs network); may need owner decision on Detekt 2.x alpha |
 | D-001 RainViewer research | docs | parallel-safe | researcher agy or Claude (web access) |
 | D-002 Mobbin research | docs | parallel-safe | **Claude only** (only provider with Mobbin MCP) |
 | D-006 Accessibility baseline | docs | parallel-safe | Claude or agy |
 
-Then: T-006 (needs T-004 + T-005) → T-007 → … per `docs/PLAN.md`. D-003 needs D-001 + D-002.
+Then: T-006 (needs T-005) → T-007 → … per `docs/PLAN.md`. D-003 needs D-001 + D-002.
 
 ## Environment facts (verified 2026-12-07)
 
@@ -41,6 +40,7 @@ Then: T-006 (needs T-004 + T-005) → T-007 → … per `docs/PLAN.md`. D-003 ne
 |---|---|---|---|---|
 | T-002 | claude (claude-opus-5-5, headless) | codex (gpt-6.2-astra, high) | approve, 2 doc nits fixed | writer's piped curl denied → lead re-verified versions |
 | T-012 | antigravity (gemini-4-neon-high) | codex (gpt-6.1-sol, medium) | approve, 1 nit fixed | first agy writer task |
+| T-004 | antigravity (gemini-4-neon high) via T3 `delegate_task` worktree | codex (gpt-6.2-astra, medium) via T3 `delegate_task` | approve, 0 findings | first native T3 pilot |
 | T-003 | antigravity (gemini-4-neon-medium) | claude (claude-opus-5-5, read-only) | approve, 2 minor + 3 nits fixed | lead split tooling/style commits |
 
 Capabilities learned: Codex can't run Gradle in `workspace-write` (no network, no `~/.gradle`) → use it as reviewer or for
@@ -78,7 +78,7 @@ progress text.
 | T-001 | done (2026-12-07) | `git log`: template import → gitignore hardening → SPEC → planning docs. Secrets check: none tracked. `./gradlew :app:assembleDebug :app:testDebugUnitTest` → BUILD SUCCESSFUL. `git diff --check` flags only pre-existing template whitespace (gradlew.bat CRLF, settings.gradle.kts, libs.versions.toml) and SPEC.md Markdown line breaks — left intact; template whitespace for T-003. |
 | T-002 | done (2026-12-07) | Squad run: writer claude-opus-5-5 (headless worktree), reviewer codex gpt-6.2-astra high → approve (2 doc nits fixed). Kotlin 2.5.0 (KGP 2.2.10 -> 2.5.0 via root compose plugin), JVM 17 toolchain, Compose BOM 2026.12.00, compileSdk 37.1/target 37/min 33. Lead on main after merge c616bc5: `clean assembleDebug assembleRelease testDebugUnitTest lintDebug` → BUILD SUCCESSFUL. Live Maven metadata matches catalog. Side effect: SDK platform 37.1 auto-installed. |
 | T-003 | done (2026-12-07) | Squad run: writer antigravity gemini-4-neon-medium, reviewer claude-opus-5-5 (read-only) → approve; review fixes committed (explicit `.agents/**` exclude, IDE trailing-comma hints, ADR/audit wording). Tooling commit builds alone (spotlessCheck fails there as intended); after style commit all green. Lead on main after merge e030216: `spotlessCheck clean assembleDebug assembleRelease testDebugUnitTest lintDebug` → BUILD SUCCESSFUL. Deviation: Spotless targets Kotlin + KTS only (no XML/Markdown) — recorded in ADR-0005. |
-| T-004 | in-progress (orchestrator: t3code; writer antigravity gemini-4-neon; reviewer codex gpt-6.2-astra; 2026-12-07) | first native T3 pilot |
+| T-004 | done (2026-12-07) | T3 pilot (orchestrator t3code). Writer antigravity gemini-4-neon high (`delegate_task` isolation=worktree, `~/.t3/worktrees/Skwirl/…`); worker discovered 9/9 skills incl. `android-cli`, `agp-9-upgrade`. Main HEAD unchanged (278a24d) and clean during worker + review. Lead in worktree: `spotlessCheck clean :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest` → exit 0, SARIF 0 results, no baseline; probe unused string → `Error … [UnusedResources]`, reverted. Review codex gpt-6.2-astra (shared checkout, read-only) → approve, 0 findings, reran lint itself. Owner approved merge; on main after merge f24f779 same command → exit 0. `config/lint/lint.xml`: 3 version-update checks informational with rationale. |
 | T-005 | todo | |
 | T-006 | todo | |
 | T-007 | todo | |
@@ -121,6 +121,10 @@ Expand a range row into individual rows when its first task starts.
   device tools verified; Lottie unavailable. Owner confirmed subscription sign-in for all three providers, `DO_NOT_TRACK=1`,
   Auto-accept edits, local-branch worktrees. Codex T3 launch args (`--ignore-user-config`) broke Codex in T3 → withdrawn; do not reintroduce.
 - 2026-12-07 — T3 Code adopted as preferred orchestrator; CLI workflow is fallback only; no T3 Workflow scripts yet (ADR-0007 addendum 2).
+
+- 2026-12-07 — T3 `delegate_task` worktrees get a T3-generated semantic branch name (e.g. `squad/configure-android-lint-gate`),
+  renamed after start; the lead resolves the branch via `git worktree list` and merges by commit SHA (T-004 lesson).
+- 2026-12-07 — Each new Android module must apply the shared lint policy and be covered by `qualityCheck` (T-004 review note → T-006/T-007).
 
 ## Handoff notes
 

@@ -6,8 +6,8 @@ SPEC: §2.2, §2.4, §2.5 bullet "Journey map"   Depends on: —   ADRs: —
 Use the configured Mobbin MCP to study real screens/flows and turn them into actionable design principles.
 
 ## Scope
-In: Claude Code: load skills `mobbin:best-practices` then `mobbin:search` before calling
-`mcp__plugin_mobbin_mobbin__search_screens|search_flows|search_sections`. Queries: weather dashboard, hourly forecast,
+In: Claude only (claude.ai Mobbin connector): load via ToolSearch and call
+`mcp__claude_ai_Mobbin__search_screens|search_flows|search_sections`, following the tool descriptions (cite `mobbin_url`). Queries: weather dashboard, hourly forecast,
 city search/autocomplete, map with bottom sheet, journey/route timeline, alerts/warnings, adaptive tablet layouts, empty states.
 Examine screens and flows, not thumbnails. Optionally save references to a Mobbin collection "Skwirl".
 Record in `docs/DESIGN_RESEARCH.md` (Mobbin section): app + screen reference (as returned by the tool), pattern, principle
