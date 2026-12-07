@@ -36,7 +36,7 @@ Graph, rules and plugin table: [docs/ARCHITECTURE.md](../ARCHITECTURE.md).
   `:core:domain` as an external jar).
 - **Coverage:** one merged root report (Kover `coverage` variant: `debug` for Android, `jvm` for Kotlin). `:core:testing`
   is excluded because it holds test code.
-- `:core:domain` contains only a documented wiring marker (`DomainLayer`) plus a purity test until W-001.
+- `:core:domain` started with a wiring marker (`DomainLayer`) plus a purity test; W-001 replaced the marker with the weather domain.
 
 ## Alternatives rejected
 Single module (weak boundary enforcement for pure domain); per-use-case modules (ceremony, slower builds);
