@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Shared Android Lint policy for Skwirl (ADR-0005, SPEC §4.1).
+  - No lint-baseline.xml in greenfield code.
+  - Modules enforce abortOnError=true and warningsAsErrors=true.
+  - Any severity downgrade or disable below MUST include an inline rationale and the narrowest scope.
+-->
+<lint>
+    <!--
+      Dependency and AGP version-update checks depend on external Maven metadata and would break
+      deterministic offline/CI builds under warningsAsErrors=true whenever upstream publishes a
+      newer release. Keep them visible as informational; upgrades are managed intentionally via
+      docs/DEPENDENCY_AUDIT.md and dependency-update automation (SPEC §4.1).
+    -->
+    <issue id="AndroidGradlePluginVersion" severity="informational" />
+    <issue id="GradleDependency" severity="informational" />
+    <issue id="NewerVersionAvailable" severity="informational" />
+</lint>

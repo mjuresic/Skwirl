@@ -37,6 +37,13 @@ android {
     buildFeatures {
         compose = true
     }
+    lint {
+        lintConfig = rootProject.file("config/lint/lint.xml")
+        abortOnError = true
+        checkDependencies = true
+        warningsAsErrors = true
+        // AGP 9 generates HTML and SARIF reports by default (htmlReport/sarifReport DSL flags are deprecated).
+    }
 }
 
 kotlin {
