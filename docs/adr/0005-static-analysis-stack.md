@@ -10,12 +10,16 @@ built-in Kotlin.
 
 ## Decision
 - Formatting (finalised in T-003): Spotless `8.12.0` applied at the root `build.gradle.kts` across all Kotlin (`**/*.kt`)
-  and Kotlin Gradle script (`**/*.gradle.kts`) files, excluding `**/build/**`. Style is owned solely by ktlint `1.8.0`
+  and Kotlin Gradle script (`**/*.gradle.kts`) files, excluding `**/build/**` and `.agents/**` (vendored skills). Style is owned solely by ktlint `1.8.0`
   with `io.nlopez.compose.rules:ktlint:0.6.10` for Kotlin sources, configured via the root `.editorconfig`:
   - `ktlint_code_style = ktlint_official` (aligns with `kotlin.code.style=official` in `gradle.properties` and ktlint 1.x defaults).
   - `max_line_length = 140` (accommodates Compose modifier chains and named-argument calls without excessive wrapping while remaining readable in side-by-side diffs).
   - `ktlint_function_naming_ignore_when_annotated_with = Composable` (allows PascalCase `@Composable` functions).
-  - Markdown, XML, Gradle wrapper scripts (`gradlew*`), `.agents/**`, and `SPEC.md` are intentionally excluded from Spotless formatting so vendored files and Markdown line breaks remain verbatim.
+  - Markdown, XML, Gradle wrapper scripts (`gradlew*`) and `SPEC.md` are not targeted, and `.agents/**` is explicitly excluded,
+    so vendored files and Markdown line breaks remain verbatim. This deliberately narrows T-003's original "XML and
+    Markdown-whitespace" scope; `.editorconfig` still governs whitespace in editors, and Android Lint covers XML.
+  - IDE: `ij_kotlin_allow_trailing_comma*` hints keep Android Studio's formatter consistent with ktlint; run
+    `./gradlew spotlessApply` (or the ktlint IDE plugin) rather than relying on Reformat Code.
 - Lint: Android Lint on all Android modules, `abortOnError`, `warningsAsErrors` for selected checks, no baseline.
 - Detekt: T-005 spikes 1.23.8 against the actual toolchain (plain + type resolution). If it runs without crashes or
   systematic false positives → adopt it, formatting rules disabled (ktlint owns style). If not → **defer Detekt**,

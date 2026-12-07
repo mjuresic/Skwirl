@@ -15,10 +15,12 @@ end_of_line = crlf
 [*.{kt,kts}]
 indent_style = space
 indent_size = 4
-continuation_indent_size = 4
 # 140 chars accommodates Compose modifier chains and named-argument calls while staying readable in side-by-side diffs.
 max_line_length = 140
 # Aligns with kotlin.code.style=official in gradle.properties and ktlint 1.x defaults.
 ktlint_code_style = ktlint_official
 # Allow PascalCase naming for @Composable functions.
 ktlint_function_naming_ignore_when_annotated_with = Composable
+# IDE hints so Android Studio "Reformat Code" agrees with ktlint_official (ktlint/Spotless stays the style owner).
+ij_kotlin_allow_trailing_comma = true
+ij_kotlin_allow_trailing_comma_on_call_site = true

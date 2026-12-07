@@ -11,7 +11,7 @@ val composeRulesVersion = libs.versions.composeRules.get()
 spotless {
     kotlin {
         target("**/*.kt")
-        targetExclude("**/build/**")
+        targetExclude("**/build/**", ".agents/**")
         ktlint(ktlintVersion)
             .customRuleSets(
                 listOf("io.nlopez.compose.rules:ktlint:$composeRulesVersion"),
@@ -19,7 +19,7 @@ spotless {
     }
     kotlinGradle {
         target("**/*.gradle.kts")
-        targetExclude("**/build/**")
+        targetExclude("**/build/**", ".agents/**")
         ktlint(ktlintVersion)
     }
 }
