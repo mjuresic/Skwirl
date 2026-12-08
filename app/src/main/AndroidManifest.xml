@@ -14,6 +14,18 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Skwirl">
+        <!--
+            Observability collection is disabled by default until explicit user opt-in (SPEC §9.1, ADR-0006).
+            Harmless when Firebase is not on the classpath. Uses firebase_performance_collection_enabled (not
+            firebase_performance_collection_deactivated) so Settings (W-018) can enable collection at runtime.
+        -->
+        <meta-data
+            android:name="firebase_crashlytics_collection_enabled"
+            android:value="false" />
+        <meta-data
+            android:name="firebase_performance_collection_enabled"
+            android:value="false" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

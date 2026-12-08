@@ -32,6 +32,11 @@ kotlinxSerialization = "1.13.0"
 room = "2.8.5"
 # State holders (W-008): Jetpack Hilt integration, versioned separately from Dagger's Hilt.
 androidxHilt = "1.4.0"
+# Production observability (T-009, ADR-0006): applied conditionally when app/google-services.json exists.
+firebaseBom = "35.2.0"
+googleServices = "4.6.0"
+firebaseCrashlyticsPlugin = "3.0.8"
+firebasePerfPlugin = "2.0.2"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -86,6 +91,10 @@ hilt-compiler = { group = "com.google.dagger", name = "hilt-compiler", version.r
 kotlin-metadata-jvm = { group = "org.jetbrains.kotlin", name = "kotlin-metadata-jvm", version.ref = "kotlin" }
 # Debug builds only (debugImplementation); it installs itself.
 leakcanary-android = { group = "com.squareup.leakcanary", name = "leakcanary-android", version.ref = "leakcanary" }
+# Production observability (T-009, ADR-0006): added only when app/google-services.json exists; no Analytics.
+firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
+firebase-crashlytics = { group = "com.google.firebase", name = "firebase-crashlytics" }
+firebase-perf = { group = "com.google.firebase", name = "firebase-perf" }
 
 # Gradle plugin artifacts for the build-logic convention plugins (compileOnly: the plugins themselves are put on the
 # build classpath by the root build script, so these only provide the APIs and must stay on the same versions).
@@ -109,6 +118,9 @@ kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 androidx-room = { id = "androidx.room", version.ref = "room" }
+google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }
+firebase-crashlytics = { id = "com.google.firebase.crashlytics", version.ref = "firebaseCrashlyticsPlugin" }
+firebase-perf = { id = "com.google.firebase.firebase-perf", version.ref = "firebasePerfPlugin" }
 
 # Convention plugins from the build-logic included build (no version: resolved from build-logic).
 skwirl-android-application = { id = "skwirl.android.application" }

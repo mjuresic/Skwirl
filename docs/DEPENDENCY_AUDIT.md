@@ -185,12 +185,19 @@ The fonts must appear in the in-app open-source notices (W-018).
 
 ## Firebase (P0 observability, ADR-0006)
 
-| Artifact | Latest stable | Verified in |
-|---|---|---|
-| Firebase BoM | 35.2.0 | — |
-| `com.google.gms:google-services` | 4.6.0 | — |
-| `firebase-crashlytics-gradle` | 3.0.8 | — |
-| `firebase` `perf-plugin` | 2.0.2 | — |
+| Artifact | Latest stable (2026-12-08) | Licence | Notes | Verified in |
+|---|---|---|---|---|
+| `com.google.firebase:firebase-bom` | 35.2.0 | Apache-2.0 | Maps `firebase-crashlytics` → `21.1.0`, `firebase-perf` → `23.0.1` (main modules; `-ktx` modules discontinued). Applied only when Firebase config exists; never `firebase-analytics` | T-009 ✅ (unconfigured no-op path: absent from classpath; configured compile + R8 + unit tests checked with temporary synthetic config outside Git; live Firebase project telemetry pending Q-005) |
+| `com.google.gms:google-services` (`com.google.gms.google-services`) | 4.6.0 | Apache-2.0 | Root `apply false`; applied to `:app` only when `app/google-services.json` or `-Pskwirl.googleServicesFile` exists | T-009 ✅ (AGP 9.5.3, Gradle 9.9.3, config cache stored) |
+| `com.google.firebase:firebase-crashlytics-gradle` (`com.google.firebase.crashlytics`) | 3.0.8 | Apache-2.0 | Conditional on config; `mappingFileUploadEnabled = true` for `release` only | T-009 ✅ (AGP 9.5.3, Gradle 9.9.3, config cache stored) |
+| `com.google.firebase:perf-plugin` (`com.google.firebase.firebase-perf`) | 2.0.2 | Apache-2.0 | Conditional on config; `setInstrumentationEnabled(false)` on all build types (ADR-0006 privacy gate) | T-009 ✅ (AGP 9.5.3, Gradle 9.9.3, config cache stored) |
+
+**T-009 verification (2026-12-08)**, `maven-metadata.xml` and POMs read on Google Maven (`https://dl.google.com/android/maven2/`):
+- `com/google/firebase/firebase-bom/maven-metadata.xml` → `35.2.0`; `firebase-bom-35.2.0.pom` maps `firebase-crashlytics` to `21.1.0` and `firebase-perf` to `23.0.1` (both POMs declare Apache-2.0; neither pulls `firebase-analytics` or `play-services-measurement`; `firebase-crashlytics` pulls the inert interop interface `firebase-measurement-connector:20.0.1` and `firebase-perf` pulls `firebase-config:24.0.1` internally).
+- `com/google/gms/google-services/maven-metadata.xml` → `4.6.0` (plugin marker `com.google.gms.google-services.gradle.plugin-4.6.0.pom`, Apache-2.0).
+- `com/google/firebase/firebase-crashlytics-gradle/maven-metadata.xml` → `3.0.8` (plugin marker `com.google.firebase.crashlytics.gradle.plugin-3.0.8.pom`, Apache-2.0).
+- `com/google/firebase/perf-plugin/maven-metadata.xml` → `2.0.2` (plugin marker `com.google.firebase.firebase-perf.gradle.plugin-2.0.2.pom`, Apache-2.0).
+- Firebase docs read (2026-12-08): `https://firebase.google.com/docs/perf-mon/disable-sdk?platform=android` (`firebase_performance_collection_enabled` vs `firebase_performance_collection_deactivated`, `instrumentationEnabled`) and `https://firebase.google.com/docs/crashlytics/android/customize-crash-reports` (`firebase_crashlytics_collection_enabled`, `setCrashlyticsCollectionEnabled`).
 
 ## Re-verification command
 

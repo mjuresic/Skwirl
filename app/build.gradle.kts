@@ -1,8 +1,55 @@
+import com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension
+import com.google.firebase.perf.plugin.FirebasePerfExtension
+import com.google.gms.googleservices.GoogleServicesTask
+
 plugins {
     alias(libs.plugins.skwirl.android.application)
     alias(libs.plugins.skwirl.android.compose)
     alias(libs.plugins.skwirl.hilt)
     alias(libs.plugins.kotlin.serialization)
+}
+
+// Conditional Firebase wiring (SPEC §9.1, ADR-0006): active only when app/google-services.json exists or when an
+// external config file is supplied via `-Pskwirl.googleServicesFile=<path>` (e.g. CI secret outside the checkout).
+// ProviderFactory.fileContents registers file presence/absence as a configuration-cache input.
+val externalGoogleServicesPath = providers.gradleProperty("skwirl.googleServicesFile").orNull
+val googleServicesConfigFile =
+    if (externalGoogleServicesPath != null) {
+        layout.projectDirectory.file(externalGoogleServicesPath)
+    } else {
+        layout.projectDirectory.file("google-services.json")
+    }
+val firebaseConfigured = providers.fileContents(googleServicesConfigFile).asBytes.isPresent
+
+if (firebaseConfigured) {
+    apply(
+        plugin =
+            libs.plugins.google.services
+                .get()
+                .pluginId,
+    )
+    apply(
+        plugin =
+            libs.plugins.firebase.crashlytics
+                .get()
+                .pluginId,
+    )
+    apply(
+        plugin =
+            libs.plugins.firebase.perf
+                .get()
+                .pluginId,
+    )
+    if (externalGoogleServicesPath != null) {
+        val externalConfig = googleServicesConfigFile.asFile
+        // Runs after AGP's variant finalization (where GoogleServicesPlugin configures GoogleServicesTask) so an
+        // external CI/local file overrides the default searched locations without copying it into the checkout.
+        afterEvaluate {
+            tasks.withType<GoogleServicesTask>().configureEach {
+                googleServicesJsonFiles.set(listOf(externalConfig))
+            }
+        }
+    }
 }
 
 android {
@@ -19,6 +66,8 @@ android {
         // Journey is a P1 placeholder, hidden until then (ADR-0010). `-Pskwirl.journey=true` shows it.
         val journeyEnabled = providers.gradleProperty("skwirl.journey").map(String::toBoolean).getOrElse(false)
         buildConfigField("boolean", "JOURNEY_ENABLED", journeyEnabled.toString())
+        // True only when Firebase plugins and SDKs are wired into this build (ADR-0006).
+        buildConfigField("boolean", "FIREBASE_CONFIGURED", firebaseConfigured.toString())
     }
 
     buildFeatures {
@@ -53,6 +102,28 @@ android {
         }
     }
 
+    if (firebaseConfigured) {
+        // Privacy hard gate (SPEC §9.1, ADR-0006): automatic HTTP bytecode instrumentation cannot exclude
+        // coordinate-bearing URL paths (Mapbox Directions) or query endpoints (Open-Meteo), so disable it across
+        // all build types and rely on sanitized custom traces instead. Upload R8 mappings only for release builds.
+        buildTypes.configureEach {
+            extensions.configure<FirebasePerfExtension> {
+                setInstrumentationEnabled(false)
+            }
+            val uploadMappings = name == "release"
+            extensions.configure<CrashlyticsExtension> {
+                mappingFileUploadEnabled = uploadMappings
+            }
+        }
+    }
+
+    // Select one Diagnostics Hilt module at compile time: zero reflection and zero Firebase classes when unconfigured.
+    sourceSets.named("main") {
+        kotlin.directories.add(
+            if (firebaseConfigured) "src/diagnosticsFirebase/kotlin" else "src/diagnosticsNoOp/kotlin",
+        )
+    }
+
     // The smoke run replays the recorded Open-Meteo responses of the :core:data unit tests.
     sourceSets.named("minifiedSmoke") {
         assets.directories.add("../core/data/src/test/resources/openmeteo")
@@ -84,7 +155,14 @@ dependencies {
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.kotlinx.serialization.core)
+    if (firebaseConfigured) {
+        // Main Firebase modules only (BoM 35.2.0); no discontinued -ktx modules and never firebase-analytics (SPEC §9.1).
+        implementation(platform(libs.firebase.bom))
+        implementation(libs.firebase.crashlytics)
+        implementation(libs.firebase.perf)
+    }
     testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.androidx.test.core)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
