@@ -311,7 +311,7 @@ role defaults to Inter 400 and is unused. `labelSmall` is not used.
 |---|---|---|
 | `space1` | 4 | Icon–label gap inside a value |
 | `space2` | 8 | Between controls (minimum), row internals |
-| `space3` | 12 | Tile padding and gutters |
+| `space3` | 12 | Gutters between tiles (tile padding is `space4` 16 dp in v2) |
 | `space4` | 16 | Compact screen margin, banner padding |
 | `space6` | 24 | Between sections; medium/expanded margin |
 | `space8` | 32 | Around full-screen empty/error content |
@@ -334,8 +334,8 @@ role defaults to Inter 400 and is unused. `labelSmall` is not used.
 | `extraLarge` | 28 | Content sheet (top corners), bottom sheets (top corners), dialogs |
 | `full` | — | Buttons, range bar, hazard badges (v2), view toggle |
 
-Elevation is tonal first: screen `surface` (level 0); tiles `surfaceContainerLow` (0); app bar scrolled and navigation
-bar/rail `surfaceContainer` (level 2); sheets `surfaceContainerLow` (1); menus (2); dialogs `surfaceContainerHigh` (3).
+Elevation is tonal first: screen `surface` (level 0); tiles and the content sheet use the v2 `tile`/`sheet` roles (VISUAL_DIRECTION §3.3, light/dark mapping); app bar
+scrolled and navigation bar/rail `surfaceContainer` (level 2); menus (2); dialogs `surfaceContainerHigh` (3).
 No decorative shadows. On the dashboard only three things get containers (§2.4): the status banner, the content
 `sheet` (one layer, not a card per section) and the detail tiles inside it. Sections inside the sheet are separated by
 space and headings, never by individual cards.
@@ -366,7 +366,7 @@ Android 14+ scales large sizes non-linearly; API 33 scales linearly, so check AP
 |---|---|
 | Whole screen | Scrolls vertically; no fixed-height text containers |
 | App bar | At `largeFont` the place name moves to the first line of content; actions stay in the bar |
-| Hero | Stacks: temperature, condition (icon + text), feels-like, high, low. The numeral uses Compose text auto-size between its role size and 57 sp × fontScale so "−12°" never wraps or clips; it is never smaller than the v1 `displayLarge` at the same scale |
+| Hero | Stacks: temperature, condition (icon + text), feels-like, high, low. The numeral uses Compose text auto-size (`TextAutoSize.StepBased`) between its role size and a 44 sp floor, given in sp (Compose applies fontScale; never pre-multiply) so "−28°" never wraps or clips at 320 dp × 200 % font |
 | Hourly | Defaults to list view at `largeFont`; each row may wrap to two lines. The curve strip's columns grow with their labels, the curve band keeps its height |
 | Day row | Two lines ("day · icon · %", then "low · bar · high") at `largeFont` or when the bar would be < 80 dp |
 | Detail tiles | One column at `largeFont` |

@@ -101,8 +101,8 @@ wireframe fixes content and order only.
 ┌────┬──────────────────────┬──────────────────────────────────────────────┐
 │ ☀  │ Places               │ Split                       [☆] [⟳] [⋮]      │
 │Wea-│ [🔍 Search for place]│ [banner]                                     │
-│ther│ ✓ Split      18°     │ Local time 14:20 · Mon 7 Dec                 │
-│    │   14:20 · P. cloudy  │  18°C  ◐ Partly cloudy    Feels like —       │
+│ther│ ✓ Split      18°     │ 14:20 · Mon 7 Dec                            │
+│    │   14:20 · P. cloudy  │  18°   ◐ Partly cloudy    Feels like —       │
 │ ⇄  │   H 21° · L 12°      │                           H 21° · L 12°      │
 │Jour│   Zagreb      9° [⋮] │ Forecast for 14:00 · Retrieved 12:10 · …     │
 │ney │   14:20 · Rain       │ Next 24 hours                 [View as list] │
@@ -182,7 +182,7 @@ wireframe fixes content and order only.
 | State | Visual | Actions | Announcement |
 |---|---|---|---|
 | Empty (no place yet) | Welcome block, below | Search · Use my location | none |
-| Loading, no cache | App bar with place name; static skeleton of hero, 5 hour columns, 7 rows; text "Loading forecast" | Choose place | "Loading forecast", then "Forecast loaded for Split" |
+| Loading, no cache | App bar with place name; hero shows place + "Loading forecast" on the atmosphere (no skeleton blocks on it), sheet shows static skeleton of 5 hour columns and 7 rows; text "Loading forecast" | Choose place | "Loading forecast", then "Forecast loaded for Split" |
 | Content | §1.1, no banner | all | none |
 | Refreshing | Content unchanged; linear progress under app bar + "Refreshing…"; Refresh disabled; scroll and focus kept | all except Refresh | "Forecast updated" on success |
 | Stale | Banner ◷ "Out of date" / "Retrieved {age} ({time})" | Refresh | "Out of date" once |

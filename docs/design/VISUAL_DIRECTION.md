@@ -105,8 +105,8 @@ No all-caps labels, no letter-spaced eyebrow text.
 - The atmosphere box starts at y = 0 (edge-to-edge, behind the status bar and the transparent app bar). It ends **48 dp
   below the top edge of the sheet**, so the sheet's rounded corners show against tint. Its height follows the content (the
   hero grows at 200 % font and the gradient grows with it).
-- `Brush.verticalGradient(0f to top, 0.55f to mid, 1f to background)` and, where a glow exists (clear, partly cloudy
-  day), `Brush.radialGradient(listOf(glow, glow.copy(alpha = 0f)), center = (0.85 w, 0), radius = 0.7 w)`. The glow is
+- `Brush.verticalGradient(0f to top, 0.55f to mid, 1f to background)` and, where a glow exists (clear day/night, partly
+  cloudy day), `Brush.radialGradient(listOf(glow, glow.copy(alpha = 0f)), center = (0.85 w, 0), radius = 0.7 w)`. The glow is
   mirrored in RTL. **Never `Color.Transparent` as the end stop**: Android interpolates unpremultiplied, so a transparent
   black end darkens the halo outside the verified colours.
 - Values: TOKENS §3 "Atmosphere gradient stops". `contrast.py` samples 25 points along every segment (top→mid,
@@ -117,7 +117,8 @@ No all-caps labels, no letter-spaced eyebrow text.
   banners sit on it as solid containers. **Nothing else** goes on the atmosphere: no chart, no range bar, no
   onSurfaceVariant text.
 - On place or condition change the atmosphere crossfades (`motionStandard`; instant with reduced motion). No parallax, no
-  animated weather, no particles.
+  animated weather, no particles. The only other P0 motion is the one-off glow settle (MOTION.md lead decision,
+  `motionSettle`), which stays within the verified colours.
 
 ### 3.3 Surface layering (tone, not shadow or translucency)
 

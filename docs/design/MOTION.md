@@ -6,9 +6,14 @@ targets.
 
 ## 0. Identity: "weather arrives, then holds still"
 
-> **Lead decision 2026-12-08 (M-1–M-3):** approved and reconciled with `VISUAL_DIRECTION.md`: the "sky window" is the
-> animated layer of the hero **atmosphere gradient** (VISUAL_DIRECTION §3), not a separate box; no text is drawn on the
-> animated layer; `motionSettle` is in TOKENS §8; this slice is W-009 P0 polish, the rest of X-004 stays P2.
+> **Lead decision 2026-12-08 (final, after design review):** the v2 hero **atmosphere** (VISUAL_DIRECTION §3.2) replaces the
+> separate 112 dp sky window. In P0 the atmosphere is static except for (1) a `motionStandard` crossfade on place/condition
+> change and (2) one **glow settle**: where a glow exists, the radial glow drifts from 0.92 w to its resting centre 0.85 w
+> and fades from 0 to its token alpha over `motionSettle` (4000 ms, once per arrival, instant with reduced motion). The glow
+> stays inside the verified colour set (contrast.py samples glow→stop segments), so hero text stays legible throughout. No
+> clouds, particles, sun disc, hills or separate box in P0 — §1 below is **deferred to X-004 (P2)**. Where §2 or §4 conflict
+> with VISUAL_DIRECTION §4.1/§6.1 (no skeleton on the atmosphere; hourly is a non-lazy `Row` in `horizontalScroll` so one
+> `drawBehind` curve spans all columns), VISUAL_DIRECTION wins.
 
 Motion plays once to show what changed, comes to rest and stops. The signature is a small **sky window** in the hero,
 where the sun or moon climbs to its place and the weather settles over two hills. Everything else is short and
@@ -32,7 +37,7 @@ Rules for every item below:
 
 If M-1 is rejected, drop §1; §2–§8 do not depend on it.
 
-## 1. Sky window
+## 1. Sky window — deferred to X-004 (P2); superseded in P0 by the lead decision above
 
 **Purpose:** identity and an at-a-glance mood. Condition, local time, sunrise and sunset remain text.
 
@@ -103,7 +108,7 @@ item or a visibility modifier (check the current API name before use).
 
 **Semantics:** `clearAndSetSemantics {}`, not focusable, not clickable.
 
-## 2. Loading skeleton → content
+## 2. Loading skeleton → content (no skeleton block on the atmosphere — VISUAL_DIRECTION §4.1)
 
 | | |
 |---|---|
@@ -129,7 +134,7 @@ Changing place uses the same crossfade without the rise. Error and empty states 
 
 Missing value ("—") appears without direction.
 
-## 4. Hourly strip and list
+## 4. Hourly strip and list (layout per VISUAL_DIRECTION §6.1: non-lazy Row + horizontalScroll; timings below still apply)
 
 | | |
 |---|---|
