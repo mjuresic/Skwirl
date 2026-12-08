@@ -119,7 +119,7 @@ Changing place uses the same crossfade without the rise. Error and empty states 
 | Purpose | Land the one dominant number; show that it changed |
 | Entrance | Part of the hero group in §2 (12 dp rise + fade). **No count-up** |
 | Change | New value after refresh: old leaves and new arrives vertically, 16 dp; warmer moves up, cooler moves down. `motionStandard`. Unchanged value: no motion |
-| Compose | `AnimatedContent(targetState = roundedTemperature)`, `slideInVertically + fadeIn togetherWith slideOutVertically + fadeOut`, `SizeTransform(clip = false)`; tabular figures keep width stable |
+| Compose | `AnimatedContent(targetState = roundedTemperature)`, `slideInVertically + fadeIn togetherWith slideOutVertically + fadeOut`, `SizeTransform(clip = false)` (reduced motion: `sizeTransform = null`); tabular figures keep width stable |
 | Semantics | Put the hero's merged description on the parent (`clearAndSetSemantics`) built from the target state, so the outgoing text is never read |
 | Reduced | Instant replacement |
 
@@ -133,7 +133,7 @@ Missing value ("—") appears without direction.
 | Affordance | Static: the clipped next column (SCREENS) and a `surfaceContainerHigh` pill behind "Now" |
 | Entrance | The strip arrives from 24 dp to the right and settles, once, `motionEnter`. No bounce, no repeat |
 | Scroll | `LazyRow` with `rememberSnapFlingBehavior(state, SnapPosition.Start)` so the first column is whole. No edge fade (it would dim text) |
-| Strip ↔ list | `AnimatedContent`, fade + `SizeTransform`, `motionStandard`; toggle keeps focus; no scroll jump above the heading |
+| Strip ↔ list | `AnimatedContent`, fade + `SizeTransform` (reduced motion: `sizeTransform = null`), `motionStandard`; toggle keeps focus; no scroll jump above the heading |
 | Budget | Entrance via `graphicsLayer { translationX }`; stable item keys (hour instant) |
 | Reduced | No entrance; instant swap. User-driven fling stays platform default; programmatic scroll uses `scrollToItem` |
 
@@ -224,3 +224,6 @@ If the lead later wants the mascot: `squirrel-monoline-20715.json` (3 KB, one la
 the no-place welcome screen, tinted `primary`, `progress = 1f` under reduced motion, with a static vector fallback.
 Dependency would be `com.airbnb.android:lottie-compose:6.7.1` (latest in Maven Central metadata on 2026-12-08;
 Apache-2.0). Compatibility with the current Compose BOM and APK size impact are not tested.
+
+**Rule (all `AnimatedContent`):** under reduced motion pass `sizeTransform = null` — zero-duration tokens alone do not stop
+the default spring size animation.
