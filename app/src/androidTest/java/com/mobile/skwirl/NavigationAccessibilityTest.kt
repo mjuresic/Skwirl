@@ -8,6 +8,9 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.tryPerformAccessibilityChecks
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
+import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResult.AccessibilityCheckResultType
+import com.google.android.apps.common.testing.accessibility.framework.integrations.espresso.AccessibilityValidator
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.navigation.SkwirlApp
 import com.mobile.skwirl.navigation.enabledDestinations
@@ -20,6 +23,7 @@ import org.junit.runner.RunWith
  * real accessibility tree, so they run on a device (API 34+). They do not replace a TalkBack walkthrough.
  */
 @RunWith(AndroidJUnit4::class)
+@SdkSuppress(minSdkVersion = 34)
 class NavigationAccessibilityTest {
     @get:Rule
     val rule = createComposeRule()
@@ -31,7 +35,12 @@ class NavigationAccessibilityTest {
     fun shellPassesAccessibilityChecksInDarkTheme() = checkBothDestinations(darkTheme = true)
 
     private fun checkBothDestinations(darkTheme: Boolean) {
-        rule.enableAccessibilityChecks()
+        // Stricter than the default, which only fails on errors: warnings fail too (as in AccessibilityChecksTest).
+        rule.enableAccessibilityChecks(
+            AccessibilityValidator()
+                .setRunChecksFromRootView(true)
+                .setThrowExceptionFor(AccessibilityCheckResultType.WARNING),
+        )
         rule.setContent {
             SkwirlTheme(darkTheme = darkTheme) {
                 SkwirlApp(enabledDestinations(journeyEnabled = true))

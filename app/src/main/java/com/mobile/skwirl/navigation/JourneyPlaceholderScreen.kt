@@ -30,8 +30,8 @@ fun JourneyPlaceholderScreen(modifier: Modifier = Modifier) {
         Column(
             modifier =
                 Modifier
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
                     .verticalScroll(rememberScrollState())
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
                     .wrapContentWidth()
                     .widthIn(max = SkwirlTheme.sizes.contentMaxWidth)
                     .fillMaxWidth()
@@ -40,7 +40,7 @@ fun JourneyPlaceholderScreen(modifier: Modifier = Modifier) {
         ) {
             Text(
                 text = stringResource(R.string.journey_title),
-                style = SkwirlTheme.typography.headlineMedium,
+                style = SkwirlTheme.typography.headlineSmall,
                 modifier = Modifier.semantics { heading() },
             )
             Text(
