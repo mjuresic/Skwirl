@@ -5,7 +5,7 @@ Single source of truth for status. Update in the same commit as each task. Statu
 
 ## Current state — 2026-12-07 (end of CLI-lead session)
 
-- Phase: M00-B complete (squad validated); M0 foundation in progress: **T-001…T-008, T-012, D-001…D-003, D-006, W-001, W-002, W-006, W-007 done**. No app features yet.
+- Phase: M00-B complete (squad validated); M0 foundation in progress: **T-001…T-008, T-012, D-001…D-003, D-006, W-001, W-002, W-004, W-006, W-007 done**. No app features yet.
 - Git: local `main` (latest integration: T-005 + D-001 fast-forwarded, 8ded4a7; PROGRESS commit on top), working tree clean, no other branches or worktrees, **no remote, nothing pushed**.
 - Gates: Squad gate closed · P0 open · P1 locked · P2/P3 locked.
 - Orchestrator: **T3 Code is the preferred orchestrator** (owner decision 2026-12-07, ADR-0007 addendum 2); CLI workflow is
@@ -13,7 +13,7 @@ Single source of truth for status. Update in the same commit as each task. Statu
 
 ## Next eligible tasks (dependencies done)
 
-Now: **W-004** (Room cache) in review, **W-003** (geocoding) re-dispatched; then W-005 → W-008 → W-009. Then: T-008 (Hilt etc., exclusive build), W-002, per `docs/PLAN.md`. Critical path to the first weather screen: T-007 → T-008, W-001 → W-002 → W-004 → W-005, D-003 → W-006 → W-007 → W-008 → W-009.
+Now: **W-005** (repository) next; W-003 (geocoding) awaiting merge; T-014 (KSP flake) in progress. Then W-008 → W-009. Then: T-008 (Hilt etc., exclusive build), W-002, per `docs/PLAN.md`. Critical path to the first weather screen: T-007 → T-008, W-001 → W-002 → W-004 → W-005, D-003 → W-006 → W-007 → W-008 → W-009.
 
 ## Environment facts (verified 2026-12-07)
 
@@ -92,7 +92,9 @@ progress text.
 | W-006 | done (2026-12-07) | T3: writer claude-sonnet-5-5 high (worktree): D-003 tokens as light/dark M3 schemes (dynamic colour off; token-for-token test), spacing/shape/motion via `SkwirlTheme`, reduced-motion helper, original weather/hazard icons (`docs/design/ICONS.md`), SectionHeader, StatTile, HazardBadge, StaleBanner/StatusBanner, ErrorRetry, TemperatureRangeBar, preview helpers. 33 Robolectric tests; worker ran 4 ATF accessibility-check tests on API 37 emulator (instrumented only — ATF inert under Robolectric). Review codex gpt-6.2-astra → request_changes (1 major: range bar with missing bound) → fixed by lead with regression test. On main after fast-forward ac24b7b: `clean qualityCheck assembleDebug` → exit 0. Not run: TalkBack/manual, API 33. Known: XML window theme still light (W-007). |
 | W-002 | done (2026-12-07) | T3: writer claude-sonnet-5-5 high (worktree): Open-Meteo client in `:core:data` (Retrofit 3.0.0, OkHttp 5.5.1, kotlinx-serialization 1.13.0): unixtime → UTC Instants, daily dates via `utc_offset_seconds`, nulls kept, unknown WMO, mismatched arrays dropped per variable with typed warnings, ≥1 weather value required, typed errors incl. 429 Retry-After, ≤3 requests per fetch (OkHttp follow-ups disabled on derived client), cancellation propagated, debug-only redacted logging; Zagreb fixture + synthetic edge payloads; ADR-0009. Review codex gpt-6.2-astra: round 1 request_changes (2 major, 2 minor, ADR paid-key wording) → writer repair; round 2 approve + 1 minor KDoc fixed by lead. 45 tests; 2 live calls OK. Rebased onto T-008 (4 add-only conflicts resolved by lead). On main after fast-forward 5f86a9c: `clean qualityCheck assembleDebug assembleRelease` → exit 0. Not run: R8 smoke of the client (app doesn't call it yet). |
 | W-007 | done (2026-12-08) | T3: writer claude-sonnet-5-5 high (worktree): Navigation 3 1.2.2 shell, typed `@Serializable` keys, saved back stack per top-level destination, NavigationSuiteScaffold (bar <600dp, rail ≥600dp; none when only Weather), edge-to-edge, predictive back, DayNight window theme, Weather placeholder, Journey behind `BuildConfig.JOURNEY_ENABLED` (off); ADR-0010. Worker emulator API 37: rotation, process death (debug + release), D-pad/keyboard, dark cold start without flash, 200% font. Review: Codex usage-limited → **antigravity gemini-4-neon** (implementer Claude) → approve, 3 minor + 2 nits; lead fixed (insets/scroll order, titles, ATF test API 34+ and warnings fail). Suggested `hasVisualOverflow` check failed only under Robolectric; lead verified on emulator at font scale 2.0 that both nav labels render fully → kept line-count check. Instrumented 6/6. On main after fast-forward cd79547: `clean qualityCheck assembleDebug assembleRelease` → exit 0. |
-| W-003 – W-005, W-008 – W-020 | todo | |
+| W-003 | in-progress (orchestrator: t3code; writer claude-sonnet-5-5; reviewer codex; 2026-12-08) | |
+| W-004 | done (2026-12-08) | T3: writer antigravity gemini-4-neon high (worktree): Room 2.8.5 normalised cache (places, snapshots, hourly, daily; cascading FKs), canonical PlaceKey, transactional replace, read-time coverage filtering via domain `currentHourForecast` with FRESH/STALE/EXPIRED_COVERAGE, LRU 20 places + 7-day max age (incl. replace target), hits re-labelled with the requested place, Hilt singleton DB, schema v1 exported, no destructive migration; ADR-0011. Review: round 1 Claude attempt hit usage limit; codex gpt-6.2-astra round 1 request_changes (2 major, 1 minor + lead API request) → writer repair; round 2 approve, 0 findings. 72 :core:data tests. On main after fast-forward fe88eb3 (+clean): `qualityCheck assembleDebug assembleRelease` → exit 0. |
+| W-005, W-008 – W-020 | todo | |
 | J-001 – J-014 | locked (P0 gate) | |
 | G-001 – G-007 | locked (P0 gate) | |
 | X-001 – X-006 | locked (P1 gate) | |
@@ -143,6 +145,9 @@ Expand a range row into individual rows when its first task starts.
 - 2026-12-07/08 — Provider limits: Codex usage limit and Claude 5-hour limit both hit ~22:40–00:30, reset 01:00. Reviews were
   re-routed to the remaining provider (W-007 → Antigravity); interrupted W-004 review and W-003 writer re-dispatched after reset.
   No paid fallback used. Only one worker uses the emulator at a time (W-007/W-004 overlap observed).
+
+- 2026-12-08 — Owner: the "no coordinates in Git" rule means **user/device** coordinates and location traces; public city/place
+  coordinates in fixtures and demo data are allowed (AGENTS.md wording clarified).
 
 ## Handoff notes
 

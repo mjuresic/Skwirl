@@ -26,7 +26,7 @@ These rules apply to every coding agent (Claude Code, Codex, Antigravity, others
 - `SPEC.md` is the product contract; SPEC wins on conflict. Record deviations in an ADR or PROGRESS "Decisions".
 - **minSdk = 33.** Never lower it. Gate newer APIs at runtime.
 - Never fabricate validation results, tool/MCP output, measurements, screenshots or Git history. "not_run: <reason>" is fine.
-- No secrets, tokens, `local.properties` contents, keystores, `google-services.json`, coordinates or private config in Git,
+- No secrets, tokens, `local.properties` contents, keystores, `google-services.json`, user/device coordinates or private config in Git,
   logs, prompts or results. Subscriptions only: never use or suggest paid API-key fallback.
 - Stable pinned dependencies only (`gradle/libs.versions.toml`, `docs/DEPENDENCY_AUDIT.md`); re-verify at source before changes.
 - Accessibility (checklist: `docs/ACCESSIBILITY.md`) and tests are acceptance criteria of every UI/behaviour task, shipped in the same commit.
