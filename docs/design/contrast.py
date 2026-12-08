@@ -84,6 +84,71 @@ HAZARDS = ["Low", "Caution", "High", "Unknown"]
 # Range bars sit only on these.
 BAR_SURFACES = ["surface", "surfaceContainerLow"]
 
+# --- Visual direction v2 (VISUAL_DIRECTION.md) -------------------------------------------------------------------
+# Printed in their own tables, not in "Token values": ColorTokensTest matches every 3-column token row in TOKENS.md
+# against Color.kt, so these join that test only when W-009 adds them to Kotlin (and extends the test).
+
+# token: (light, dark)
+EXTRA_TOKENS = {
+    # Foreground on the atmosphere band. Fixed per theme (not per condition), so status-bar icons follow the theme.
+    "heroOn": ("#14181F", "#F6F3EE"),
+    "heroOnVariant": ("#363E4C", "#C9CFD9"),
+    "heroAccent": ("#8A4B0F", "#FFB779"),  # = primary; degree glyph and focus ring on the atmosphere
+    # Content sheet and its tiles. Each must equal an existing surface so every "all surfaces" text pair carries over.
+    "sheet": ("#FFFFFF", "#171B23"),  # = surfaceContainerLowest (light) / surfaceContainerLow (dark)
+    "tile": ("#F2F4F8", "#262A34"),  # = surfaceContainerLow (light) / surfaceContainerHigh (dark)
+    "sheetEdge": ("#FFFFFF", "#2A303B"),  # 1 dp top hairline, decorative
+    # Hourly chart
+    "chartTempLine": ("#8A4B0F", "#FFB779"),  # = primary: temperature is always acorn
+    "chartPrecipBar": ("#2C6E9E", "#7DBFF0"),
+    "chartGrid": ("#E3E6EC", "#2C323D"),  # baseline and hour ticks, decorative
+}
+
+# Condition x daypart gradient stops: (light, dark). The bottom stop is always `background`.
+# Geometry: vertical linear top (0) -> mid (0.55) -> background (1.0) over the atmosphere box; optional radial glow
+# centred at (85 % width, 0), radius 70 % of width, fading to the linear gradient underneath.
+ATMOSPHERES = {
+    "clear": {
+        "day": {"top": ("#A6CFF4", "#1C4A79"), "mid": ("#D5E8F8", "#132E4B"), "glow": ("#FFE2B5", "#4E4026")},
+        "night": {"top": ("#BCC1E8", "#151B42"), "mid": ("#DEE0F3", "#11162E"), "glow": ("#E9E6FB", "#2A3060")},
+    },
+    "partlyCloudy": {
+        "day": {"top": ("#B6CEE6", "#24425F"), "mid": ("#DBE5F0", "#172B40"), "glow": ("#FBE6C8", "#3F3A2E")},
+        "night": {"top": ("#C2C5DE", "#1C2241"), "mid": ("#E0E2EE", "#141A2F"), "glow": None},
+    },
+    "cloudy": {
+        "day": {"top": ("#C4CBD5", "#2E3946"), "mid": ("#E1E5EB", "#1D252F"), "glow": None},
+        "night": {"top": ("#C7CAD7", "#20242F"), "mid": ("#E2E4EB", "#171B24"), "glow": None},
+    },
+    "fog": {
+        "day": {"top": ("#D6D8DB", "#363B42"), "mid": ("#E9EAEC", "#23272D"), "glow": None},
+        "night": {"top": ("#D2D3DA", "#25282E"), "mid": ("#E6E7EB", "#1A1D23"), "glow": None},
+    },
+    "rain": {
+        "day": {"top": ("#AFC0D3", "#1F3651"), "mid": ("#D7DFE9", "#152438"), "glow": None},
+        "night": {"top": ("#B3BAD2", "#16223B"), "mid": ("#D9DCE9", "#11192B"), "glow": None},
+    },
+    "snow": {
+        "day": {"top": ("#DAE5F2", "#2F4962"), "mid": ("#EDF2F8", "#1E3042"), "glow": None},
+        "night": {"top": ("#D3D8EB", "#202B42"), "mid": ("#E8EAF4", "#171F30"), "glow": None},
+    },
+    "thunderstorm": {
+        "day": {"top": ("#BAB3D0", "#352E52"), "mid": ("#DCD9E8", "#221D36"), "glow": None},
+        "night": {"top": ("#B4ACCD", "#241B3D"), "mid": ("#D9D5E7", "#19142B"), "glow": None},
+    },
+    "unknown": {
+        "day": {"top": ("#E0E4EC", "#30353F"), "mid": ("#ECEEF3", "#1B2029"), "glow": None},
+        "night": {"top": ("#E0E4EC", "#30353F"), "mid": ("#ECEEF3", "#1B2029"), "glow": None},
+    },
+}
+# (foreground, minimum, use) checked over every sampled colour of every atmosphere.
+ATMOSPHERE_FOREGROUNDS = [
+    ("heroOn", 4.5, "temperature, condition, feels-like, H/L, place, app bar icons"),
+    ("heroOnVariant", 4.5, "local time, provenance"),
+    ("heroAccent", 3.0, "degree glyph (decorative), focus ring"),
+]
+SAMPLES = 24  # interpolation steps per gradient segment
+
 TEXT = 4.5
 GRAPHIC = 3.0
 
@@ -121,6 +186,14 @@ def required_pairs():
         ("rangeMarkerRing", ["rangeFill"], GRAPHIC, "marker ring against bar"),
         ("rangeMarkerRing", ["rangeTrack"], GRAPHIC, "marker ring against track"),
         ("rangeMarkerCore", BAR_SURFACES, GRAPHIC, "marker dot against screen"),
+        # Visual direction v2: data on the content sheet
+        ("rangeFill", ["sheet"], GRAPHIC, "range bar against sheet"),
+        ("rangeTrack", ["sheet"], GRAPHIC, "range track against sheet"),
+        ("rangeMarkerCore", ["sheet"], GRAPHIC, "marker dot against sheet"),
+        ("chartTempLine", ["sheet"], GRAPHIC, "hourly temperature curve"),
+        ("chartPrecipBar", ["sheet"], GRAPHIC, "precipitation probability bar"),
+        # The now-marker is a `sheet`-coloured ring around a `rangeMarkerCore` dot (dot vs ring = dot vs sheet, above).
+        ("sheet", ["chartTempLine"], GRAPHIC, "now-marker ring against curve"),
     ]
     return rows
 
@@ -131,6 +204,10 @@ DECORATIVE = [
     ("surfaceContainerHigh", "surface", "skeleton block, tile fill"),
     ("secondaryContainer", "surface", "banner fill, nav indicator"),
     ("hazardCautionContainer", "surface", "badge fill (border is hazard colour)"),
+    ("sheet", "background", "sheet against screen ground"),
+    ("tile", "sheet", "detail tile fill"),
+    ("sheetEdge", "sheet", "sheet top hairline"),
+    ("chartGrid", "sheet", "chart baseline and ticks"),
 ]
 
 
@@ -150,12 +227,45 @@ def floor2(value):
     return f"{int(value * 100) / 100:.2f}"
 
 
+def colour(name, theme):
+    return (TOKENS[name] if name in TOKENS else EXTRA_TOKENS[name])[theme]
+
+
 def worst(foreground, backgrounds, theme):
-    return min((ratio(TOKENS[foreground][theme], TOKENS[bg][theme]), bg) for bg in backgrounds)
+    return min((ratio(colour(foreground, theme), colour(bg, theme)), bg) for bg in backgrounds)
+
+
+def mix(a, b, t):
+    """sRGB interpolation, as Android gradients interpolate (unpremultiplied, gamma-encoded, opaque stops)."""
+    ca = [int(a[i : i + 2], 16) for i in (1, 3, 5)]
+    cb = [int(b[i : i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{round(x + (y - x) * t):02X}" for x, y in zip(ca, cb))
+
+
+def atmosphere_samples(stops, theme):
+    """Every colour the atmosphere can show: the linear top -> mid -> background ramp, and the glow blended into it."""
+    top, mid = stops["top"][theme], stops["mid"][theme]
+    bottom = TOKENS["background"][theme]
+    steps = [i / SAMPLES for i in range(SAMPLES + 1)]
+    linear = [mix(top, mid, t) for t in steps] + [mix(mid, bottom, t) for t in steps]
+    if stops["glow"] is None:
+        return linear
+    glow = stops["glow"][theme]
+    return linear + [mix(glow, under, t) for under in (top, mid, bottom) for t in steps]
+
+
+def check_consistency():
+    for name in ("sheet", "tile"):
+        for theme in (0, 1):
+            value = EXTRA_TOKENS[name][theme]
+            assert any(TOKENS[s][theme] == value for s in SURFACES), f"{name} must equal an existing surface"
+    for name in ("heroAccent", "chartTempLine"):
+        assert EXTRA_TOKENS[name] == TOKENS["primary"], f"{name} must equal primary"
 
 
 def main():
     assert round(ratio("#000000", "#FFFFFF"), 2) == 21.0
+    check_consistency()
 
     print("### Token values\n")
     print("| Token | Light | Dark |")
@@ -190,8 +300,55 @@ def main():
     print("| Foreground | Background | Use | Light | Dark |")
     print("|---|---|---|---|---|")
     for fg, bg, use in DECORATIVE:
-        light, dark = (floor2(ratio(TOKENS[fg][t], TOKENS[bg][t])) for t in (0, 1))
+        light, dark = (floor2(ratio(colour(fg, t), colour(bg, t))) for t in (0, 1))
         print(f"| `{fg}` | `{bg}` | {use} | {light} | {dark} |")
+
+    print("\n### Visual direction tokens\n")
+    print("Not yet in Color.kt (W-009). `sheet` and `tile` equal existing surfaces, so every \"all surfaces\" pair applies.\n")
+    print("| Token | Light | Dark | Note |")
+    print("|---|---|---|---|")
+    for name, (light, dark) in EXTRA_TOKENS.items():
+        same = [f"`{s}`" for s in TOKENS if TOKENS[s] == (light, dark)][:2]
+        if not same:
+            for t, part in ((0, "light"), (1, "dark")):
+                match = next((s for s in SURFACES if TOKENS[s][t] == (light, dark)[t]), None)
+                if match:
+                    same.append(f"`{match}` ({part})")
+        note = "= " + ", ".join(same) if same else "new"
+        print(f"| `{name}` | `{light}` | `{dark}` | {note} |")
+
+    print("\n### Atmosphere gradient stops\n")
+    print("Bottom stop is `background`. A glow is a radial gradient from the colour to the same colour at alpha 0.\n")
+    print("| Condition | Daypart | Stop | Light | Dark |")
+    print("|---|---|---|---|---|")
+    for condition, parts in ATMOSPHERES.items():
+        for part, stops in parts.items():
+            for stop in ("top", "mid", "glow"):
+                if stops[stop] is not None:
+                    light, dark = stops[stop]
+                    print(f"| {condition} | {part} | {stop} | `{light}` | `{dark}` |")
+
+    print("\n### Atmosphere foreground contrast\n")
+    print(f"Lowest ratio over {SAMPLES + 1} samples per gradient segment (stops, ramps and glow blends), light / dark.\n")
+    header = " | ".join(f"`{fg}` ≥ {minimum}" for fg, minimum, _ in ATMOSPHERE_FOREGROUNDS)
+    print(f"| Condition | Daypart | {header} | Result |")
+    print("|---|---|" + "---|" * len(ATMOSPHERE_FOREGROUNDS) + "---|")
+    for condition, parts in ATMOSPHERES.items():
+        for part, stops in parts.items():
+            cells, ok = [], True
+            for fg, minimum, _ in ATMOSPHERE_FOREGROUNDS:
+                values = []
+                for theme in (0, 1):
+                    samples = atmosphere_samples(stops, theme)
+                    checked += len(samples)
+                    values.append(min(ratio(EXTRA_TOKENS[fg][theme], s) for s in samples))
+                if min(values) < minimum:
+                    ok = False
+                    failures.append((fg, condition, part, minimum, values))
+                cells.append(" / ".join(floor2(v) for v in values))
+            verdict = "pass" if ok else "**FAIL**"
+            print(f"| {condition} | {part} | " + " | ".join(cells) + f" | {verdict} |")
+    print("\nUses: " + "; ".join(f"`{fg}` {use}" for fg, _, use in ATMOSPHERE_FOREGROUNDS) + ".")
 
     print(f"\nChecked {checked} theme/foreground/background combinations; failing rows: {len(failures)}.")
     for failure in failures:

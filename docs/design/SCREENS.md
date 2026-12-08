@@ -45,44 +45,51 @@ or navigation [E1, E3]; no gesture-only action; 200% font behaviour is in TOKENS
 
 ### 1.1 Compact wireframe (content, shown stale)
 
+Visual layer (atmosphere, type, sheet, spacing, chart specs): [VISUAL_DIRECTION.md](VISUAL_DIRECTION.md) §3–§6. This
+wireframe fixes content and order only.
+
 ```text
-┌──────────────────────────────────────┐
-│ Split ▾             [☆] [⟳] [⋮]      │ top app bar
+┌──────────────────────────────────────┐ ◄ atmosphere (condition × day/night gradient)
+│ Split ▾             [☆] [⟳] [⋮]      │ top app bar, transparent over atmosphere
 │ ┌──────────────────────────────────┐ │
-│ │ ◷ Out of date                    │ │ banner (only when needed)
+│ │ ◷ Out of date                    │ │ banner (only when needed), solid
 │ │   Retrieved 2 h ago (12:10)      │ │
 │ │                       [Refresh]  │ │
 │ └──────────────────────────────────┘ │
-│ Local time 14:20 · Mon 7 Dec         │ hero
-│  18°C            (icon) Partly cloudy│
-│ Feels like —          H 21° · L 12°  │
+│ 14:20 · Mon 7 Dec                    │ hero: local time
+│ 18°                          (icon)  │ heroNumeral (unit in line below + speech)
+│ Partly cloudy                        │
+│ Feels like —  · H 21° · L 12°        │
 │ Forecast for 14:00 · Retrieved 12:10 │ provenance
 │ · Open-Meteo                         │
-│                                      │
-│ Next 24 hours           [View as list]│ heading + toggle
-│ Highest chance of precipitation:     │ summary
-│ 60% at 17:00.                        │
-│  Now  15:00 16:00 17:00 18:00 19│    │ horizontal strip
-│  ◐     ◐     ☁     ☂     ☂     ☂     │ (next column clipped)
-│  18°   18°   17°   15°   14°   1│    │
-│  💧10% 20%   40%   60%   50%   3│    │
-│                                      │
-│ 7 days                               │ heading
-│ Today ◐ 💧10%  12° ──▕███●██▏── 21°  │
-│ Tue   ☂ 💧60%  11° ─▕████▏───── 17°  │
-│ Wed   ☁ 💧—     — ──────────── —     │ missing data
-│  … 7 rows                            │
-│                                      │
-│ Details                              │ heading
-│ ┌───────────────┐ ┌────────────────┐ │
-│ │ Humidity      │ │ Wind           │ │
-│ │ 62%           │ │ 14 km/h        │ │
-│ │               │ │ Gusts 31 km/h  │ │
-│ ├───────────────┤ ├────────────────┤ │
-│ │ Visibility    │ │ Sunrise 07:20  │ │
-│ │ 10 km (14:00) │ │ Sunset  16:14  │ │
-│ └───────────────┘ └────────────────┘ │
-│ Weather data by Open-Meteo.com  ↗    │
+│╭────────────────────────────────────╮│ ◄ content sheet
+││ Next 24 hours         [View as list]││ heading + toggle
+││ Highest chance of precipitation:    ││ summary
+││ 60% at 17:00.                       ││
+││ Now  15:00 16:00 17:00 18:00 19│    ││ curve strip (next column clipped)
+││  ◐     ◐     ☁     ☂     ☂     ☂    ││
+││ 18°   18°   17°   15°   14°   1│    ││ value labels over the curve
+││  ◉━━━━━━━━━━╮___________            ││ temperature curve, now marker
+││  ▁     ▂     ▄     █     ▆     ▃    ││ precipitation bars
+││ 10%   20%   40%   60%   50%   3│    ││
+││                                     ││
+││ 7 days                              ││ heading
+││ Today ◐ 💧10%  12° ━━███◉███━━ 21°  ││
+││ Tue   ☂ 💧60%  11° ━████━━━━━━ 17°  ││
+││ Wed   ☁ 💧—     — ──────────── —    ││ missing data
+││  … 7 rows                           ││
+││ Details                             ││ heading
+││ ╭──────────────╮ ╭───────────────╮  ││
+││ │ Humidity     │ │ Wind          │  ││
+││ │ 62%          │ │ 14 km/h       │  ││
+││ │              │ │ Gusts 31 km/h │  ││
+││ ╰──────────────╯ ╰───────────────╯  ││
+││ ╭──────────────╮ ╭───────────────╮  ││
+││ │ Visibility   │ │ Sunrise 07:20 │  ││
+││ │ 10 km (14:00)│ │ Sunset  16:14 │  ││
+││ ╰──────────────╯ ╰───────────────╯  ││
+││ Weather data by Open-Meteo.com  ↗   ││
+│╰────────────────────────────────────╯│
 ├──────────────────────────────────────┤
 │        ● Weather      ○ Journey      │ navigation bar
 └──────────────────────────────────────┘
@@ -106,6 +113,8 @@ or navigation [E1, E3]; no gesture-only action; 200% font behaviour is in TOKENS
 └────┴──────────────────────┴──────────────────────────────────────────────┘
 ```
 
+- Visual layer: [VISUAL_DIRECTION.md §4.3](VISUAL_DIRECTION.md#43-expanded--840-dp) (atmosphere inside the forecast pane
+  only; the list pane sits on the plain ground).
 - List pane = saved places (screen 3), always visible; the place selector is then a plain heading.
 - Forecast pane scrolls independently. "7 days" and "Details" sit side by side only if **each** column is ≥ 360 dp;
   otherwise stack (typical at 840 dp). Single-column content max 640 dp.
@@ -123,7 +132,10 @@ or navigation [E1, E3]; no gesture-only action; 200% font behaviour is in TOKENS
 **Hero** [H1, H2, H5]
 - Order: local time → temperature + condition → feels-like and today's high/low → provenance. All times on this screen
   are in the **place's** time zone.
-- Temperature is the only `displayLarge` text. "H"/"L" are text, not arrows or colour.
+- Temperature is the only `heroNumeral` (`displayLarge`) text. It shows "18°"; the unit is written in the feels-like line
+  ("Feels like 16°C") and spoken in the hero node. "H"/"L" are text, not arrows or colour.
+- Hero text sits on the atmosphere and uses only the `hero*` colours (TOKENS §1, §3); everything after the provenance line
+  sits on the content sheet.
 - Provenance is `bodySmall`: "Forecast for {valid time} · Retrieved {retrieval time} · Open-Meteo". Add the date to
   either time when it is not today at the place.
 - If the cached current block is older than the current hour, the hero uses the current hour's hourly entry and shows
@@ -133,17 +145,20 @@ or navigation [E1, E3]; no gesture-only action; 200% font behaviour is in TOKENS
   the current forecast hour only.
 - Mascot, if present: ≤ 64 dp, decorative, never behind or between values (B-2: artwork not yet supplied).
 
-**Hourly** [R1; rejects R2, R3]
+**Hourly** [R1, V2-2, V2-3; rejects R3. R2 moved to adopt in v2: VISUAL_DIRECTION §8]
 - 24 entries from the current hour; first "Now"; the first entry after midnight is labelled "Tomorrow 00:00".
 - Each entry: time, condition icon, temperature, precipitation probability with droplet. "0%" is shown; missing is "—".
   A missing hour stays as a column of "—" [V3, V5].
-- Strip: columns ≥ 56 dp that grow with text; the clipped column signals scrolling. Keyboard focus scrolls into view.
+- Curve strip ([VISUAL_DIRECTION §6.1](VISUAL_DIRECTION.md#61-hourly-curve-strip-replaces-the-chip-strip-view-as-list-stays)):
+  columns ≥ 56 dp that grow with text, each with time, icon and temperature label over a smooth temperature curve, then a
+  precipitation bar and its %. The curve and bars are drawn behind the columns and have no semantics; each column is one
+  node. The clipped column signals scrolling. Keyboard focus scrolls into view.
 - Summary line: "Highest chance of precipitation: {p}% at {time}." (earliest on ties); when all are 0:
   "0% chance of precipitation in the next 24 hours." Omit the line if any probability is missing.
-- Toggle: "View as list" ↔ "View as strip". Remembered once chosen; until then list at `largeFont`.
+- Toggle: "View as list" ↔ "View as chart". Remembered once chosen; until then list at `largeFont`.
 
 ```text
-│ Next 24 hours          [View as strip]│
+│ Next 24 hours          [View as chart]│
 │ Now    ◐ Partly cloudy    18°  💧10%  │
 │ 15:00  ◐ Partly cloudy    18°  💧20%  │
 │ 16:00  ☁ Overcast         17°  💧40%  │
@@ -218,7 +233,8 @@ Reading order (identical for keyboard/D-pad):
 Expanded order: rail → list pane → forecast pane (items 1–8).
 
 **Accessible alternatives:** range bars and marker have no semantics of their own; the day row's text carries the same
-values (the marker's value is also the hero temperature). The hourly strip has the list view. Weather icons are
+values (the marker's value is also the hero temperature). The hourly curve strip has per-hour nodes and the list view;
+the curve, fill and precipitation bars are decorative. Weather icons are
 decorative because the condition is in the node text. No information exists only in colour, art or position.
 
 ---

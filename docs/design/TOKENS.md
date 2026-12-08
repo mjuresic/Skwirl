@@ -1,6 +1,7 @@
-# Skwirl design tokens (D-003)
+# Skwirl design tokens (D-003, revised by visual direction v2)
 
-Implementation input for W-006. Screens that use them: [SCREENS.md](SCREENS.md). Sources: SPEC §2.4/§2.5,
+Implementation input for W-006 and W-009. Screens that use them: [SCREENS.md](SCREENS.md). Visual intent, composition
+and component refinements: [VISUAL_DIRECTION.md](VISUAL_DIRECTION.md). Sources: SPEC §2.4/§2.5,
 [DESIGN_RESEARCH.md](../DESIGN_RESEARCH.md) (reference IDs in brackets), [ACCESSIBILITY.md](../ACCESSIBILITY.md).
 Ratios below are computed; nothing here has been verified on a device or by a screen reader.
 
@@ -9,7 +10,14 @@ Ratios below are computed; nothing here has been verified on a device or by a sc
 - **Warm acorn accent** (`primary`, `rangeFill`) on **ink/slate neutrals** (§2.4). Light is the reference theme; dark is
   equal in scope. Follow the system theme.
 - **Dynamic colour: off.** Wallpaper colours would void the measured pairs and blur hazard meaning.
-- Solid surfaces behind all text. No photo skies, gradients or blur behind data [H1 reject].
+- **Atmosphere (v2):** the Weather home hero sits on a condition × day/night vertical gradient (§3 "Atmosphere"), which
+  fades into `background`. Only `heroOn`, `heroOnVariant` and `heroAccent` may be drawn on it; each is verified at every
+  sampled colour of every gradient, glow included. No photos, no blur, no alpha-dimmed text, no new gradient without a
+  rerun of `contrast.py`.
+- **Everything below the hero** sits on the solid content `sheet`; tiles use `tile`. Both equal existing surfaces, so all
+  "all surfaces" pairs apply. No translucency behind data [H1 reject still holds for photo skies].
+- **Temperature is acorn, precipitation is blue:** `chartTempLine` (= `primary`) and `rangeFill` for temperature visuals;
+  `chartPrecipBar` and `tertiary` for precipitation. Never swap them, never use either for hazard meaning.
 - Use only the pairs in §3. No alpha-dimmed text; secondary text is `onSurfaceVariant` [D1 reject].
 - Disabled controls keep Material 3 defaults (outside the contrast targets); never use disabled styling for information.
 - Status banners: stale/offline use `secondaryContainer`; refresh failure uses `errorContainer`. Banner actions and focus
@@ -43,8 +51,10 @@ Always **icon + word + colour**, plus at least one reason in lists and alerts [A
 Method: WCAG 2.x relative luminance, `(L1 + 0.05) / (L2 + 0.05)`, printed truncated to two decimals. Targets: ≥ 4.5:1
 text, ≥ 3:1 graphics and controls (large text is held to 4.5 as well, since the same tokens serve both).
 
-Run from the repository root with `python3 docs/design/contrast.py` (Python 3.15.2, 2026-12-07, exit 0). The block between
+Run from the repository root with `python3 docs/design/contrast.py` (Python 3.15.2, 2026-12-08, exit 0). The block between
 the markers is its unedited output. [contrast.py](contrast.py) owns the hex values: change them there, rerun, paste.
+The v2 tables ("Visual direction tokens", "Atmosphere …") deliberately use a different row shape: `ColorTokensTest` matches
+every 3-column token row against `Color.kt`, so W-009 adds these colours to Kotlin **and** extends that test to them.
 
 <!-- contrast:begin -->
 
@@ -148,6 +158,12 @@ For multi-background rows the ratio is the lowest across the set; its background
 | `rangeMarkerRing` | `rangeFill` | marker ring against bar | 3.0 | 10.92 | 14.06 | pass |
 | `rangeMarkerRing` | `rangeTrack` | marker ring against track | 3.0 | 3.43 | 3.78 | pass |
 | `rangeMarkerCore` | `surface` / `surfaceContainerLow` | marker dot against screen | 3.0 | 15.49 (surfaceContainerLow) | 17.24 (surfaceContainerLow) | pass |
+| `rangeFill` | `sheet` | range bar against sheet | 3.0 | 11.50 | 13.03 | pass |
+| `rangeTrack` | `sheet` | range track against sheet | 3.0 | 3.61 | 3.50 | pass |
+| `rangeMarkerCore` | `sheet` | marker dot against sheet | 3.0 | 17.06 | 17.24 | pass |
+| `chartTempLine` | `sheet` | hourly temperature curve | 3.0 | 6.78 | 10.10 | pass |
+| `chartPrecipBar` | `sheet` | precipitation probability bar | 3.0 | 5.48 | 8.69 | pass |
+| `sheet` | `chartTempLine` | now-marker ring against curve | 3.0 | 6.78 | 10.10 | pass |
 
 "All surfaces" = `background`, `surface`, `surfaceDim`, `surfaceBright`, `surfaceContainerLowest`, `surfaceContainerLow`, `surfaceContainer`, `surfaceContainerHigh`, `surfaceContainerHighest`, `surfaceVariant`.
 
@@ -159,8 +175,95 @@ For multi-background rows the ratio is the lowest across the set; its background
 | `surfaceContainerHigh` | `surface` | skeleton block, tile fill | 1.15 | 1.29 |
 | `secondaryContainer` | `surface` | banner fill, nav indicator | 1.24 | 1.96 |
 | `hazardCautionContainer` | `surface` | badge fill (border is hazard colour) | 1.18 | 1.91 |
+| `sheet` | `background` | sheet against screen ground | 1.05 | 1.07 |
+| `tile` | `sheet` | detail tile fill | 1.10 | 1.20 |
+| `sheetEdge` | `sheet` | sheet top hairline | 1.00 | 1.30 |
+| `chartGrid` | `sheet` | chart baseline and ticks | 1.25 | 1.33 |
 
-Checked 278 theme/foreground/background combinations; failing rows: 0.
+### Visual direction tokens
+
+Not yet in Color.kt (W-009). `sheet` and `tile` equal existing surfaces, so every "all surfaces" pair applies.
+
+| Token | Light | Dark | Note |
+|---|---|---|---|
+| `heroOn` | `#14181F` | `#F6F3EE` | new |
+| `heroOnVariant` | `#363E4C` | `#C9CFD9` | new |
+| `heroAccent` | `#8A4B0F` | `#FFB779` | = `primary`, `surfaceTint` |
+| `sheet` | `#FFFFFF` | `#171B23` | = `surfaceContainerLowest` (light), `surfaceContainerLow` (dark) |
+| `tile` | `#F2F4F8` | `#262A34` | = `surfaceContainerLow` (light), `surfaceContainerHigh` (dark) |
+| `sheetEdge` | `#FFFFFF` | `#2A303B` | = `surfaceContainerLowest` (light) |
+| `chartTempLine` | `#8A4B0F` | `#FFB779` | = `primary`, `surfaceTint` |
+| `chartPrecipBar` | `#2C6E9E` | `#7DBFF0` | new |
+| `chartGrid` | `#E3E6EC` | `#2C323D` | new |
+
+### Atmosphere gradient stops
+
+Bottom stop is `background`. A glow is a radial gradient from the colour to the same colour at alpha 0.
+
+| Condition | Daypart | Stop | Light | Dark |
+|---|---|---|---|---|
+| clear | day | top | `#A6CFF4` | `#1C4A79` |
+| clear | day | mid | `#D5E8F8` | `#132E4B` |
+| clear | day | glow | `#FFE2B5` | `#4E4026` |
+| clear | night | top | `#BCC1E8` | `#151B42` |
+| clear | night | mid | `#DEE0F3` | `#11162E` |
+| clear | night | glow | `#E9E6FB` | `#2A3060` |
+| partlyCloudy | day | top | `#B6CEE6` | `#24425F` |
+| partlyCloudy | day | mid | `#DBE5F0` | `#172B40` |
+| partlyCloudy | day | glow | `#FBE6C8` | `#3F3A2E` |
+| partlyCloudy | night | top | `#C2C5DE` | `#1C2241` |
+| partlyCloudy | night | mid | `#E0E2EE` | `#141A2F` |
+| cloudy | day | top | `#C4CBD5` | `#2E3946` |
+| cloudy | day | mid | `#E1E5EB` | `#1D252F` |
+| cloudy | night | top | `#C7CAD7` | `#20242F` |
+| cloudy | night | mid | `#E2E4EB` | `#171B24` |
+| fog | day | top | `#D6D8DB` | `#363B42` |
+| fog | day | mid | `#E9EAEC` | `#23272D` |
+| fog | night | top | `#D2D3DA` | `#25282E` |
+| fog | night | mid | `#E6E7EB` | `#1A1D23` |
+| rain | day | top | `#AFC0D3` | `#1F3651` |
+| rain | day | mid | `#D7DFE9` | `#152438` |
+| rain | night | top | `#B3BAD2` | `#16223B` |
+| rain | night | mid | `#D9DCE9` | `#11192B` |
+| snow | day | top | `#DAE5F2` | `#2F4962` |
+| snow | day | mid | `#EDF2F8` | `#1E3042` |
+| snow | night | top | `#D3D8EB` | `#202B42` |
+| snow | night | mid | `#E8EAF4` | `#171F30` |
+| thunderstorm | day | top | `#BAB3D0` | `#352E52` |
+| thunderstorm | day | mid | `#DCD9E8` | `#221D36` |
+| thunderstorm | night | top | `#B4ACCD` | `#241B3D` |
+| thunderstorm | night | mid | `#D9D5E7` | `#19142B` |
+| unknown | day | top | `#E0E4EC` | `#30353F` |
+| unknown | day | mid | `#ECEEF3` | `#1B2029` |
+| unknown | night | top | `#E0E4EC` | `#30353F` |
+| unknown | night | mid | `#ECEEF3` | `#1B2029` |
+
+### Atmosphere foreground contrast
+
+Lowest ratio over 25 samples per gradient segment (stops, ramps and glow blends), light / dark.
+
+| Condition | Daypart | `heroOn` ≥ 4.5 | `heroOnVariant` ≥ 4.5 | `heroAccent` ≥ 3.0 | Result |
+|---|---|---|---|---|---|
+| clear | day | 10.89 / 8.23 | 6.59 / 5.81 | 4.15 / 5.33 | pass |
+| clear | night | 10.10 / 11.22 | 6.11 / 7.93 | 3.85 / 7.27 | pass |
+| partlyCloudy | day | 10.98 / 9.39 | 6.64 / 6.64 | 4.18 / 6.09 | pass |
+| partlyCloudy | night | 10.45 / 14.00 | 6.32 / 9.90 | 3.98 / 9.08 | pass |
+| cloudy | day | 10.88 / 10.60 | 6.58 / 7.49 | 4.15 / 6.87 | pass |
+| cloudy | night | 10.89 / 14.00 | 6.59 / 9.89 | 4.15 / 9.07 | pass |
+| fog | day | 12.45 / 10.19 | 7.53 / 7.20 | 4.75 / 6.60 | pass |
+| fog | night | 11.92 / 13.34 | 7.21 / 9.43 | 4.54 / 8.65 | pass |
+| rain | day | 9.57 / 11.12 | 5.79 / 7.86 | 3.65 / 7.21 | pass |
+| rain | night | 9.21 / 14.30 | 5.57 / 10.11 | 3.51 / 9.27 | pass |
+| snow | day | 13.95 / 8.43 | 8.44 / 5.95 | 5.32 / 5.46 | pass |
+| snow | night | 12.53 / 12.77 | 7.58 / 9.02 | 4.78 / 8.28 | pass |
+| thunderstorm | day | 8.85 / 11.40 | 5.35 / 8.05 | 3.37 / 7.39 | pass |
+| thunderstorm | night | 8.23 / 14.60 | 4.98 / 10.32 | 3.14 / 9.46 | pass |
+| unknown | day | 13.96 / 11.11 | 8.44 / 7.85 | 5.32 / 7.20 | pass |
+| unknown | night | 13.96 / 11.11 | 8.44 / 7.85 | 5.32 / 7.20 | pass |
+
+Uses: `heroOn` temperature, condition, feels-like, H/L, place, app bar icons; `heroOnVariant` local time, provenance; `heroAccent` degree glyph (decorative), focus ring.
+
+Checked 6440 theme/foreground/background combinations; failing rows: 0.
 
 <!-- contrast:end -->
 
@@ -168,33 +271,39 @@ Checked 278 theme/foreground/background combinations; failing rows: 0.
 
 | Part | Size | Colour |
 |---|---|---|
-| Track | 8 dp high, fully rounded, min width 80 dp | `rangeTrack` |
+| Track | 4 dp high (v2; was 8), fully rounded, min width 80 dp | `rangeTrack` |
 | Day range | 8 dp high, min width 8 dp | `rangeFill` |
 | Current-temperature marker (today only) | 16 dp ring around a 10 dp dot | `rangeMarkerRing` + `rangeMarkerCore` |
 
 The ring is required: the dot directly on the fill would measure 1.48 (light) / 1.32 (dark). Position and length carry
-meaning; the single fill colour is decoration, so there is no temperature gradient. Bars sit only on `surface` or
-`surfaceContainerLow`.
+meaning; the single fill colour is decoration, so there is no temperature gradient. Bars sit only on `surface`,
+`surfaceContainerLow` or `sheet` — never on the atmosphere.
 
-## 5. Type
+## 5. Type (v2)
 
-System default family (no bundled font). Material 3 roles; sizes in sp as size/line height. Numeric columns use tabular
-figures (`tnum`). Never clamp `fontScale`, never ellipsise a value.
+Two bundled OFL-1.1 families (licence and provenance: [VISUAL_DIRECTION.md §2](VISUAL_DIRECTION.md#2-typography)):
+**Fraunces** (variable serif, axes `opsz` `wght` `SOFT` `WONK`) for numerals and headings, **Inter** (variable sans,
+`opsz` `wght`) for everything else. Sizes in sp as size/line height. Data columns use Inter with tabular figures (`tnum`).
+Never clamp `fontScale`, never ellipsise a value.
 
-| Role | sp | Use |
-|---|---|---|
-| `displayLarge` | 57/64 | Hero temperature only [H1] |
-| `headlineMedium` | 28/36 | Trip Guard next hazard |
-| `headlineSmall` | 24/32 | Hero condition; full-screen state titles |
-| `titleLarge` | 22/28 | App bar place name, screen titles |
-| `titleMedium` | 16/24, 500 | Section headings, detail values, list primary line |
-| `bodyLarge` | 16/24 | Hero feels-like and H/L, day rows, settings |
-| `bodyMedium` | 14/20 | Secondary lines, banner text, hourly values |
-| `bodySmall` | 12/16 | Provenance and attribution only |
-| `labelLarge` | 14/20, 500 | Buttons, badges |
-| `labelMedium` | 12/16, 500 | Tile and hour labels, navigation labels |
+| Role | Face · axes | sp | Use |
+|---|---|---|---|
+| `heroNumeral` (= `displayLarge`) | Fraunces · wght 300, opsz 144, SOFT 100, WONK 0 · tracking −0.03 em | 112/104 compact; 136/124 medium+ | Hero temperature only [H1] |
+| `headlineMedium` | Fraunces · wght 400, opsz 72, SOFT 50 | 28/34 | Detail tile values, Trip Guard next hazard |
+| `headlineSmall` | Fraunces · wght 600, opsz 24, SOFT 50 | 24/30 | Place name, full-screen state titles |
+| `titleLarge` | Fraunces · wght 600, opsz 20, SOFT 50 | 20/26 | Section headings, dialog titles |
+| `heroCondition` | Inter · wght 500 | 20/26 | Hero condition text |
+| `titleMedium` | Inter · wght 600 | 16/24 | Banner title, list primary line |
+| `bodyLarge` | Inter · wght 400 | 16/24 | Hero feels-like and H/L, day rows, settings |
+| `bodyMedium` | Inter · wght 400 | 14/20 | Secondary lines, banner text, summary line |
+| `bodySmall` | Inter · wght 400 | 12/16 | Provenance and attribution only |
+| `labelLarge` | Inter · wght 600 | 14/20 | Buttons, badges |
+| `labelMedium` | Inter · wght 500, tracking +0.02 em | 12/16 | Tile labels, navigation labels |
+| `chartValue` | Inter · wght 600, `tnum` | 15/20 | Temperature labels on the hourly curve |
+| `chartAxis` | Inter · wght 500, `tnum` | 12/16 | Hour labels, precipitation % on the chart |
 
-Other M3 roles keep their defaults and are unused. `labelSmall` is not used.
+`heroNumeral`, `heroCondition`, `chartValue` and `chartAxis` are Skwirl roles (no Material slot); every other Material
+role defaults to Inter 400 and is unused. `labelSmall` is not used.
 
 ## 6. Spacing, size and layout (4 dp grid)
 
@@ -209,7 +318,7 @@ Other M3 roles keep their defaults and are unused. `labelSmall` is not used.
 | `space12` | 48 | Bottom content padding above navigation |
 
 - **Touch targets ≥ 48 × 48 dp** with ≥ 8 dp separation; visuals may be smaller. Trip Guard Stop ≥ 64 dp high.
-- Rows ≥ 56 dp. Icons: 20 dp inline, 24 dp controls and weather rows, 48 dp hero condition.
+- Rows ≥ 56 dp. Icons: 20 dp inline, 24 dp controls and weather rows, 64 dp hero condition (v2; was 48).
 - Window widths: compact < 600 dp, medium 600–839, expanded ≥ 840. Single-column content max 640 dp. List pane 360 dp.
 - Edge-to-edge; apply system bar, cutout and IME insets. Content scrolls behind bars, controls never sit under them.
 
@@ -219,21 +328,24 @@ Other M3 roles keep their defaults and are unused. `labelSmall` is not used.
 |---|---|---|
 | `extraSmall` | 4 | Skeleton blocks |
 | `small` | 8 | Badges, chips |
-| `medium` | 12 | Detail tiles, banners |
-| `large` | 16 | Dialog-like panels, expanded list pane |
-| `extraLarge` | 28 | Bottom sheets (top corners), dialogs |
-| `full` | — | Buttons, range bar |
+| `medium` | 12 | Chart tooltip-free labels, small containers |
+| `large` | 16 | Status banners, dialog-like panels, expanded list pane |
+| `largeIncreased` | 20 | Detail tiles (v2). Material 3 Expressive slot if the pinned material3 has it, else a 20 dp `RoundedCornerShape` in `SkwirlShapes` |
+| `extraLarge` | 28 | Content sheet (top corners), bottom sheets (top corners), dialogs |
+| `full` | — | Buttons, range bar, hazard badges (v2), view toggle |
 
 Elevation is tonal first: screen `surface` (level 0); tiles `surfaceContainerLow` (0); app bar scrolled and navigation
 bar/rail `surfaceContainer` (level 2); sheets `surfaceContainerLow` (1); menus (2); dialogs `surfaceContainerHigh` (3).
-No decorative shadows. Only the status banner and detail tiles get containers on the dashboard (§2.4).
+No decorative shadows. On the dashboard only three things get containers (§2.4): the status banner, the content
+`sheet` (one layer, not a card per section) and the detail tiles inside it. Sections inside the sheet are separated by
+space and headings, never by individual cards.
 
 ## 8. Motion
 
 | Token | ms | Easing (cubic-bezier) | Use |
 |---|---|---|---|
 | `motionFast` | 100 | `0.2, 0, 0, 1` | Press, toggle, icon swap |
-| `motionStandard` | 200 | `0.2, 0, 0, 1` | Strip ↔ list, banner enter/exit, content crossfade |
+| `motionStandard` | 200 | `0.2, 0, 0, 1` | Strip ↔ list, banner enter/exit, content crossfade, atmosphere crossfade on place/condition change, app bar hero ↔ scrolled colours |
 | `motionEnter` | 300 | `0.05, 0.7, 0.1, 1` | Sheet, search, pane in |
 | `motionExit` | 200 | `0.3, 0, 0.8, 0.15` | Sheet, search, pane out |
 
@@ -253,8 +365,8 @@ Android 14+ scales large sizes non-linearly; API 33 scales linearly, so check AP
 |---|---|
 | Whole screen | Scrolls vertically; no fixed-height text containers |
 | App bar | At `largeFont` the place name moves to the first line of content; actions stay in the bar |
-| Hero | Stacks: icon, temperature, condition, feels-like, high, low. Unit may wrap after the number |
-| Hourly | Defaults to list view at `largeFont`; each row may wrap to two lines |
+| Hero | Stacks: temperature, condition (icon + text), feels-like, high, low. The numeral uses Compose text auto-size between its role size and 57 sp × fontScale so "−12°" never wraps or clips; it is never smaller than the v1 `displayLarge` at the same scale |
+| Hourly | Defaults to list view at `largeFont`; each row may wrap to two lines. The curve strip's columns grow with their labels, the curve band keeps its height |
 | Day row | Two lines ("day · icon · %", then "low · bar · high") at `largeFont` or when the bar would be < 80 dp |
 | Detail tiles | One column at `largeFont` |
 | Banner, buttons | Action moves below text; labels wrap |
