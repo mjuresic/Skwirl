@@ -20,6 +20,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -205,7 +206,8 @@ class WeatherDashboardUiTest {
     fun refreshingDisablesBothRefreshActions() {
         show(DashboardSamples.refreshing)
 
-        rule.onNodeWithText("Refreshing…").assertExists()
+        // The status line and the banner action both say "Refreshing…" (StaleBanner labels its busy action since W-021).
+        assertTrue(rule.onAllNodesWithText("Refreshing…").fetchSemanticsNodes().isNotEmpty())
         val actions =
             rule
                 .onAllNodes(hasContentDescription("Refresh forecast") and hasClickAction())
@@ -306,6 +308,6 @@ class WeatherDashboardUiTest {
     fun bannerActionIsDisabledWhileRefreshing() {
         show(DashboardSamples.refreshing)
 
-        rule.onNode(hasText("Refresh") and hasClickAction()).assertIsNotEnabled()
+        rule.onNode(hasText("Refreshing…") and hasClickAction()).assertIsNotEnabled()
     }
 }
