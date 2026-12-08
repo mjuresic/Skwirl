@@ -30,12 +30,34 @@ android {
 
     buildTypes {
         release {
+            // R8 (full mode) and optimized resource shrinking over every package: `packageScope` defaults to "**".
+            // No signing config, so the APK stays unsigned and Git needs no signing secrets.
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
         }
+        // The release build, installable next to debug on any machine: signed with the local debug key.
+        val review =
+            create("review") {
+                initWith(getByName("release"))
+                signingConfig = signingConfigs.getByName("debug")
+                applicationIdSuffix = ".review"
+                matchingFallbacks += "release"
+            }
+        // Never shipped. `review` plus the self-instrumentation in src/minifiedSmoke, which R8 processes together
+        // with the app, so it checks minified code without a test APK or extra keep rules (README, "Build variants").
+        create("minifiedSmoke") {
+            initWith(review)
+            applicationIdSuffix = ".smoke"
+            matchingFallbacks += "release"
+        }
     }
+
+    // The smoke run replays the recorded Open-Meteo responses of the :core:data unit tests.
+    sourceSets.named("minifiedSmoke") {
+        assets.directories.add("../core/data/src/test/resources/openmeteo")
+    }
+
     lint {
         // Also analyses the library modules in the app's context (e.g. unused resources across modules).
         checkDependencies = true

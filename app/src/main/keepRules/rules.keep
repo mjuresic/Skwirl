@@ -1,12 +1,12 @@
-# Add project specific R8 rules here.
-# AGP will combine all keep rule files in src/main/keepRules to pass to R8
+# R8 keep rules of the app. AGP passes every *.keep file in src/main/keepRules to R8, after its default Android rules
+# and the consumer rules that libraries ship in their artifacts.
 #
-# For more details, see
-#   https://d.android.com/r/tools/r8/keep-rules
-
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# There are deliberately no rules here (checked in T-010):
+# - Retrofit 3.0.0 ships META-INF/proguard/retrofit2.pro (service interfaces, generic signatures, annotations).
+# - kotlinx.serialization 1.13.0 ships META-INF/com.android.tools/r8/*.pro (serializers of @Serializable classes).
+# - Room 2.8.5 keeps the constructor of RoomDatabase subclasses, so the generated implementation can be instantiated.
+# - Dagger and Hilt 2.61 ship their rules; OkHttp 5.5.1 and coroutines ship theirs.
+# - Manifest components are kept by rules that aapt2 generates.
+#
+# Add a rule only for a failure seen in a minified build, make it as narrow as possible, and say here why it is needed.
+# Check it with the minifiedSmoke run (README, "Build variants").

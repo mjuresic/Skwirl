@@ -50,9 +50,9 @@ was completed in T-012 (verified against `services.gradle.org`, wrapper upgraded
 | DataStore | — | 1.3.0 | | — |
 | WorkManager | — | 2.12.0 | only if genuinely deferrable work exists | — |
 | kotlinx-coroutines (BOM, `-core`, `-test`) | — | 1.11.0 | BOM constrains the app runtime too; without it the app resolved 1.9.0 transitively while unit tests ran 1.11.0 | T-006 ✅ (unit tests; release assemble); W-001 ✅ (`-core` in `:core:domain`, `:core:domain:test` + `qualityCheck`) |
-| kotlinx-serialization-json (+ `org.jetbrains.kotlin.plugin.serialization` on the `kotlin` ref) | — | 1.13.0 | Runtime 1.13.0 with compiler plugin 2.5.0. Apache-2.0 | W-002 ✅ (`:core:data` unit tests + `qualityCheck`; R8 not exercised: `:app` does not depend on `:core:data` yet) |
-| Retrofit | — | 3.0.0 | No converter artifact: bodies are parsed in `:core:data` (ADR-0009). Its POM asks for OkHttp 4.12.0, resolved to 5.5.1. Apache-2.0 | W-002 ✅ (same limits) |
-| OkHttp (+ `mockwebserver3`, test only) | — | 5.5.1 | Android variant `okhttp-android` runs in JVM unit tests. Apache-2.0 | W-002 ✅ (same limits) |
+| kotlinx-serialization-json (+ `org.jetbrains.kotlin.plugin.serialization` on the `kotlin` ref) | — | 1.13.0 | Runtime 1.13.0 with compiler plugin 2.5.0. Apache-2.0 | W-002 ✅ (`:core:data` unit tests + `qualityCheck`); T-010 ✅ (minified, see below) |
+| Retrofit | — | 3.0.0 | No converter artifact: bodies are parsed in `:core:data` (ADR-0009). Its POM asks for OkHttp 4.12.0, resolved to 5.5.1. Apache-2.0 | W-002 ✅ (unit tests); T-010 ✅ (minified, see below) |
+| OkHttp (+ `mockwebserver3`, test only) | — | 5.5.1 | Android variant `okhttp-android` runs in JVM unit tests. Apache-2.0 | W-002 ✅ (unit tests); T-010 ✅ (minified, see below) |
 | play-services-location | — | 21.4.0 | | — |
 | core-splashscreen | — | 1.2.0 | | — |
 | AppFunctions | — | 1.0.0 | P2, isolated | — |
@@ -138,6 +138,37 @@ was completed in T-012 (verified against `services.gradle.org`, wrapper upgraded
 - Licence (SPEC §9): `room-runtime-2.8.5.pom` declares The Apache Software License, Version 2.0.
 - Compatibility: verified with Kotlin 2.5.0, KSP 2.3.15, AGP 9.5.3, Gradle 9.9.3 (configuration cache stored), Hilt
   2.61, and Robolectric 4.18.1 (`sdk = 33`).
+
+## R8, keep rules and shrinking (T-010, checked 2026-12-08)
+
+AGP 9.5.3: `buildTypes { release { optimization { enable = true } } }` enables R8 and optimized resource shrinking and
+adds the default Android rules; `packageScope` defaults to `**` and keep rules come from `src/<sourceSet>/keepRules`.
+R8 full mode is the default (`android.enableR8.fullMode` is not set). `initWith` copies the `optimization` block.
+Sources: [Enable app optimization](https://developer.android.com/topic/performance/app-optimization/enable-app-optimization);
+`Optimization.kt` in `gradle-api-9.5.3-sources.jar`, `OptimizationImpl.kt` and `BooleanOption.kt` in
+`gradle-9.5.3-sources.jar`.
+
+The template's `packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")` (experimental) is removed: it left app,
+Dagger, Retrofit and OkHttp code unshrunk and unobfuscated. Release APK: 4 574 766 bytes with it, 2 591 788 without
+(debug: 39 751 456; same sources, 2026-12-08).
+
+No app or `:core:data` keep rules are needed. Rules read inside the resolved artifacts, and seen in R8's
+`configuration.txt`:
+
+| Library | Shipped rules cover | Upstream guidance |
+|---|---|---|
+| Retrofit 3.0.0 (`META-INF/proguard/retrofit2.pro`) | service interfaces, generic signatures of return types and `suspend`, annotations | [README](https://github.com/square/retrofit/tree/3.0.0): R8 applies them automatically |
+| kotlinx.serialization 1.13.0 (`META-INF/com.android.tools/r8/`) | `Companion`, `serializer()`, annotations of `@Serializable` classes | [README, Android](https://github.com/Kotlin/kotlinx.serialization/tree/v1.13.0#android): extra rules only for **named** companion objects (Skwirl has none) |
+| OkHttp 5.5.1 (`proguard.txt` in the AAR) | `-dontwarn` for optional platforms | [README](https://github.com/square/okhttp/tree/parent-5.5.1) |
+| Room 2.8.5 (`proguard.txt`) | constructor of `RoomDatabase` subclasses, so `*_Impl` can be created | rules in the artifact |
+| Dagger / Hilt 2.61 | entry point interfaces, ViewModel key names | rules in the artifacts |
+
+Network security config: apps targeting API 28+ already default to no cleartext and system CAs only; Skwirl states it
+explicitly. [Network security configuration](https://developer.android.com/privacy-and-security/security-config) also
+documents the implicit loopback cleartext allowance on API 37+.
+
+Runtime check: `minifiedSmoke` build type (README, "Build variants"), passed on an API 37 emulator. With Retrofit's
+rules ignored, the same check crashed with `ClassCastException`.
 
 ## Firebase (P0 observability, ADR-0006)
 
