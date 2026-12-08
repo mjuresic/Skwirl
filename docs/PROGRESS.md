@@ -50,7 +50,7 @@ progress text.
 | B-2 | Approved mascot artwork not in repo | D-005 | original placeholder vector, blocker stays open |
 | B-3 | Mapbox public token / downloads token | J-005, J-010 | routing-unavailable state + timeline/schematic fallback |
 | B-4 | Firebase project + `google-services.json` | T-009 configured path, Q-005 | verified no-op build; live verification pending |
-| B-5 | No Lottie MCP configured | D-004 | native Compose motion |
+| B-5 | ~~No Lottie MCP~~ LottieFiles MCP connected via claude.ai connector (2026-12-08); tool verification in progress | D-004 | native Compose motion |
 | B-6 | No Git remote / `gh` CLI | T-011 CI execution | local equivalent command; CI unverified |
 | B-7 | No API 33 system image / physical device | W-015 min-API run, Q-002 | install image; benchmarks marked pending |
 | B-8 | ~~agy writer permissions~~ resolved: owner added scoped allow rules; still no curl / out-of-cwd reads | — | inline data in briefs |
@@ -150,6 +150,11 @@ Expand a range row into individual rows when its first task starts.
 
 - 2026-12-08 — Owner: the "no coordinates in Git" rule means **user/device** coordinates and location traces; public city/place
   coordinates in fixtures and demo data are allowed (AGENTS.md wording clarified).
+
+- 2026-12-08 01:40 — **Overnight autonomy (owner, until ~09:00 local, tonight only):** P0 only; lead may integrate P0 branches into
+  local main without per-task approval when independent review passes, gates pass, no unresolved major/critical findings and
+  post-integration validation passes. No push/PR/destructive ops/paid fallback/new subscriptions. Design quality bar raised:
+  premium, non-generic dashboard with iterative emulator screenshot critique; LottieFiles MCP now connected (claude.ai connector).
 
 ## Handoff notes
 
