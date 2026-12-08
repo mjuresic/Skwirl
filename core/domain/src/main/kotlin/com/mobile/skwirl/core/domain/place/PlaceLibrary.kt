@@ -20,7 +20,7 @@ interface PlaceLibrary {
 
     suspend fun choose(place: Place)
 
-    /** A mark that changes with every [choose]; take it when asking for the device's location. */
+    /** A mark that changes with every [choose] and applied [chooseCurrentLocation]; take it when asking for a fix. */
     fun selectionMark(): Long
 
     /**

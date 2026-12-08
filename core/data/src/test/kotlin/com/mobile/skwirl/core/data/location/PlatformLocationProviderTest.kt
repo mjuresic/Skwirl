@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Application
 import android.location.Location
 import android.location.LocationManager
+import android.os.CancellationSignal
 import android.os.Looper
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
@@ -25,7 +26,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
-import java.time.Duration
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowLocationManager
+import java.util.concurrent.Executor
+import java.util.function.Consumer
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -159,19 +165,81 @@ class PlatformLocationProviderTest {
             assertEquals(0, pending(LocationManager.NETWORK_PROVIDER))
         }
 
+    /** A provider whose idea of "now" on the boot clock is [later] than the fix about to be delivered. */
+    private fun TestScope.providerReadingTheFix(
+        location: Location,
+        later: kotlin.time.Duration,
+    ) = PlatformLocationProvider(
+        context = app,
+        clock = clock,
+        dispatcher = StandardTestDispatcher(testScheduler),
+        elapsedRealtimeNanos = { location.elapsedRealtimeNanos + later.inWholeNanoseconds },
+    )
+
+    private fun TestScope.locateWithFixOfAge(age: kotlin.time.Duration): LocationResult {
+        val location = fix(LocationManager.NETWORK_PROVIDER)
+        val provider = providerReadingTheFix(location, later = age)
+        val result = async { provider.currentLocation() }
+        runCurrent()
+        deliver(LocationManager.NETWORK_PROVIDER, location)
+        runCurrent()
+        // Delivered and answered: nothing here may pass by timing out.
+        assertTrue("answered without the time-out", result.isCompleted)
+        return result.getCompleted()
+    }
+
     @Test
     fun anOldPositionIsNeverPresentedAsCurrent() =
         runTest {
-            // Robolectric's boot clock starts near zero; give the "old" fix room to be old.
-            SystemClock.setCurrentTimeMillis(System.currentTimeMillis())
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(10))
-            val provider = provider()
-            val result = async { provider.currentLocation() }
-            runCurrent()
-            deliver(LocationManager.NETWORK_PROVIDER, fix(LocationManager.NETWORK_PROVIDER, age = 5.minutes))
-            advanceTimeBy(DEFAULT_FIX_TIMEOUT)
-
-            val answer = result.await()
-            assertTrue("$answer", answer == LocationResult.Unavailable || answer == LocationResult.Timeout)
+            assertEquals(LocationResult.Unavailable, locateWithFixOfAge(3.minutes))
         }
+
+    @Test
+    fun aRecentCachedPositionIsDatedToWhenItWasTaken() =
+        runTest {
+            assertEquals(
+                LocationResult.Located(Coordinates.of(45.81, 15.98), clock.instant().minusSeconds(60)),
+                locateWithFixOfAge(1.minutes),
+            )
+        }
+
+    @Test
+    @Config(shadows = [ScriptedLocationManager::class])
+    fun aPermissionRevokedAtTheLastMomentIsADenialNotACrash() =
+        runTest {
+            ScriptedLocationManager.onRequest = { throw SecurityException("fixture") }
+
+            assertEquals(LocationResult.PermissionDenied, provider().currentLocation())
+        }
+
+    @Test
+    @Config(shadows = [ScriptedLocationManager::class])
+    fun noPositionFromThePlatformIsUnavailableOrDisabled() =
+        runTest {
+            ScriptedLocationManager.onRequest = { answer -> answer.accept(null) }
+            assertEquals(LocationResult.Unavailable, provider().currentLocation())
+
+            // Switched off while the request was running.
+            ScriptedLocationManager.onRequest = { answer ->
+                shadowOf(manager).setLocationEnabled(false)
+                answer.accept(null)
+            }
+            assertEquals(LocationResult.Disabled, provider().currentLocation())
+        }
+}
+
+/** Lets a test decide what `getCurrentLocation` does. */
+@Implements(LocationManager::class)
+class ScriptedLocationManager : ShadowLocationManager() {
+    @Implementation
+    override fun getCurrentLocation(
+        provider: String,
+        cancellationSignal: CancellationSignal?,
+        executor: Executor,
+        consumer: Consumer<Location?>,
+    ) = onRequest(consumer)
+
+    companion object {
+        var onRequest: (Consumer<Location?>) -> Unit = {}
+    }
 }

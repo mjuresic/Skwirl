@@ -1,18 +1,30 @@
 package com.mobile.skwirl.feature.weather.location
 
 import android.Manifest
+import android.location.LocationManager
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -22,7 +34,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.dp
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.core.domain.location.LocationResult
@@ -53,14 +68,32 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowLocationManager
 
 private val Permissions = listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
+
+/** Counts how often the screen asks whether location is on. */
+@Implements(LocationManager::class)
+class CountingLocationManager : ShadowLocationManager() {
+    @Implementation
+    override fun isLocationEnabled(): Boolean {
+        enabledChecks++
+        return super.isLocationEnabled()
+    }
+
+    companion object {
+        var enabledChecks = 0
+    }
+}
 
 /**
  * "Use my location" on screen: every state, and the real screen → permission dialog → view model → library path with the
  * system dialog and the location faked.
  */
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 class CurrentLocationUiTest {
     @get:Rule
@@ -103,7 +136,7 @@ class CurrentLocationUiTest {
     }
 
     /** Search wired to the same library the location uses, as in the app. */
-    private fun showSearch(): CurrentLocationViewModel {
+    private fun showSearch(probe: @Composable () -> Unit = {}): CurrentLocationViewModel {
         val location = harness.viewModel()
         val library = harness.library
         val recents =
@@ -116,6 +149,7 @@ class CurrentLocationUiTest {
             }
         val viewModel: PlaceSearchViewModel = search.viewModel(recents = recents)
         rule.setContent {
+            probe()
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides dialog) {
                 SkwirlTheme(reduceMotion = true) {
                     if (open) {
@@ -218,7 +252,7 @@ class CurrentLocationUiTest {
         showSearch()
         tapEntry()
 
-        action("Not now").performClick()
+        rule.onNode(hasText("Not now") and hasClickAction()).performClick()
         rule.settle(presentation)
 
         status().assertContentDescriptionEquals("")
@@ -398,6 +432,127 @@ class CurrentLocationUiTest {
             harness.library.selected.value
                 ?.name,
         )
+    }
+
+    @Test
+    fun theWelcomeEntryReadsAsUnavailableWhileLocatingAndStartsNothingTwice() {
+        grantApproximate()
+        val location = harness.viewModel()
+        rule.setContent {
+            SkwirlTheme(reduceMotion = true) { WelcomeLocation(location) }
+        }
+        rule.settle(presentation)
+
+        tapEntry()
+        entry().assertIsNotEnabled()
+        tapEntry()
+
+        assertEquals(1, harness.provider.calls)
+    }
+
+    private lateinit var inputMode: InputModeManager
+
+    /** Search driven by a hardware keyboard: focus is visible and must never be dropped. */
+    @OptIn(ExperimentalComposeUiApi::class)
+    private fun showSearchWithKeyboard(): CurrentLocationViewModel {
+        val viewModel = showSearch { inputMode = LocalInputModeManager.current }
+        rule.runOnIdle { inputMode.requestInputMode(InputMode.Keyboard) }
+        rule.settle(presentation)
+        return viewModel
+    }
+
+    private fun SemanticsNodeInteraction.pressEnter() {
+        performSemanticsAction(SemanticsActions.RequestFocus)
+        rule.waitForIdle()
+        assertIsFocused()
+        performKeyInput { pressKey(Key.Enter) }
+        rule.settle(presentation)
+    }
+
+    @Test
+    fun keyboardFocusStaysOnTheEntryWhileLocatingAndAfterCancel() {
+        grantApproximate()
+        showSearchWithKeyboard()
+
+        entry().pressEnter()
+        entry().assertIsFocused().assertIsNotEnabled()
+        // A second press while locating starts nothing.
+        entry().performKeyInput { pressKey(Key.Enter) }
+        rule.settle(presentation)
+        assertEquals(1, harness.provider.calls)
+
+        action("Cancel finding your location").pressEnter()
+        entry().assertIsFocused()
+    }
+
+    @Test
+    fun keyboardFocusReturnsToTheEntryWhenTheRationaleCloses() {
+        explain(true)
+        showSearchWithKeyboard()
+
+        entry().pressEnter()
+        rule.onNode(hasText("Not now") and hasClickAction()).pressEnter()
+        entry().assertIsFocused()
+
+        entry().pressEnter()
+        action("Continue to the location permission").pressEnter()
+        entry().assertIsFocused()
+        assertEquals(1, dialog.requests)
+    }
+
+    @Test
+    fun keyboardFocusReturnsToTheEntryWhenThePermissionDialogCloses() {
+        showSearchWithKeyboard()
+        entry().pressEnter()
+        // Whatever moved focus while the system dialog was in front.
+        rule.onNodeWithContentDescription("Back").performSemanticsAction(SemanticsActions.RequestFocus)
+        rule.waitForIdle()
+
+        answerDeny()
+
+        entry().assertIsFocused()
+    }
+
+    @Test
+    fun keyboardFocusReturnsToTheEntryAfterRetryAndStaysPutWhenElsewhere() {
+        grantApproximate()
+        harness.provider.immediate = LocationResult.Timeout
+        showSearchWithKeyboard()
+        entry().pressEnter()
+
+        harness.provider.immediate = null
+        action("Retry finding your location").pressEnter()
+        entry().assertIsFocused()
+
+        // A change of state never pulls focus from outside the location block.
+        rule.onNodeWithContentDescription("Back").performSemanticsAction(SemanticsActions.RequestFocus)
+        rule.waitForIdle()
+        harness.provider.answer(LocationResult.Timeout)
+        rule.settle(presentation)
+        rule.onNodeWithContentDescription("Back").assertIsFocused()
+    }
+
+    @Test
+    fun anActionWithItsOwnDescriptionDoesNotAlsoReadItsLabel() {
+        explain(true)
+        showSearch()
+        tapEntry()
+
+        action("Continue to the location permission").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Text))
+        // Where the label says it all there is no second description.
+        rule
+            .onNode(hasText("Not now") and hasClickAction())
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
+    }
+
+    @Test
+    @Config(shadows = [CountingLocationManager::class])
+    fun anIdleScreenAsksTheSystemNothingOnResume() {
+        CountingLocationManager.enabledChecks = 0
+
+        showSearch()
+
+        assertEquals(0, CountingLocationManager.enabledChecks)
     }
 
     private fun SemanticsNodeInteraction.assertMinTouchTarget(): SemanticsNodeInteraction {

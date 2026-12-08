@@ -18,6 +18,14 @@ internal interface OpenMeteoApi {
         @Query("timezone") timezone: String,
         @QueryMap fields: Map<String, String>,
     ): Response<ResponseBody>
+
+    /** No variables, so the answer is only metadata; with `timezone=auto` it names the zone at the coordinates. */
+    @GET("v1/forecast")
+    suspend fun metadata(
+        @Query("latitude") latitude: String,
+        @Query("longitude") longitude: String,
+        @Query("timezone") timezone: String = "auto",
+    ): Response<ResponseBody>
 }
 
 /** The fixed part of a forecast request: variables, explicit units and time format (ADR-0009). */

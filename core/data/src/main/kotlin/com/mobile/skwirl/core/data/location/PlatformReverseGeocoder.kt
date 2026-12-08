@@ -57,13 +57,15 @@ internal class PlatformReverseGeocoder(
         }
 
     private fun Address.toName(): LocatedName? {
-        val name = listOf(locality, subAdminArea, adminArea).firstOrNull { !it.isNullOrBlank() } ?: return null
-        return LocatedName(
-            name = name,
-            region = adminArea?.takeIf { it.isNotBlank() && it != name },
-            country = countryName?.takeIf { it.isNotBlank() },
-            countryZones = countryCode?.takeIf { it.isNotBlank() }?.let(::zonesOf).orEmpty(),
-        )
+        val name = listOf(locality, subAdminArea, adminArea).firstOrNull { !it.isNullOrBlank() }
+        val country = countryName?.takeIf { it.isNotBlank() }
+        val zones = countryCode?.takeIf { it.isNotBlank() }?.let(::zonesOf).orEmpty()
+        // The country's zones matter even when no town can be named (see fallbackTimeZone).
+        return if (name == null && country == null && zones.isEmpty()) {
+            null
+        } else {
+            LocatedName(name, adminArea?.takeIf { it.isNotBlank() && it != name }, country, zones)
+        }
     }
 
     private fun zonesOf(countryCode: String): List<ZoneId> =

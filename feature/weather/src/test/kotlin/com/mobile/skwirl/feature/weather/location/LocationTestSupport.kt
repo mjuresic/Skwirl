@@ -8,6 +8,7 @@ import com.mobile.skwirl.core.domain.location.LocatedName
 import com.mobile.skwirl.core.domain.location.LocationProvider
 import com.mobile.skwirl.core.domain.location.LocationResult
 import com.mobile.skwirl.core.domain.location.ReverseGeocoder
+import com.mobile.skwirl.core.domain.location.TimeZoneLookup
 import com.mobile.skwirl.core.domain.place.Coordinates
 import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.place.PlaceLibrary
@@ -65,6 +66,18 @@ internal class FakeReverseGeocoder(
     }
 }
 
+/** The exact zone of the position; `null` is the offline case. */
+internal class FakeTimeZoneLookup(
+    var zone: ZoneId? = ZoneId.of("Europe/Zagreb"),
+) : TimeZoneLookup {
+    val asked = mutableListOf<Coordinates>()
+
+    override suspend fun zoneAt(coordinates: Coordinates): ZoneId? {
+        asked += coordinates
+        return zone
+    }
+}
+
 /** The [PlaceLibrary] contract in memory, selection mark included. */
 internal class FakePlaceLibrary(
     initial: Place? = null,
@@ -95,6 +108,7 @@ internal class FakePlaceLibrary(
     ): Boolean {
         write()
         if (mark != this.mark) return false
+        this.mark++
         selected.value = place
         return true
     }
@@ -130,11 +144,13 @@ internal class LocationHarness(
     val provider: FakeLocationProvider = FakeLocationProvider(),
     val geocoder: FakeReverseGeocoder = FakeReverseGeocoder(),
     var deviceZone: ZoneId = ZoneId.of("Europe/Zagreb"),
+    val timeZones: FakeTimeZoneLookup = FakeTimeZoneLookup(),
 ) {
     fun viewModel() =
         CurrentLocationViewModel(
             provider = provider,
             geocoder = geocoder,
+            timeZones = timeZones,
             library = library,
             deviceZone = { deviceZone },
             unnamedLabel = { "Current location (${DateTimeFormatter.ofPattern("HH:mm").format(it)})" },

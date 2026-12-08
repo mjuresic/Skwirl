@@ -17,8 +17,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -41,6 +43,8 @@ internal data class CurrentLocationControls(
     val onCancel: () -> Unit,
     val onOpenAppSettings: () -> Unit,
     val onOpenLocationSettings: () -> Unit,
+    /** Grows each time the system permission dialog closes, so that focus can be put back. */
+    val permissionAnswers: Int = 0,
 )
 
 /**
@@ -57,8 +61,10 @@ internal fun rememberCurrentLocation(
 ): CurrentLocationControls {
     val context = LocalContext.current
     val activity = LocalActivity.current
+    var permissionAnswers by remember { mutableIntStateOf(0) }
     val launcher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { answers ->
+            permissionAnswers++
             // An interrupted dialog answers nothing: not a denial.
             if (answers.isEmpty()) {
                 viewModel.cancel()
@@ -67,7 +73,7 @@ internal fun rememberCurrentLocation(
             }
         }
     LifecycleResumeEffect(viewModel) {
-        viewModel.onResume(context.mayLocate(), context.isLocationOn())
+        viewModel.onResume(granted = { context.mayLocate() }, locationEnabled = { context.isLocationOn() })
         onPauseOrDispose {}
     }
     DisposableEffect(viewModel) {
@@ -100,7 +106,7 @@ internal fun rememberCurrentLocation(
                 onOpenLocationSettings = { context.open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
             )
         }
-    return actions.copy(state = state)
+    return actions.copy(state = state, permissionAnswers = permissionAnswers)
 }
 
 private fun Context.mayLocate(): Boolean = LOCATION_PERMISSIONS.any { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }

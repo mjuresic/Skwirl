@@ -3,6 +3,8 @@ package com.mobile.skwirl.core.domain.location
 import com.mobile.skwirl.core.domain.place.Coordinates
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.time.Duration
+import java.time.Instant
 import java.time.ZoneId
 
 /** Decimal places kept of a device position: 0.01°, about 1.1 km north to south. */
@@ -25,22 +27,55 @@ fun interface ReverseGeocoder {
 }
 
 /**
- * @property name the town, never a street address.
- * @property countryZones the time zones of the country, when known; see [timeZoneAt].
+ * @property name the town, never a street address; `null` when only the country is known.
+ * @property countryZones the time zones of the country, when known; see [fallbackTimeZone].
  */
 data class LocatedName(
-    val name: String,
+    val name: String?,
     val region: String?,
     val country: String?,
     val countryZones: List<ZoneId> = emptyList(),
 )
 
 /**
- * The time zone to show a device position's forecast in. The device's own zone is right almost always; when it does not
- * belong to the country the position is in (a manually set clock, an emulator) and that country has exactly one zone,
- * that zone is used, so hours and days are the place's own (ADR-0008).
+ * The time zone at a position, which decides the local hours and days of its forecast (ADR-0008). `null` when it cannot
+ * be told (offline, provider failure). Implementations are main-safe, time-bounded and propagate cancellation.
  */
-fun timeZoneAt(
+fun interface TimeZoneLookup {
+    suspend fun zoneAt(coordinates: Coordinates): ZoneId?
+}
+
+private const val SAME_CLOCK_DAYS = 366L
+
+/** How far ahead two zones must show the same clock to be interchangeable: well past any forecast. */
+private val SAME_CLOCK_SPAN = Duration.ofDays(SAME_CLOCK_DAYS)
+
+/**
+ * The zone to use when [TimeZoneLookup] cannot answer, from what the country's [countryZones] allow:
+ * - country unknown: the [deviceZone], right almost always and nothing contradicts it;
+ * - the device zone is one of the country's (or an alias with the same rules): the device zone;
+ * - otherwise, if every zone of the country shows the same clock for the year from [at] (one civil time under several
+ *   ids, e.g. Germany): that zone;
+ * - otherwise `null`: the device's clock is from elsewhere and the country alone does not say which zone applies, so
+ *   no hours or days can be shown truthfully.
+ */
+fun fallbackTimeZone(
     deviceZone: ZoneId,
     countryZones: List<ZoneId>,
-): ZoneId = if (deviceZone in countryZones) deviceZone else countryZones.singleOrNull() ?: deviceZone
+    at: Instant,
+): ZoneId? =
+    when {
+        countryZones.isEmpty() -> deviceZone
+        countryZones.any { it == deviceZone || it.rules == deviceZone.rules } -> deviceZone
+        else -> countryZones.first().takeIf { first -> countryZones.all { it.clockFrom(at) == first.clockFrom(at) } }
+    }
+
+/** The offset at [at] and every change of it within [SAME_CLOCK_SPAN]. */
+private fun ZoneId.clockFrom(at: Instant): List<Any> {
+    val end = at.plus(SAME_CLOCK_SPAN)
+    val changes =
+        generateSequence(rules.nextTransition(at)) { rules.nextTransition(it.instant) }
+            .takeWhile { it.instant.isBefore(end) }
+            .map { it.instant to it.offsetAfter }
+    return listOf(rules.getOffset(at)) + changes.toList()
+}

@@ -1,6 +1,7 @@
 package com.mobile.skwirl.feature.weather.location
 
 import app.cash.turbine.test
+import com.mobile.skwirl.core.domain.location.LocatedName
 import com.mobile.skwirl.core.domain.location.LocationResult
 import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.feature.weather.dashboard.MainDispatcherRule
@@ -77,9 +78,29 @@ class CurrentLocationViewModelTest {
         }
 
     @Test
-    fun aDeviceClockFromAnotherCountryDoesNotShiftThePlacesHours() =
+    fun theZoneAtThePositionWinsOverTheDeviceClock() =
+        runTest(main.dispatcher) {
+            // A multi-zone country: the device says New York, the position is in Denver.
+            harness.deviceZone = ZoneId.of("America/New_York")
+            harness.timeZones.zone = ZoneId.of("America/Denver")
+            harness.provider.immediate = Fix
+
+            harness.viewModel().startGranted()
+            runCurrent()
+
+            assertEquals(
+                ZoneId.of("America/Denver"),
+                harness.library.selected.value
+                    ?.timeZone,
+            )
+            assertEquals(listOf(Fix.coordinates), harness.timeZones.asked)
+        }
+
+    @Test
+    fun withoutTheLookupADeviceClockFromAnotherCountryStillDoesNotShiftThePlacesHours() =
         runTest(main.dispatcher) {
             harness.deviceZone = ZoneId.of("America/Los_Angeles")
+            harness.timeZones.zone = null
             harness.provider.immediate = Fix
 
             harness.viewModel().startGranted()
@@ -93,6 +114,23 @@ class CurrentLocationViewModelTest {
         }
 
     @Test
+    fun whenTheZoneCannotBeToldNothingIsShownAndRetryIsOffered() =
+        runTest(main.dispatcher) {
+            harness.deviceZone = ZoneId.of("Europe/Berlin")
+            harness.timeZones.zone = null
+            harness.geocoder.name =
+                LocatedName(null, null, "United States", listOf(ZoneId.of("America/New_York"), ZoneId.of("America/Denver")))
+            harness.provider.immediate = Fix
+            val viewModel = harness.viewModel()
+
+            viewModel.startGranted()
+            runCurrent()
+
+            assertEquals(CurrentLocationState.UNAVAILABLE, viewModel.state.value)
+            assertEquals(null, harness.library.selected.value)
+        }
+
+    @Test
     fun withoutPermissionTheSystemIsAskedOncePerTapAndNeverByItself() =
         runTest(main.dispatcher) {
             val viewModel = harness.viewModel()
@@ -101,7 +139,7 @@ class CurrentLocationViewModelTest {
             viewModel.onPermissionResult(granted = false, showRationale = true)
             assertEquals(CurrentLocationState.DENIED, viewModel.state.value)
             // Coming back to the screen changes nothing and asks nothing.
-            viewModel.onResume(granted = false, locationEnabled = true)
+            viewModel.onResume({ false }, { true })
             runCurrent()
             assertEquals(CurrentLocationState.DENIED, viewModel.state.value)
             assertEquals(0, harness.provider.calls)
@@ -262,16 +300,78 @@ class CurrentLocationViewModelTest {
             viewModel.startGranted()
             runCurrent()
 
-            viewModel.onResume(granted = true, locationEnabled = false)
+            viewModel.onResume({ true }, { false })
             assertEquals(CurrentLocationState.DISABLED, viewModel.state.value)
-            viewModel.onResume(granted = true, locationEnabled = true)
+            viewModel.onResume({ true }, { true })
             assertEquals(CurrentLocationState.IDLE, viewModel.state.value)
 
             viewModel.start(granted = false, showRationale = false)
             viewModel.onPermissionResult(granted = false, showRationale = false)
-            viewModel.onResume(granted = true, locationEnabled = true)
+            viewModel.onResume({ true }, { true })
             assertEquals(CurrentLocationState.IDLE, viewModel.state.value)
             assertEquals("never locates on its own", 1, harness.provider.calls)
+        }
+
+    @Test
+    fun onResumeQueriesTheSystemOnlyForAMessageASettingCouldFix() =
+        runTest(main.dispatcher) {
+            var permissionChecks = 0
+            var locationChecks = 0
+            val viewModel = harness.viewModel()
+            val resume = {
+                viewModel.onResume(
+                    granted = {
+                        permissionChecks++
+                        false
+                    },
+                    locationEnabled = {
+                        locationChecks++
+                        false
+                    },
+                )
+            }
+
+            resume()
+            viewModel.start(granted = false, showRationale = true)
+            resume()
+            harness.provider.immediate = LocationResult.Timeout
+            viewModel.startGranted()
+            runCurrent()
+            resume()
+            assertEquals(0 to 0, permissionChecks to locationChecks)
+
+            viewModel.onPermissionResult(granted = false, showRationale = false)
+            resume()
+            assertEquals(1 to 0, permissionChecks to locationChecks)
+
+            harness.provider.immediate = LocationResult.Disabled
+            viewModel.startGranted()
+            runCurrent()
+            resume()
+            assertEquals(1 to 1, permissionChecks to locationChecks)
+        }
+
+    @Test
+    fun ofTwoStateHoldersAskedTogetherOnlyTheFirstFixApplies() =
+        runTest(main.dispatcher) {
+            val other = LocationHarness(library = harness.library)
+            val welcome = harness.viewModel()
+            val pane = other.viewModel()
+            welcome.startGranted()
+            pane.startGranted()
+            runCurrent()
+
+            harness.provider.answer(Fix)
+            runCurrent()
+            other.geocoder.name = null
+            other.provider.answer(Fix)
+            runCurrent()
+
+            assertEquals(
+                "Zagreb",
+                harness.library.selected.value
+                    ?.name,
+            )
         }
 
     @Test

@@ -165,8 +165,9 @@ internal class RoomPlaceLibrary(
     ): Boolean {
         var applied = false
         mutate {
-            // Checked inside the lock: a newer choice either was counted already or writes after this one.
-            if (choices.get() == mark) {
+            // Checked inside the lock: a newer choice either was counted already or writes after this one. An applied fix
+            // is a choice too, so another fix asked for with the same mark cannot overwrite it.
+            if (choices.compareAndSet(mark, mark + 1)) {
                 val row = dao.rowFor(place)
                 dao.deselect()
                 dao.write(row.copy(selected = true))

@@ -3,6 +3,7 @@ package com.mobile.skwirl.core.domain.location
 import com.mobile.skwirl.core.domain.place.Coordinates
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.Instant
 import java.time.ZoneId
@@ -26,19 +27,35 @@ class DeviceLocationTest {
         assertFalse(text, text.contains("45") || text.contains("15.98"))
     }
 
+    private val at = Instant.parse("2026-12-08T13:00:00Z")
+    private val newYork = ZoneId.of("America/New_York")
+    private val chicago = ZoneId.of("America/Chicago")
+    private val losAngeles = ZoneId.of("America/Los_Angeles")
+    private val berlin = ZoneId.of("Europe/Berlin")
+    private val busingen = ZoneId.of("Europe/Busingen")
+
     @Test
-    fun theDeviceZoneIsKeptWhenItBelongsToTheCountryOrNothingBetterIsKnown() {
-        val newYork = ZoneId.of("America/New_York")
-        val chicago = ZoneId.of("America/Chicago")
-        assertEquals(zagreb, timeZoneAt(zagreb, listOf(zagreb)))
-        assertEquals(chicago, timeZoneAt(chicago, listOf(newYork, chicago)))
-        assertEquals(utc, timeZoneAt(utc, emptyList()))
-        // Several candidates and none is the device's: no guess.
-        assertEquals(utc, timeZoneAt(utc, listOf(newYork, chicago)))
+    fun withoutACountryTheDeviceZoneIsUsed() {
+        assertEquals(utc, fallbackTimeZone(utc, emptyList(), at))
     }
 
     @Test
-    fun aDeviceZoneFromElsewhereYieldsToTheCountrysOnlyZone() {
-        assertEquals(zagreb, timeZoneAt(utc, listOf(zagreb)))
+    fun aDeviceZoneOfTheCountryIsKept() {
+        assertEquals(zagreb, fallbackTimeZone(zagreb, listOf(zagreb), at))
+        assertEquals(chicago, fallbackTimeZone(chicago, listOf(newYork, chicago, losAngeles), at))
+        // An alias of one of the country's zones, as ids differ between time zone databases.
+        val kolkata = ZoneId.of("Asia/Kolkata")
+        assertEquals(kolkata, fallbackTimeZone(kolkata, listOf(ZoneId.of("Asia/Calcutta")), at))
+    }
+
+    @Test
+    fun aForeignDeviceZoneYieldsToTheCountrysOneClockEvenUnderSeveralIds() {
+        assertEquals(zagreb, fallbackTimeZone(utc, listOf(zagreb), at))
+        assertEquals(berlin, fallbackTimeZone(losAngeles, listOf(berlin, busingen), at))
+    }
+
+    @Test
+    fun aForeignDeviceZoneInACountryWithSeveralClocksIsNotGuessed() {
+        assertNull(fallbackTimeZone(berlin, listOf(newYork, chicago, losAngeles), at))
     }
 }

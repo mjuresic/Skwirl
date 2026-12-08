@@ -188,6 +188,26 @@ class RoomPlaceLibraryTest {
             }
         }
 
+    @Test
+    fun ofTwoDeviceFixesAskedForTogetherOnlyTheFirstApplies() =
+        runBlocking {
+            val database = createInMemoryDatabase()
+            try {
+                val library = RoomPlaceLibrary(database, Dispatchers.IO)
+                val first = zagreb.copy(name = "Fixture first")
+                val slower = zagreb.copy(name = "Fixture slower")
+                val mark = library.selectionMark()
+
+                assertEquals(true, library.chooseCurrentLocation(first, mark))
+                assertEquals(false, library.chooseCurrentLocation(slower, mark))
+                assertEquals(first, library.selected.first())
+                // A request made afterwards is a new one.
+                assertEquals(true, library.chooseCurrentLocation(slower, library.selectionMark()))
+            } finally {
+                database.close()
+            }
+        }
+
     private fun SkwirlWeatherDatabase.rowsNamed(name: String): Int =
         query("SELECT COUNT(*) FROM library_places WHERE name = ?", arrayOf(name)).use { cursor ->
             cursor.moveToFirst()

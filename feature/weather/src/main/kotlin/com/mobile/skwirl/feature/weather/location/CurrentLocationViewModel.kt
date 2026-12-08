@@ -5,14 +5,17 @@ import androidx.lifecycle.viewModelScope
 import com.mobile.skwirl.core.domain.location.LocationProvider
 import com.mobile.skwirl.core.domain.location.LocationResult
 import com.mobile.skwirl.core.domain.location.ReverseGeocoder
-import com.mobile.skwirl.core.domain.location.timeZoneAt
+import com.mobile.skwirl.core.domain.location.TimeZoneLookup
+import com.mobile.skwirl.core.domain.location.fallbackTimeZone
 import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.place.PlaceLibrary
 import com.mobile.skwirl.core.domain.place.PlaceWriteFailure
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -55,6 +58,7 @@ class CurrentLocationViewModel
     constructor(
         private val provider: LocationProvider,
         private val geocoder: ReverseGeocoder,
+        private val timeZones: TimeZoneLookup,
         private val library: PlaceLibrary,
         private val deviceZone: DeviceZoneProvider,
         private val unnamedLabel: UnnamedLocationLabel,
@@ -112,15 +116,18 @@ class CurrentLocationViewModel
             }
         }
 
-        /** Back on screen: drops a message the user has meanwhile fixed in the system settings. Never asks again. */
+        /**
+         * Back on screen: drops a message the user has meanwhile fixed in the system settings. Never asks again. The
+         * system is only queried for a message that a setting could have fixed.
+         */
         fun onResume(
-            granted: Boolean,
-            locationEnabled: Boolean,
+            granted: () -> Boolean,
+            locationEnabled: () -> Boolean,
         ) {
             val fixed =
                 when (current.value) {
-                    CurrentLocationState.DENIED, CurrentLocationState.PERMANENTLY_DENIED -> granted
-                    CurrentLocationState.DISABLED -> locationEnabled
+                    CurrentLocationState.DENIED, CurrentLocationState.PERMANENTLY_DENIED -> granted()
+                    CurrentLocationState.DISABLED -> locationEnabled()
                     else -> false
                 }
             if (fixed) current.value = CurrentLocationState.IDLE
@@ -147,7 +154,6 @@ class CurrentLocationViewModel
                         when (val result = provider.currentLocation()) {
                             is LocationResult.Located -> {
                                 select(result, mark)
-                                CurrentLocationState.IDLE
                             }
 
                             LocationResult.PermissionDenied -> {
@@ -173,12 +179,23 @@ class CurrentLocationViewModel
                 }
         }
 
+        /** @return what to show afterwards. */
         private suspend fun select(
             fix: LocationResult.Located,
             mark: Long,
-        ) {
-            val name = geocoder.nameAt(fix.coordinates)
-            val zone = timeZoneAt(deviceZone.zone(), name?.countryZones.orEmpty())
+        ): CurrentLocationState {
+            // Asked together: neither waits for the other.
+            val (name, exactZone) =
+                coroutineScope {
+                    val name = async { geocoder.nameAt(fix.coordinates) }
+                    val zone = async { timeZones.zoneAt(fix.coordinates) }
+                    name.await() to zone.await()
+                }
+            // Without a zone that can be trusted the hours and days would be wrong, so nothing is shown.
+            val zone =
+                exactZone
+                    ?: fallbackTimeZone(deviceZone.zone(), name?.countryZones.orEmpty(), fix.fixedAt)
+                    ?: return CurrentLocationState.UNAVAILABLE
             val place =
                 Place(
                     // Without a town name the label carries the time of the fix: this place is saved and restored, and
@@ -194,5 +211,6 @@ class CurrentLocationViewModel
             } catch (_: PlaceWriteFailure) {
                 // The library reports the failed write; the previous selection stays.
             }
+            return CurrentLocationState.IDLE
         }
     }
