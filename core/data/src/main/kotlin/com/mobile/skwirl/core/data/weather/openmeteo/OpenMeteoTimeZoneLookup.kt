@@ -21,6 +21,7 @@ import java.time.DateTimeException
 import java.time.ZoneId
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.toJavaDuration
 
 /** The place is not shown before its zone is known, so this does not wait long before falling back. */
 private val DEFAULT_ZONE_TIMEOUT: Duration = 3.seconds
@@ -86,8 +87,14 @@ internal class OpenMeteoTimeZoneLookup private constructor(
                     Retrofit
                         .Builder()
                         .baseUrl(baseUrl)
-                        .client(httpClient.sendingEachCallOnce())
-                        .build()
+                        // Bound the whole call, body included, so a stalled body cannot outlast the lookup's own timeout.
+                        .client(
+                            httpClient
+                                .sendingEachCallOnce()
+                                .newBuilder()
+                                .callTimeout(timeout.toJavaDuration())
+                                .build(),
+                        ).build()
                         .create(OpenMeteoApi::class.java),
                 executor = OpenMeteoCallExecutor(clock, pause = { delay(it.toMillis()) }),
                 ioDispatcher = ioDispatcher,
