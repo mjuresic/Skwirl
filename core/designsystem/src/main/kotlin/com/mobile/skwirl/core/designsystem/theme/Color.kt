@@ -17,7 +17,14 @@ data class HazardColors(
     val onContainer: Color,
 )
 
-/** Skwirl colours that have no Material 3 role. Read through `SkwirlTheme.colors`. */
+/**
+ * Skwirl colours that have no Material 3 role. Read through `SkwirlTheme.colors`.
+ *
+ * Visual direction v2 (TOKENS.md §3 "Visual direction tokens"): only [heroOn], [heroOnVariant] and [heroAccent] may be
+ * drawn on the atmosphere; [sheet] holds everything below the hero, [tile] the detail tiles, and [sheetEdge] is the 1 dp lit
+ * top edge of the sheet (visible in dark theme). [chartTempLine] is acorn (temperature) and [chartPrecipBar] blue
+ * (precipitation); never swap them or use them for hazards.
+ */
 @Immutable
 data class SkwirlColors(
     val hazardLow: HazardColors,
@@ -28,6 +35,16 @@ data class SkwirlColors(
     val rangeFill: Color,
     val rangeMarkerCore: Color,
     val rangeMarkerRing: Color,
+    val heroOn: Color,
+    val heroOnVariant: Color,
+    val heroAccent: Color,
+    val sheet: Color,
+    val tile: Color,
+    val sheetEdge: Color,
+    val chartTempLine: Color,
+    val chartPrecipBar: Color,
+    val chartGrid: Color,
+    val atmospheres: AtmospherePalette,
 )
 
 // The M3 "fixed" roles are not listed in TOKENS.md and are unused. They are the same in both themes by definition and
@@ -160,6 +177,16 @@ internal val LightSkwirlColors =
         rangeFill = Color(0xFF5A2E00),
         rangeMarkerCore = Color(0xFF171C26),
         rangeMarkerRing = Color(0xFFF8F9FC),
+        heroOn = Color(0xFF14181F),
+        heroOnVariant = Color(0xFF363E4C),
+        heroAccent = Color(0xFF8A4B0F),
+        sheet = Color(0xFFFFFFFF),
+        tile = Color(0xFFF2F4F8),
+        sheetEdge = Color(0xFFFFFFFF),
+        chartTempLine = Color(0xFF8A4B0F),
+        chartPrecipBar = Color(0xFF2C6E9E),
+        chartGrid = Color(0xFFE3E6EC),
+        atmospheres = LightAtmospheres,
     )
 
 internal val DarkSkwirlColors =
@@ -172,4 +199,14 @@ internal val DarkSkwirlColors =
         rangeFill = Color(0xFFFFD9B8),
         rangeMarkerCore = Color(0xFFFFFFFF),
         rangeMarkerRing = Color(0xFF0F131A),
+        heroOn = Color(0xFFF6F3EE),
+        heroOnVariant = Color(0xFFC9CFD9),
+        heroAccent = Color(0xFFFFB779),
+        sheet = Color(0xFF171B23),
+        tile = Color(0xFF262A34),
+        sheetEdge = Color(0xFF2A303B),
+        chartTempLine = Color(0xFFFFB779),
+        chartPrecipBar = Color(0xFF7DBFF0),
+        chartGrid = Color(0xFF2C323D),
+        atmospheres = DarkAtmospheres,
     )

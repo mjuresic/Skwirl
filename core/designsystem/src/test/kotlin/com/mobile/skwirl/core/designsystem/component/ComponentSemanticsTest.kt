@@ -1,5 +1,6 @@
 package com.mobile.skwirl.core.designsystem.component
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
@@ -25,7 +26,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -229,10 +232,59 @@ class ComponentSemanticsTest {
         val node = rule.onNodeWithText(message).fetchSemanticsNode()
         val root = rule.onRoot().fetchSemanticsNode()
         with(node.layoutInfo.density) {
-            // 640 dp column minus 32 dp padding on each side, centred.
-            assertTrue("width ${node.size.width.toDp()}", node.size.width.toDp() <= 576.dp)
+            // VISUAL_DIRECTION.md §5: a centred column at most 360 dp wide.
+            assertTrue("width ${node.size.width.toDp()}", node.size.width.toDp() <= 360.dp)
             assertEquals(root.boundsInRoot.center.x, node.boundsInRoot.center.x, 1f)
         }
+    }
+
+    @Test
+    fun bannerActionSitsAtTheEndOnWideBannersAndBelowOnNarrowOnes() {
+        rule.setContent {
+            SkwirlTheme {
+                Column {
+                    Box(Modifier.width(400.dp).testTag("wide")) { StaleBanner(ageText = "2 h ago", timeText = "12:10", onRefresh = {}) }
+                    Box(Modifier.width(320.dp).testTag("narrow")) { StaleBanner(ageText = "3 h ago", timeText = "11:10", onRefresh = {}) }
+                }
+            }
+        }
+
+        fun actionTop(tag: String) =
+            rule
+                .onNode(hasText("Refresh") and hasAnyAncestor(hasTestTag(tag)))
+                .fetchSemanticsNode()
+                .boundsInRoot.top
+
+        fun detailBottom(detail: String) =
+            rule
+                .onNodeWithText(detail)
+                .fetchSemanticsNode()
+                .boundsInRoot.bottom
+        assertTrue("inline", actionTop("wide") < detailBottom("Retrieved 2 h ago (12:10)"))
+        assertTrue("stacked", actionTop("narrow") >= detailBottom("Retrieved 3 h ago (11:10)"))
+    }
+
+    @Test
+    fun hazardBadgeIsAtLeast32DpHigh() {
+        setThemed { HazardBadge(level = HazardLevel.LOW, modifier = Modifier.testTag("badge")) }
+
+        val badge = rule.onNodeWithTag("badge").fetchSemanticsNode()
+        with(badge.layoutInfo.density) { assertTrue(badge.size.height.toDp() >= 32.dp) }
+    }
+
+    @Test
+    fun statTileIsAtLeast112DpHigh() {
+        setThemed { StatTile(label = "Humidity", value = "62", unit = "%", modifier = Modifier.testTag("tile")) }
+
+        val tile = rule.onNodeWithTag("tile").fetchSemanticsNode()
+        with(tile.layoutInfo.density) { assertTrue(tile.size.height.toDp() >= 112.dp) }
+    }
+
+    @Test
+    fun rangeBarIsFullyDescribedBeforeItsRevealStarts() {
+        setThemed { TemperatureRangeBar(low = 11f, high = 17f, scaleMin = 8f, scaleMax = 24f, revealProgress = { 0f }) }
+
+        rule.onNodeWithContentDescription("Low 11, high 17 degrees Celsius.").assertIsDisplayed()
     }
 
     @Test

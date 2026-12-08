@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.tooling.preview.Preview
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 
@@ -29,14 +31,23 @@ annotation class PreviewSkwirlWidths
 @PreviewSkwirlWidths
 annotation class PreviewSkwirl
 
-/** Theme, surface and margin around previewed content; follows the preview's light or dark mode. */
+/**
+ * Theme, surface and margin around previewed content; follows the preview's light or dark mode. Components are shown
+ * on the v2 content `sheet` (where they live on the Weather home) unless [color] says otherwise. Previews never
+ * animate (reduced motion), so they show the resting state.
+ */
 @Composable
 fun SkwirlPreviewSurface(
     modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
     content: @Composable () -> Unit,
 ) {
-    SkwirlTheme {
-        Surface(modifier = modifier) {
+    SkwirlTheme(reduceMotion = true) {
+        Surface(
+            modifier = modifier,
+            color = color.takeOrElse { SkwirlTheme.colors.sheet },
+            contentColor = SkwirlTheme.colorScheme.onSurface,
+        ) {
             Box(modifier = Modifier.padding(SkwirlTheme.spacing.space4)) {
                 content()
             }

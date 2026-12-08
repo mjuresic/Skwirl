@@ -22,6 +22,7 @@ private data class SkwirlTokens(
     val spacing: SkwirlSpacing = SkwirlSpacing(),
     val sizes: SkwirlSizes = SkwirlSizes(),
     val elevation: SkwirlElevation = SkwirlElevation(),
+    val textStyles: SkwirlTextStyles = DefaultSkwirlTextStyles,
 )
 
 // One local for all non-Material tokens: they are theme-wide and have no sensible per-call parameter.
@@ -29,7 +30,8 @@ private data class SkwirlTokens(
 private val LocalSkwirlTokens = staticCompositionLocalOf<SkwirlTokens> { error("No SkwirlTheme in this composition") }
 
 /**
- * The Skwirl theme (D-003, docs/design/TOKENS.md): warm acorn accent on ink and slate, light and dark.
+ * The Skwirl theme (D-003 + visual direction v2, docs/design/TOKENS.md): warm acorn accent on ink and slate, light and
+ * dark, bundled Fraunces + Inter type, and the condition × day/night atmosphere palette in `SkwirlTheme.colors.atmospheres`.
  *
  * Dynamic colour is deliberately **off** (owner decision): wallpaper colours would void the measured contrast pairs and
  * blur hazard meaning, so there is no parameter to turn it on.
@@ -90,4 +92,9 @@ object SkwirlTheme {
     val motion: SkwirlMotion
         @Composable @ReadOnlyComposable
         get() = LocalSkwirlTokens.current.motion
+
+    /** Skwirl type roles without a Material slot: hero numeral, hero condition and chart labels (TOKENS.md §5). */
+    val textStyles: SkwirlTextStyles
+        @Composable @ReadOnlyComposable
+        get() = LocalSkwirlTokens.current.textStyles
 }

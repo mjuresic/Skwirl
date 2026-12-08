@@ -34,7 +34,8 @@ class SkwirlThemeTest {
         assertEquals(DarkColorScheme.primary, dark.primary)
         assertEquals(DarkSkwirlColors, dark.colors)
         assertEquals(16.dp, light.margin)
-        assertEquals(57.sp, light.heroSize)
+        assertEquals(112.sp, light.heroSize)
+        assertEquals(light.heroSize, light.heroRole)
     }
 
     @Test
@@ -77,6 +78,7 @@ class SkwirlThemeTest {
         val colors: SkwirlColors,
         val margin: androidx.compose.ui.unit.Dp,
         val heroSize: androidx.compose.ui.unit.TextUnit,
+        val heroRole: androidx.compose.ui.unit.TextUnit,
     )
 
     @androidx.compose.runtime.Composable
@@ -86,5 +88,6 @@ class SkwirlThemeTest {
             colors = SkwirlTheme.colors,
             margin = SkwirlTheme.spacing.space4,
             heroSize = SkwirlTheme.typography.displayLarge.fontSize,
+            heroRole = SkwirlTheme.textStyles.heroNumeral.fontSize,
         )
 }

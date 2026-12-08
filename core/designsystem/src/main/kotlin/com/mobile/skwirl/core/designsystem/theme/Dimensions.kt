@@ -19,7 +19,11 @@ data class SkwirlSpacing(
     val space12: Dp = 48.dp,
 )
 
-/** TOKENS.md §1, §4 and §6: component sizes and window width breakpoints. */
+/**
+ * TOKENS.md §1, §4, §6 and VISUAL_DIRECTION.md §5: component sizes and window width breakpoints.
+ *
+ * v2: the range track is a 4 dp hairline under an 8 dp fill; the hero condition icon is 64 dp.
+ */
 @Immutable
 data class SkwirlSizes(
     val minTouchTarget: Dp = 48.dp,
@@ -27,18 +31,26 @@ data class SkwirlSizes(
     val rowMinHeight: Dp = 56.dp,
     val iconInline: Dp = 20.dp,
     val iconControl: Dp = 24.dp,
-    val iconHero: Dp = 48.dp,
+    val iconHero: Dp = 64.dp,
+    val iconIllustration: Dp = 48.dp,
+    val illustration: Dp = 96.dp,
     val contentMaxWidth: Dp = 640.dp,
     val listPaneWidth: Dp = 360.dp,
     val mediumWidthBreakpoint: Dp = 600.dp,
     val expandedWidthBreakpoint: Dp = 840.dp,
-    val rangeTrackHeight: Dp = 8.dp,
+    val rangeTrackHeight: Dp = 4.dp,
+    val rangeFillHeight: Dp = 8.dp,
     val rangeMinFillWidth: Dp = 8.dp,
     val rangeMinWidth: Dp = 80.dp,
     val rangeMarkerRing: Dp = 16.dp,
     val rangeMarkerCore: Dp = 10.dp,
     val focusRingWidth: Dp = 3.dp,
     val focusRingOffset: Dp = 2.dp,
+    val tileMinHeight: Dp = 112.dp,
+    val badgeMinHeight: Dp = 32.dp,
+    val errorMaxWidth: Dp = 360.dp,
+    val bannerInlineActionMinWidth: Dp = 360.dp,
+    val sheetEdge: Dp = 1.dp,
 )
 
 /** TOKENS.md §7: tonal elevation levels (Material 3 levels 0–3). */

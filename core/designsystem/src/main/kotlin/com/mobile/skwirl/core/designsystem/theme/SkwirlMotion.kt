@@ -7,6 +7,7 @@ package com.mobile.skwirl.core.designsystem.theme
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Immutable
@@ -27,6 +28,7 @@ data class SkwirlMotion(
     val standardMillis: Int get() = duration(STANDARD)
     val enterMillis: Int get() = duration(ENTER)
     val exitMillis: Int get() = duration(EXIT)
+    val settleMillis: Int get() = duration(SETTLE)
 
     /** Press, toggle, icon swap. */
     fun <T> fast(): FiniteAnimationSpec<T> = spec(fastMillis, StandardEasing)
@@ -40,6 +42,12 @@ data class SkwirlMotion(
     /** Sheet, search or pane going out. */
     fun <T> exit(): FiniteAnimationSpec<T> = spec(exitMillis, ExitEasing)
 
+    /**
+     * Hero atmosphere glow settle (MOTION.md lead decision): linear, runs once per arrival, then static. Finite and under
+     * 5 s (WCAG 2.2.2).
+     */
+    fun <T> settle(): FiniteAnimationSpec<T> = spec(settleMillis, LinearEasing)
+
     private fun duration(millis: Int) = if (reduced) 0 else millis
 
     private fun <T> spec(
@@ -52,5 +60,6 @@ data class SkwirlMotion(
         const val STANDARD = 200
         const val ENTER = 300
         const val EXIT = 200
+        const val SETTLE = 4000
     }
 }

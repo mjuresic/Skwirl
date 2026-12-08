@@ -25,6 +25,8 @@ class MotionTokensTest {
             listOf(motion.fastMillis, motion.standardMillis, motion.enterMillis, motion.exitMillis),
         )
         assertTrue(motion.standard<Float>() is TweenSpec<Float>)
+        assertEquals(4000, motion.settleMillis)
+        assertTrue(motion.settle<Float>() is TweenSpec<Float>)
     }
 
     @Test
@@ -35,7 +37,8 @@ class MotionTokensTest {
             listOf(0, 0, 0, 0),
             listOf(motion.fastMillis, motion.standardMillis, motion.enterMillis, motion.exitMillis),
         )
-        listOf(motion.fast<Float>(), motion.standard(), motion.enter(), motion.exit()).forEach {
+        assertEquals(0, motion.settleMillis)
+        listOf(motion.fast<Float>(), motion.standard(), motion.enter(), motion.exit(), motion.settle()).forEach {
             assertTrue(it is SnapSpec<Float>)
         }
     }

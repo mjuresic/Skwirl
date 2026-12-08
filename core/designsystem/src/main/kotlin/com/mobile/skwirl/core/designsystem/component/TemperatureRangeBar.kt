@@ -93,14 +93,37 @@ fun temperatureRangeDescription(
 }
 
 /**
- * A day's temperature range on the week's shared scale, with an optional current-temperature marker (TOKENS.md §4).
- * Place it only on `surface` or `surfaceContainerLow`. 80 dp wide unless the caller gives it more, e.g. the remaining width of a row.
+ * The fill drawn at reveal [progress] (MOTION.md §7): it grows from the low end towards the high end. Null when nothing
+ * is visible yet.
+ */
+internal fun revealedFill(
+    fill: ClosedFloatingPointRange<Float>,
+    progress: Float,
+): ClosedFloatingPointRange<Float>? {
+    val p = progress.coerceIn(0f, 1f)
+    if (p == 0f) return null
+    return fill.start..(fill.start + (fill.endInclusive - fill.start) * p)
+}
+
+/** Today's marker scales in over the last `motionFast` of the `motionEnter` reveal (MOTION.md §7). */
+internal fun revealedMarkerScale(progress: Float): Float =
+    ((progress.coerceIn(0f, 1f) - MARKER_REVEAL_START) / (1f - MARKER_REVEAL_START)).coerceIn(0f, 1f)
+
+private const val MARKER_REVEAL_START = 2f / 3f
+
+/**
+ * A day's temperature range on the week's shared scale, with an optional current-temperature marker (TOKENS.md §4,
+ * VISUAL_DIRECTION.md §5): an 8 dp acorn pill sitting on a 4 dp hairline track. Place it only on `surface`,
+ * `surfaceContainerLow` or `sheet`, never on the atmosphere. 80 dp wide unless the caller gives it more, e.g. the
+ * remaining width of a row.
  *
  * @param low null (or [high] null) shows a visible "—" instead of the bar and no marker (SCREENS.md, 7 days).
  * @param scaleMin lowest of all lows, highs and the current temperature shown together.
  * @param scaleMax highest of the same values.
  * @param contentDescription text equivalent. Pass null when the surrounding merged row already says the same values;
  *   the bar then has no semantics at all.
+ * @param revealProgress entry reveal from 0 to 1, read only while drawing so animating it never recomposes. The track
+ *   and the semantics are complete from the first frame; pass a constant `{ 1f }` (the default) under reduced motion.
  */
 @Composable
 fun TemperatureRangeBar(
@@ -111,6 +134,7 @@ fun TemperatureRangeBar(
     modifier: Modifier = Modifier,
     current: Float? = null,
     contentDescription: String? = temperatureRangeDescription(low, high, current),
+    revealProgress: () -> Float = { 1f },
 ) {
     val colors = SkwirlTheme.colors
     val sizes = SkwirlTheme.sizes
@@ -137,13 +161,18 @@ fun TemperatureRangeBar(
                 minFillWidth = sizes.rangeMinFillWidth.toPx(),
                 markerRadius = sizes.rangeMarkerRing.toPx() / 2,
             )
-        val trackHeight = sizes.rangeTrackHeight.toPx()
-        drawPill(colors.rangeTrack, 0f..size.width, trackHeight)
-        geometry.fill?.let { drawPill(colors.rangeFill, it, trackHeight) }
-        geometry.markerCenter?.let { x ->
-            val center = Offset(mirrored(x), size.height / 2)
-            drawCircle(colors.rangeMarkerRing, radius = sizes.rangeMarkerRing.toPx() / 2, center = center)
-            drawCircle(colors.rangeMarkerCore, radius = sizes.rangeMarkerCore.toPx() / 2, center = center)
+        val progress = revealProgress()
+        drawPill(colors.rangeTrack, 0f..size.width, sizes.rangeTrackHeight.toPx())
+        geometry.fill
+            ?.let { revealedFill(it, progress) }
+            ?.let { drawPill(colors.rangeFill, it, sizes.rangeFillHeight.toPx()) }
+        val markerScale = revealedMarkerScale(progress)
+        if (markerScale > 0f) {
+            geometry.markerCenter?.let { x ->
+                val center = Offset(mirrored(x), size.height / 2)
+                drawCircle(colors.rangeMarkerRing, radius = markerScale * sizes.rangeMarkerRing.toPx() / 2, center = center)
+                drawCircle(colors.rangeMarkerCore, radius = markerScale * sizes.rangeMarkerCore.toPx() / 2, center = center)
+            }
         }
     }
 }

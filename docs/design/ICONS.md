@@ -23,7 +23,20 @@ the files is only a mask.
 | `THUNDERSTORM` | `ds_ic_weather_thunderstorm.xml` | Cloud and lightning bolt |
 | `UNKNOWN` | `ds_ic_weather_unknown.xml` | Question mark |
 
-There are no night variants yet.
+### Night variants (W-021)
+
+Original Skwirl artwork drawn for this repository during W-021 with AI assistance (Claude): 24 × 24 viewport, 1.75 dp
+stroke (VISUAL_DIRECTION §5), round caps and joins, outline only. Each crescent is two circular arcs computed from an outer
+and an inner circle; nothing was copied or traced. `WeatherIconType.drawableFor(Daypart.NIGHT)` and
+`WeatherIcon(daypart = …)` select them.
+
+| Type | File | Shape |
+|---|---|---|
+| `CLEAR` (night) | `ds_ic_weather_clear_night.xml` | Crescent moon (outer r 8.5, opening to the upper right) |
+| `PARTLY_CLOUDY` (night) | `ds_ic_weather_partly_cloudy_night.xml` | Small crescent above the partly-cloudy cloud |
+
+Every other type uses its day artwork at night. `SHOWERS` still contains a sun, so at night it is not ideal; a night
+variant is deferred (not required by VISUAL_DIRECTION §5).
 
 ## Hazard severity (TOKENS.md §2, shapes differ by outline)
 

@@ -32,10 +32,14 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
 
+// Opt-in PNG capture of the preview samples for visual review (PreviewCaptureTest): -Pskwirl.captureDir=<absolute dir>.
+val previewCaptureDir = providers.gradleProperty("skwirl.captureDir")
+
 // ColorTokensTest compares the Kotlin colours with the design source of truth, so an edit there must re-run the tests.
 tasks.withType<Test>().configureEach {
     inputs
         .file(rootProject.file("docs/design/TOKENS.md"))
         .withPropertyName("designTokens")
         .withPathSensitivity(PathSensitivity.RELATIVE)
+    previewCaptureDir.orNull?.let { systemProperty("skwirl.captureDir", it) }
 }
