@@ -90,6 +90,7 @@ Q-001 may start right after the P0 gate (benchmarks of weather CUJs) and be exte
 | W-005 | Offline-first WeatherRepository | P0 | W-004 |
 | W-006 | Design system foundation | P0 | D-003, T-007 |
 | W-021 | Design system v2 refinement (visual direction v2) | P0 | W-006 |
+| W-022 | Localization: English + Croatian (per-app language) | P2 | W-020 |
 | W-007 | Navigation 3 adaptive shell | P0 | W-006, T-008 |
 | W-008 | Dashboard state holder | P0 | W-005, W-007 |
 | W-009 | Dashboard UI | P0 | W-008, W-006 |
