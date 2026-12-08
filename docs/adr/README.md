@@ -10,7 +10,7 @@ Alternatives rejected, Consequences/cost. "Proposed" ADRs are finalised by the t
 | 0003 | Multi-agent workflow and progress tracking | Accepted; amended by 0007 |
 | 0004 | Screenshot testing with Roborazzi | Proposed → W-016 |
 | 0005 | Static analysis and formatting stack | Accepted (T-003, T-005) |
-| 0006 | Firebase build isolation and consent | Proposed → T-009 |
+| 0006 | Firebase build isolation and consent | Accepted (T-009) |
 | 0007 | Multi-provider agent orchestration approach | Accepted 2026-12-07; addendum 2: T3 Code preferred orchestrator |
 | 0008 | Time handling, time zones, DST and staleness | Accepted (W-001) |
 | 0009 | Weather provider: Open-Meteo and response handling | Accepted (W-002) |
