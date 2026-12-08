@@ -111,7 +111,7 @@ No all-caps labels, no letter-spaced eyebrow text.
   black end darkens the halo outside the verified colours.
 - Values: TOKENS §3 "Atmosphere gradient stops". `contrast.py` samples 25 points along every segment (top→mid,
   mid→background, glow→each), because sRGB interpolation can dip below both end stops. Lowest results (light / dark):
-  `heroOn` 8.23 / 8.23, `heroOnVariant` 4.98 / 5.81, `heroAccent` 3.14 / 5.33. All 16 atmospheres pass.
+  `heroOn` 8.23 / 7.23, `heroOnVariant` 4.98 / 5.11, `heroAccent` 3.14 / 4.69 (dark minima after the W-021 cool-glow change). All 16 atmospheres pass.
 - Allowed on the atmosphere: `heroOn` (temperature, condition, feels-like, H/L, place, app bar icons; text ≥ 4.5),
   `heroOnVariant` (local time, provenance; ≥ 4.5), `heroAccent` = `primary` (degree glyph, focus rings; ≥ 3). Status
   banners sit on it as solid containers. **Nothing else** goes on the atmosphere: no chart, no range bar, no
@@ -356,3 +356,7 @@ Don't:
 5. **Existing colour values unchanged** (52 tokens, `ColorTokensTest` stays green). New colours are in separate TOKENS
    tables until W-009 adds them to Kotlin.
 6. **Range track 4 dp, fill 8 dp** (was 8/8). The contrast values are unchanged.
+
+**W-021 amendments (2026-12-08, after independent visual critique):** dark clear-day/partly-cloudy-day glows are cool
+azure (`#215287`, `#2A4C6D`) instead of warm amber; StatTile unit is Inter 500 15 sp in `onSurfaceVariant`; StatusBanner
+action sits on the title row from a 360 dp window (stacked at large font); a busy disabled action shows "Refreshing…".
