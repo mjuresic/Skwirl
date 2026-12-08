@@ -21,3 +21,14 @@ If adopted, X-004 implements and tests. Docs only here.
 
 ## Commit
 `docs: evaluate Lottie motion assets`
+
+## Status 2026-12-08
+- **LottieFiles MCP available** (claude.ai connector): `graphql_execute`, `operations_list`, `schema_details`, `schema_search`
+  (prefix `mcp__claude_ai_LottieFiles_MCP__`). Read-only queries only; nothing written to any account.
+- **Candidates:** 6 JSON files (2 squirrel, 4 weather), licence checked per animation page: `docs/design/lottie/LICENSES.md`.
+  Not rendered with `lottie-android`; performance not measured.
+- **Recommendation (lead decides):** reject Lottie for P0; native Compose motion per `docs/design/MOTION.md`, which also
+  gives the static and reduced-motion behaviour. `docs/ASSET_LICENSES.md` not created because no asset ships.
+- **If adopted later:** `com.airbnb.android:lottie-compose:6.7.1` (Maven Central metadata checked 2026-12-08), Apache-2.0.
+- **Open:** MOTION.md decisions M-1…M-3 (they touch TOKENS.md and pull part of X-004 into P0). Acceptance boxes stay
+  unchecked until the lead records the decision.
