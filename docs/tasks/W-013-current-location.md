@@ -6,7 +6,7 @@ SPEC: §5.2 last sentences, §10 W3, §10.1 CUJ 3, §9 (privacy)   Depends on: W
 Optional "use my location" that never blocks search.
 
 ## Scope
-In: `LocationProvider` domain contract; Fused Location adapter (current location, approximate accepted, timeout); permission
+In: `LocationProvider` domain contract; platform `LocationManager` adapter (owner decision 2026-12-08; Fused may be added later) (current location, approximate accepted, timeout); permission
 request only on explicit tap; rationale; denied/permanently denied → settings link; GPS disabled; revoked at runtime; reverse
 lookup to nearest place name (Open-Meteo has no reverse geocoding — verify; fall back to coordinates label "Current location").
 Out: background location (forbidden).

@@ -289,7 +289,7 @@ Expanded: search takes the list pane
 **Use my location** (W-013): rationale appears only after the tap; approximate location is enough. Show "Finding your
 location…" (cancellable). Inline failures, each leaving search usable: permission denied ("Location is off for Skwirl" +
 "Open settings" when the system will not ask again), device location disabled, timeout (+ Retry). The result is titled
-"Current location" (no reverse geocoding assumed).
+by the platform Geocoder's town name, else "Current location (date, time)" (W-013).
 
 **TalkBack:** back → field → clear → count/status (live region, once per settled result set, not per keystroke) → results
 (each one button node: "Krk, Primorje-Gorski Kotar, Croatia"). Idle: field → "Use my location" → "Saved" heading → rows →

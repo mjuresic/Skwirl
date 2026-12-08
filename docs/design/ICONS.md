@@ -80,3 +80,8 @@ round caps, drawn for Skwirl with AI assistance (Claude) in W-011; no third-part
 `feature/weather/src/main/res/drawable/weather_ic_bookmark.xml`, `weather_ic_bookmark_filled.xml`, `weather_ic_check.xml`,
 `weather_ic_more.xml` (filled dots): original 24 dp vectors, 1.75 dp stroke, drawn for Skwirl with AI assistance (Claude) in
 W-012; no third-party source.
+
+## Location icon (W-013)
+
+`feature/weather/src/main/res/drawable/weather_ic_my_location.xml`: original 24 dp vector, 1.75 dp stroke, drawn for Skwirl
+with AI assistance (Claude) in W-013; no third-party source.
