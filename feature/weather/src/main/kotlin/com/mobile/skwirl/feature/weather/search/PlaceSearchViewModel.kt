@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
@@ -44,6 +45,8 @@ private data class SearchRequest(
     val normalizedQuery: String,
     val generation: Long,
     val debounced: Boolean,
+    /** Rows visible when this request was accepted; immutable, so no response can leak into a later request. */
+    val previousResults: List<PlaceSearchItemUi> = emptyList(),
 ) {
     val isSearchable: Boolean
         get() = normalizedQuery.isSearchable()
@@ -112,7 +115,7 @@ class PlaceSearchViewModel
         private val repository: PlaceSearchRepository,
         private val recentSearches: RecentSearches,
         private val languageProvider: SearchLanguageProvider,
-        @PresentationDispatcher presentationDispatcher: CoroutineDispatcher,
+        @PresentationDispatcher private val presentationDispatcher: CoroutineDispatcher,
     ) : ViewModel() {
         private val initialQuery: String = savedState.get<String>(SEARCH_QUERY_KEY).orEmpty()
         private val generationCounter = AtomicLong(0L)
@@ -128,9 +131,6 @@ class PlaceSearchViewModel
 
         @Volatile
         private var publishedPhase: SearchPhase = SearchPhase.Idle(generation = 0L)
-
-        @Volatile
-        private var lastResultItems: List<PlaceSearchItemUi> = emptyList()
 
         private val _uiState = MutableStateFlow(initialUiState(initialQuery))
 
@@ -148,7 +148,9 @@ class PlaceSearchViewModel
         val events: Flow<PlaceSearchEvent> = selectionEvents.receiveAsFlow()
 
         init {
-            viewModelScope.launch(presentationDispatcher) {
+            // Collected and published on Main, the same thread as user edits, so a stale snapshot can never be written
+            // after a newer edit; the search work itself runs on the presentation dispatcher (flowOn below).
+            viewModelScope.launch {
                 SharingStarted
                     .WhileSubscribed(STOP_TIMEOUT_MILLIS)
                     .command(_uiState.subscriptionCount)
@@ -176,25 +178,24 @@ class PlaceSearchViewModel
                 _uiState.update { it.copy(query = query) }
                 return
             }
+            val currentState = _uiState.value
+            val previousResults = if (normalizedIsSearchable) previousResultsFrom(currentState.content) else emptyList()
             requests.value =
                 SearchRequest(
                     normalizedQuery = normalized,
                     generation = generationCounter.incrementAndGet(),
                     debounced = normalizedIsSearchable,
+                    previousResults = previousResults,
                 )
-            _uiState.update { currentState ->
+            _uiState.value =
                 if (!normalizedIsSearchable) {
-                    lastResultItems = emptyList()
                     currentState.copy(query = query, content = idleOrRecent(currentState.recentSearches))
                 } else {
-                    val previousResults = previousResultsFrom(currentState.content)
-                    lastResultItems = previousResults
                     currentState.copy(
                         query = query,
                         content = PlaceSearchContent.Loading(query = normalized, previousResults = previousResults),
                     )
                 }
-            }
         }
 
         /** Clears the search field and cancels any pending or in-flight search immediately. */
@@ -250,7 +251,8 @@ class PlaceSearchViewModel
                     phase = phase,
                     state = reduceSearchState(currentQuery, currentRequest, phase, recentItems),
                 )
-            }.collect { snapshot ->
+            }.flowOn(presentationDispatcher).collect { snapshot ->
+                // Runs on Main: this check-and-publish cannot interleave with onQueryChanged/retry.
                 if (snapshot.generation == requests.value.generation && snapshot.query == rawQuery.value) {
                     publishedPhase = snapshot.phase
                     _uiState.value = snapshot.state
@@ -261,7 +263,6 @@ class PlaceSearchViewModel
         private fun searchPhaseFlow(): Flow<SearchPhase> =
             requests.flatMapLatest { request ->
                 if (!request.isSearchable) {
-                    lastResultItems = emptyList()
                     flowOf<SearchPhase>(SearchPhase.Idle(request.generation))
                 } else {
                     flow {
@@ -269,7 +270,7 @@ class PlaceSearchViewModel
                             SearchPhase.Loading(
                                 generation = request.generation,
                                 query = request.normalizedQuery,
-                                previousResults = lastResultItems,
+                                previousResults = request.previousResults,
                             ),
                         )
                         if (request.debounced) {
@@ -277,7 +278,6 @@ class PlaceSearchViewModel
                         }
                         val settled = executeSearch(request)
                         currentCoroutineContext().ensureActive()
-                        lastResultItems = (settled as? SearchPhase.Results)?.items.orEmpty()
                         emit(settled)
                     }
                 }
