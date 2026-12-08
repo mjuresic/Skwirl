@@ -20,6 +20,12 @@ val googleServicesConfigFile =
         layout.projectDirectory.file("google-services.json")
     }
 val firebaseConfigured = providers.fileContents(googleServicesConfigFile).asBytes.isPresent
+// Explicit opt-in for Crashlytics R8 mapping upload so local or synthetic-config release builds never upload to Google.
+val crashlyticsUploadEnabled =
+    providers
+        .gradleProperty("skwirl.crashlyticsUpload")
+        .map(String::toBoolean)
+        .getOrElse(false)
 
 if (firebaseConfigured) {
     apply(
@@ -105,12 +111,13 @@ android {
     if (firebaseConfigured) {
         // Privacy hard gate (SPEC §9.1, ADR-0006): automatic HTTP bytecode instrumentation cannot exclude
         // coordinate-bearing URL paths (Mapbox Directions) or query endpoints (Open-Meteo), so disable it across
-        // all build types and rely on sanitized custom traces instead. Upload R8 mappings only for release builds.
+        // all build types and rely on sanitized custom traces instead. Upload R8 mappings only for configured
+        // release builds when explicitly opted in via `-Pskwirl.crashlyticsUpload=true`.
         buildTypes.configureEach {
             extensions.configure<FirebasePerfExtension> {
                 setInstrumentationEnabled(false)
             }
-            val uploadMappings = name == "release"
+            val uploadMappings = name == "release" && crashlyticsUploadEnabled
             extensions.configure<CrashlyticsExtension> {
                 mappingFileUploadEnabled = uploadMappings
             }

@@ -6,25 +6,24 @@ import com.google.firebase.crashlytics.crashlytics
 import com.google.firebase.perf.metrics.Trace
 import com.google.firebase.perf.performance
 import com.mobile.skwirl.core.data.diagnostics.Diagnostics
-import com.mobile.skwirl.core.data.diagnostics.DiagnosticsTrace
-import kotlinx.coroutines.CancellationException
-import java.util.concurrent.atomic.AtomicBoolean
+import com.mobile.skwirl.core.data.diagnostics.DiagnosticsReporter
+import com.mobile.skwirl.core.data.diagnostics.DiagnosticsTraceReporter
+import com.mobile.skwirl.core.data.diagnostics.SanitizedNonFatalException
+import com.mobile.skwirl.core.data.diagnostics.SanitizingDiagnostics
 
 /**
- * Firebase Crashlytics + Performance Monitoring implementation of [Diagnostics] (SPEC §9.1, ADR-0006).
+ * Firebase Crashlytics + Performance Monitoring backend behind [SanitizingDiagnostics] (SPEC §9.1, ADR-0006).
  *
  * Compiled only when `app/google-services.json` (or `-Pskwirl.googleServicesFile`) is present at build time.
+ * Only receives pre-sanitized [SanitizedNonFatalException] payloads and allow-listed attributes/trace names.
  * Collection starts disabled via `AndroidManifest.xml` metadata until the user explicitly opts in via
  * [setCollectionEnabled].
  */
-internal class FirebaseDiagnostics : Diagnostics {
-    override val isConfigured: Boolean = true
-
-    override fun recordNonFatal(
-        throwable: Throwable,
+internal class FirebaseDiagnosticsReporter : DiagnosticsReporter {
+    override fun recordException(
+        throwable: SanitizedNonFatalException,
         attributes: Map<String, String>,
     ) {
-        if (throwable is CancellationException) return
         val crashlytics = Firebase.crashlytics
         if (attributes.isEmpty()) {
             crashlytics.recordException(throwable)
@@ -38,10 +37,10 @@ internal class FirebaseDiagnostics : Diagnostics {
         }
     }
 
-    override fun startTrace(name: String): DiagnosticsTrace {
+    override fun startTrace(name: String): DiagnosticsTraceReporter {
         val trace = Firebase.performance.newTrace(name)
         trace.start()
-        return FirebaseDiagnosticsTrace(trace)
+        return FirebaseTraceReporter(trace)
     }
 
     override fun setCollectionEnabled(enabled: Boolean) {
@@ -53,24 +52,20 @@ internal class FirebaseDiagnostics : Diagnostics {
         Firebase.performance.isPerformanceCollectionEnabled = enabled
     }
 
-    private class FirebaseDiagnosticsTrace(
+    private class FirebaseTraceReporter(
         private val trace: Trace,
-    ) : DiagnosticsTrace {
-        private val stopped = AtomicBoolean(false)
-
+    ) : DiagnosticsTraceReporter {
         override fun putAttribute(
             key: String,
             value: String,
         ) {
-            if (!stopped.get()) {
-                trace.putAttribute(key, value)
-            }
+            trace.putAttribute(key, value)
         }
 
         override fun stop() {
-            if (stopped.compareAndSet(false, true)) {
-                trace.stop()
-            }
+            trace.stop()
         }
     }
 }
+
+internal fun createFirebaseDiagnostics(): Diagnostics = SanitizingDiagnostics(FirebaseDiagnosticsReporter())

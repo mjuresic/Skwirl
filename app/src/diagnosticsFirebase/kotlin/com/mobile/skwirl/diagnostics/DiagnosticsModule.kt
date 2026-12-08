@@ -9,12 +9,12 @@ import javax.inject.Singleton
 
 /**
  * Compiled only when `app/google-services.json` (or `-Pskwirl.googleServicesFile`) is present at build time
- * (ADR-0006). Binds [FirebaseDiagnostics] as the application's [Diagnostics] implementation.
+ * (ADR-0006). Binds a Firebase-backed [com.mobile.skwirl.core.data.diagnostics.SanitizingDiagnostics].
  */
 @Module
 @InstallIn(SingletonComponent::class)
 object DiagnosticsModule {
     @Provides
     @Singleton
-    fun provideDiagnostics(): Diagnostics = FirebaseDiagnostics()
+    fun provideDiagnostics(): Diagnostics = createFirebaseDiagnostics()
 }

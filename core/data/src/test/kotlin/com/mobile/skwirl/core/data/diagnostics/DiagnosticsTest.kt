@@ -2,11 +2,15 @@ package com.mobile.skwirl.core.data.diagnostics
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import java.io.IOException
 
 class DiagnosticsTest {
     @Test
@@ -14,11 +18,18 @@ class DiagnosticsTest {
         assertFalse(NoOpDiagnostics.isConfigured)
         NoOpDiagnostics.setCollectionEnabled(true)
         NoOpDiagnostics.setCollectionEnabled(false)
-        NoOpDiagnostics.recordNonFatal(IllegalStateException("unexpected"), mapOf("source" to "cache"))
+        NoOpDiagnostics.recordNonFatal(
+            IllegalStateException("unexpected"),
+            DiagnosticsErrorCategory.DATABASE,
+            setOf(DiagnosticsAttribute.Source(DiagnosticsSource.CACHE)),
+        )
 
         val value =
-            NoOpDiagnostics.trace("weather_dashboard_load", mapOf("cache_hit" to "true")) { trace ->
-                trace.putAttribute("outcome", "success")
+            NoOpDiagnostics.trace(
+                DiagnosticsTraceName.WEATHER_DASHBOARD_LOAD,
+                setOf(DiagnosticsAttribute.CacheHit(true)),
+            ) { trace ->
+                trace.putAttribute(DiagnosticsAttribute.Outcome(DiagnosticsOutcome.SUCCESS))
                 42
             }
 
@@ -26,29 +37,34 @@ class DiagnosticsTest {
     }
 
     @Test
-    fun traceStartsAppliesAttributesAndStopsOnSuccess() {
-        val fake = RecordingDiagnostics()
+    fun traceStartsAppliesApprovedAttributesAndStopsOnSuccess() {
+        val reporter = RecordingReporter()
+        val diagnostics = SanitizingDiagnostics(reporter)
 
         val result =
-            fake.trace("city_search_response", mapOf("source" to "network")) { trace ->
-                trace.putAttribute("outcome", "success")
+            diagnostics.trace(
+                DiagnosticsTraceName.CITY_SEARCH_RESPONSE,
+                setOf(DiagnosticsAttribute.Source(DiagnosticsSource.NETWORK)),
+            ) { trace ->
+                trace.putAttribute(DiagnosticsAttribute.Outcome(DiagnosticsOutcome.SUCCESS))
                 "ok"
             }
 
         assertEquals("ok", result)
-        val recorded = fake.traces.single()
+        val recorded = reporter.traces.single()
         assertEquals("city_search_response", recorded.name)
         assertEquals(mapOf("source" to "network", "outcome" to "success"), recorded.attributes)
-        assertTrue(recorded.stopped)
+        assertEquals(1, recorded.stopCount)
     }
 
     @Test
     fun traceStopsAndRethrowsException() {
-        val fake = RecordingDiagnostics()
+        val reporter = RecordingReporter()
+        val diagnostics = SanitizingDiagnostics(reporter)
 
         try {
-            fake.trace("route_plan_load") { trace ->
-                trace.putAttribute("outcome", "error")
+            diagnostics.trace(DiagnosticsTraceName.ROUTE_PLAN_LOAD) { trace ->
+                trace.putAttribute(DiagnosticsAttribute.Outcome(DiagnosticsOutcome.ERROR))
                 throw IllegalArgumentException("boom")
             }
             fail("Expected IllegalArgumentException")
@@ -56,20 +72,21 @@ class DiagnosticsTest {
             assertEquals("boom", expected.message)
         }
 
-        val recorded = fake.traces.single()
+        val recorded = reporter.traces.single()
         assertEquals("route_plan_load", recorded.name)
         assertEquals(mapOf("outcome" to "error"), recorded.attributes)
-        assertTrue(recorded.stopped)
+        assertEquals(1, recorded.stopCount)
     }
 
     @Test
     fun traceStopsAndNeverSwallowsCancellation() =
         runTest {
-            val fake = RecordingDiagnostics()
+            val reporter = RecordingReporter()
+            val diagnostics = SanitizingDiagnostics(reporter)
 
             try {
-                fake.trace("weather_dashboard_load") { trace ->
-                    trace.putAttribute("outcome", "cancelled")
+                diagnostics.trace(DiagnosticsTraceName.WEATHER_DASHBOARD_LOAD) { trace ->
+                    trace.putAttribute(DiagnosticsAttribute.Outcome(DiagnosticsOutcome.CANCELLED))
                     throw CancellationException("job cancelled")
                 }
                 fail("Expected CancellationException")
@@ -77,31 +94,178 @@ class DiagnosticsTest {
                 assertEquals("job cancelled", expected.message)
             }
 
-            val recorded = fake.traces.single()
+            val recorded = reporter.traces.single()
             assertEquals(mapOf("outcome" to "cancelled"), recorded.attributes)
-            assertTrue(recorded.stopped)
+            assertEquals(1, recorded.stopCount)
         }
+
+    @Test
+    fun recordNonFatalStripsNestedExceptionMessagesUrlsAndCoordinates() {
+        val reporter = RecordingReporter()
+        val diagnostics = SanitizingDiagnostics(reporter)
+
+        val rootCause =
+            RuntimeException(
+                "GET https://api.mapbox.com/directions/v5/mapbox/driving/15.9819,45.8150;16.4402,43.5081 failed",
+            )
+        val middleCause =
+            IOException(
+                "Forecast request https://api.open-meteo.com/v1/forecast?latitude=45.8150&longitude=15.9819 failed",
+                rootCause,
+            )
+        val topException = IllegalStateException("Search query Zagreb failed at 45.8150,15.9819", middleCause)
+        topException.addSuppressed(IllegalArgumentException("suppressed-secret https://example.invalid/45.8150"))
+
+        diagnostics.recordNonFatal(
+            throwable = topException,
+            category = DiagnosticsErrorCategory.NETWORK,
+            attributes = setOf(DiagnosticsAttribute.Source(DiagnosticsSource.NETWORK)),
+        )
+
+        val recorded = reporter.exceptions.single()
+        val sanitized = recorded.throwable
+        assertEquals("network:java.lang.IllegalStateException", sanitized.message)
+        assertArrayEquals(topException.stackTrace, sanitized.stackTrace)
+        assertTrue(sanitized.suppressedExceptions.isEmpty())
+
+        val sanitizedCause = sanitized.cause
+        assertNotNull(sanitizedCause)
+        assertEquals("java.io.IOException", sanitizedCause!!.message)
+        assertArrayEquals(middleCause.stackTrace, sanitizedCause.stackTrace)
+
+        val sanitizedRootCause = sanitizedCause.cause
+        assertNotNull(sanitizedRootCause)
+        assertEquals("java.lang.RuntimeException", sanitizedRootCause!!.message)
+        assertArrayEquals(rootCause.stackTrace, sanitizedRootCause.stackTrace)
+        assertNull(sanitizedRootCause.cause)
+
+        val rendered = sanitized.stackTraceToString()
+        listOf(
+            "https://",
+            "open-meteo",
+            "mapbox",
+            "45.8150",
+            "15.9819",
+            "16.4402",
+            "43.5081",
+            "Zagreb",
+            "suppressed-secret",
+        ).forEach { forbidden ->
+            assertFalse("Expected sanitized payload to omit '$forbidden'", rendered.contains(forbidden))
+        }
+
+        assertEquals(mapOf("category" to "network", "source" to "network"), recorded.attributes)
+    }
+
+    @Test
+    fun recordNonFatalHandlesCauseCyclesAndIgnoresCancellation() {
+        val reporter = RecordingReporter()
+        val diagnostics = SanitizingDiagnostics(reporter)
+
+        diagnostics.recordNonFatal(CancellationException("cancelled"))
+        assertTrue(reporter.exceptions.isEmpty())
+
+        val first = IllegalStateException("secret 45.8150")
+        val second = IOException("secret 15.9819", first)
+        first.initCause(second)
+
+        diagnostics.recordNonFatal(first, DiagnosticsErrorCategory.UNKNOWN)
+
+        val sanitized = reporter.exceptions.single().throwable
+        assertEquals("unknown:java.lang.IllegalStateException", sanitized.message)
+        assertEquals("java.io.IOException", sanitized.cause?.message)
+        assertNull(sanitized.cause?.cause)
+        assertFalse(sanitized.stackTraceToString().contains("secret"))
+    }
+
+    @Test
+    fun unapprovedAttributesAreDroppedAtSanitizerAndAdapterSeams() {
+        val filtered =
+            DiagnosticsSanitizer.sanitizeAttributes(
+                mapOf(
+                    "outcome" to "success",
+                    "url" to "https://api.open-meteo.com/v1/forecast?latitude=45.8150",
+                    "query" to "Zagreb",
+                    "source" to "https://api.mapbox.com/directions/v5/15.9819,45.8150",
+                    "cache_hit" to "true",
+                    "user_id" to "abc-123",
+                ),
+            )
+        assertEquals(mapOf("outcome" to "success", "cache_hit" to "true"), filtered)
+
+        val reporter = RecordingReporter()
+        val diagnostics = SanitizingDiagnostics(reporter)
+
+        diagnostics.recordNonFatalInternal(
+            throwable = IOException("https://api.open-meteo.com/v1/forecast?latitude=45.8150"),
+            category = DiagnosticsErrorCategory.NETWORK,
+            rawAttributes =
+                mapOf(
+                    "category" to "network",
+                    "query" to "Zagreb",
+                    "outcome" to "unapproved_free_form_value",
+                    "stage" to "fetch",
+                ),
+        )
+        assertEquals(
+            mapOf("category" to "network", "stage" to "fetch"),
+            reporter.exceptions.single().attributes,
+        )
+
+        val trace = diagnostics.startTrace(DiagnosticsTraceName.WEATHER_DASHBOARD_LOAD) as SanitizingDiagnostics.SanitizingTrace
+        trace.putRawAttributeInternal("query", "Zagreb")
+        trace.putRawAttributeInternal("source", "45.8150,15.9819")
+        trace.putAttribute(DiagnosticsAttribute.Source(DiagnosticsSource.CACHE))
+        trace.stop()
+        trace.putAttribute(DiagnosticsAttribute.Outcome(DiagnosticsOutcome.SUCCESS))
+        trace.stop()
+
+        val recordedTrace = reporter.traces.single()
+        assertEquals(mapOf("source" to "cache"), recordedTrace.attributes)
+        assertEquals(1, recordedTrace.stopCount)
+    }
+
+    @Test
+    fun setCollectionEnabledForwardsToReporter() {
+        val reporter = RecordingReporter()
+        val diagnostics = SanitizingDiagnostics(reporter)
+
+        diagnostics.setCollectionEnabled(true)
+        diagnostics.setCollectionEnabled(false)
+
+        assertEquals(listOf(true, false), reporter.collectionStates)
+    }
 }
 
-private class RecordingDiagnostics : Diagnostics {
-    override val isConfigured: Boolean = false
-    val traces = mutableListOf<RecordingTrace>()
+private data class RecordedException(
+    val throwable: SanitizedNonFatalException,
+    val attributes: Map<String, String>,
+)
 
-    override fun recordNonFatal(
-        throwable: Throwable,
+private class RecordingReporter : DiagnosticsReporter {
+    val exceptions = mutableListOf<RecordedException>()
+    val traces = mutableListOf<RecordingTraceReporter>()
+    val collectionStates = mutableListOf<Boolean>()
+
+    override fun recordException(
+        throwable: SanitizedNonFatalException,
         attributes: Map<String, String>,
-    ) = Unit
+    ) {
+        exceptions.add(RecordedException(throwable, attributes))
+    }
 
-    override fun startTrace(name: String): DiagnosticsTrace = RecordingTrace(name).also(traces::add)
+    override fun startTrace(name: String): DiagnosticsTraceReporter = RecordingTraceReporter(name).also(traces::add)
 
-    override fun setCollectionEnabled(enabled: Boolean) = Unit
+    override fun setCollectionEnabled(enabled: Boolean) {
+        collectionStates.add(enabled)
+    }
 }
 
-private class RecordingTrace(
+private class RecordingTraceReporter(
     val name: String,
-) : DiagnosticsTrace {
+) : DiagnosticsTraceReporter {
     val attributes = linkedMapOf<String, String>()
-    var stopped: Boolean = false
+    var stopCount: Int = 0
         private set
 
     override fun putAttribute(
@@ -112,6 +276,6 @@ private class RecordingTrace(
     }
 
     override fun stop() {
-        stopped = true
+        stopCount += 1
     }
 }

@@ -189,7 +189,7 @@ The fonts must appear in the in-app open-source notices (W-018).
 |---|---|---|---|---|
 | `com.google.firebase:firebase-bom` | 35.2.0 | Apache-2.0 | Maps `firebase-crashlytics` → `21.1.0`, `firebase-perf` → `23.0.1` (main modules; `-ktx` modules discontinued). Applied only when Firebase config exists; never `firebase-analytics` | T-009 ✅ (unconfigured no-op path: absent from classpath; configured compile + R8 + unit tests checked with temporary synthetic config outside Git; live Firebase project telemetry pending Q-005) |
 | `com.google.gms:google-services` (`com.google.gms.google-services`) | 4.6.0 | Apache-2.0 | Root `apply false`; applied to `:app` only when `app/google-services.json` or `-Pskwirl.googleServicesFile` exists | T-009 ✅ (AGP 9.5.3, Gradle 9.9.3, config cache stored) |
-| `com.google.firebase:firebase-crashlytics-gradle` (`com.google.firebase.crashlytics`) | 3.0.8 | Apache-2.0 | Conditional on config; `mappingFileUploadEnabled = true` for `release` only | T-009 ✅ (AGP 9.5.3, Gradle 9.9.3, config cache stored) |
+| `com.google.firebase:firebase-crashlytics-gradle` (`com.google.firebase.crashlytics`) | 3.0.8 | Apache-2.0 | Conditional on config; `mappingFileUploadEnabled` defaults to `false` (enabled for `release` only with `-Pskwirl.crashlyticsUpload=true`) | T-009 ✅ (AGP 9.5.3, Gradle 9.9.3, config cache stored; `--dry-run` gating verified) |
 | `com.google.firebase:perf-plugin` (`com.google.firebase.firebase-perf`) | 2.0.2 | Apache-2.0 | Conditional on config; `setInstrumentationEnabled(false)` on all build types (ADR-0006 privacy gate) | T-009 ✅ (AGP 9.5.3, Gradle 9.9.3, config cache stored) |
 
 **T-009 verification (2026-12-08)**, `maven-metadata.xml` and POMs read on Google Maven (`https://dl.google.com/android/maven2/`):

@@ -26,21 +26,31 @@ build isolation and privacy constraints:
      `-Pskwirl.googleServicesFile=<path>` for CI secrets kept outside the checkout) using Gradle's
      configuration-cache-safe `providers.fileContents(...).asBytes.isPresent`.
    - When absent (the default), none of the three Firebase plugins are applied and no Firebase dependencies are added
-     to `:app`. `releaseRuntimeClasspath` contains zero `firebase`, `analytics` or `measurement` artifacts.
+     to `:app`. `:app`'s compile and runtime classpaths (and all library modules) contain zero `firebase`, `analytics`
+     or `measurement` artifacts (the three plugins remain declared with `apply false` in root `build.gradle.kts`, so
+     they resolve on Gradle's root buildscript classpath only).
    - When present, all three plugins are applied and `:app` depends on `com.google.firebase:firebase-bom:35.2.0` with
      main `firebase-crashlytics` (`21.1.0`) and `firebase-perf` (`23.0.1`) modules only (no discontinued `-ktx`
      modules and never `firebase-analytics`).
    - `google-services.json` is listed in `.gitignore` and never committed.
 
 2. **`Diagnostics` boundary in `:core:data`, compile-time binding in `:app`.**
-   - `com.mobile.skwirl.core.data.diagnostics.Diagnostics` (with `DiagnosticsTrace`, inline `trace(...)`, and
-     `NoOpDiagnostics`) lives in `:core:data` with zero Firebase dependencies so `:core:data` repositories (W-017)
-     and settings persistence (W-018) can inject it while `:core:domain` stays pure Kotlin.
+   - `com.mobile.skwirl.core.data.diagnostics.Diagnostics` (with `DiagnosticsTrace`, allow-listed
+     `DiagnosticsTraceName` and sealed `DiagnosticsAttribute`, inline `trace(...)`, `DiagnosticsSanitizer`,
+     `DiagnosticsReporter`, `SanitizingDiagnostics`, and `NoOpDiagnostics`) lives in `:core:data` with zero Firebase
+     dependencies so `:core:data` repositories (W-017) and settings persistence (W-018) can inject it while
+     `:core:domain` stays pure Kotlin.
+   - `SanitizingDiagnostics` enforces the privacy hard gate before delegating to `DiagnosticsReporter`: it ignores
+     `CancellationException`, rebuilds non-fatal exceptions and their cause chains into `SanitizedNonFatalException`
+     (retaining only failure category, original exception class names and stack frames; stripping all messages, cause
+     messages and suppressed exceptions), and filters attributes against the allow-list (dropping any unapproved key
+     or value, capped at 5).
    - `:app` exposes `BuildConfig.FIREBASE_CONFIGURED` and registers exactly one compile-time Kotlin source directory in
      `android.sourceSets.named("main")`:
      - unconfigured: `app/src/diagnosticsNoOp/kotlin` → Hilt binds `NoOpDiagnostics`;
-     - configured: `app/src/diagnosticsFirebase/kotlin` → Hilt binds `FirebaseDiagnostics`.
-   - No reflection, no duplicate Hilt bindings, and no Firebase classes on unconfigured classpaths.
+     - configured: `app/src/diagnosticsFirebase/kotlin` → Hilt binds
+       `SanitizingDiagnostics(FirebaseDiagnosticsReporter())`.
+   - No reflection, no duplicate Hilt bindings, and no Firebase classes on unconfigured app compile/runtime classpaths.
 
 3. **Consent defaults and runtime toggle.**
    - `app/src/main/AndroidManifest.xml` disables both SDKs by default:
@@ -62,8 +72,10 @@ build isolation and privacy constraints:
      attributes (<= 5 per trace, key <= 40 chars, value <= 100 chars).
 
 5. **R8 mapping upload and test/CI isolation.**
-   - In configured builds, `CrashlyticsExtension.mappingFileUploadEnabled` is `true` for `release` only and `false` for
-     `debug`, `review`, and `minifiedSmoke`.
+   - In configured builds, `CrashlyticsExtension.mappingFileUploadEnabled` defaults to `false` across every build type
+     (including `release`), so local or synthetic-config builds never upload R8 mappings to Google. Passing
+     `-Pskwirl.crashlyticsUpload=true` enables `mappingFileUploadEnabled = true` for `release` only (never for
+     `debug`, `review`, or `minifiedSmoke`).
    - Unit tests, UI tests, benchmarks, replay fixtures and automated CI run on the unconfigured no-op path.
 
 ## Alternatives rejected
