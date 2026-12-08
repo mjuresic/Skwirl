@@ -27,3 +27,10 @@ DAO/DataStore tests; state holder tests; UI test save → relaunch → restored.
 
 ## Design input (D-003, 2026-12-07)
 Implement `docs/design/SCREENS.md` and `docs/design/TOKENS.md` (contrast verified by `docs/design/contrast.py`); do not re-decide them.
+
+## Inputs from W-011 review (2026-12-08)
+- Expanded windows: search must appear in the list pane with the previously selected forecast visible beside it until a
+  result is chosen (SCREENS.md §2) — moved here from W-011 because W-012 introduces the list-detail scene. Test: expanded
+  window → open search → type → previous forecast still visible → select disambiguated result → detail shows it.
+- Replace `DemoPlaceProvider` and the in-memory `RecentSearches`/`PlaceSelectionHandoff` with persistent storage; keep the
+  minifiedSmoke dashboard step working (it relies on Zagreb as default — call `selectPlace(zagreb)` there if needed).
