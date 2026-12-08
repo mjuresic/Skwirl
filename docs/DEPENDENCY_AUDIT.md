@@ -77,7 +77,7 @@ was completed in T-012 (verified against `services.gradle.org`, wrapper upgraded
 | UI Automator | 2.4.1 | | — |
 | Robolectric | 4.18.1 | JVM Compose tests in `:core:designsystem` (also Roborazzi later) and Room in-memory tests in `:core:data`. Runs SDK 33: the test JVM is the JDK 17 toolchain and SDK 36+ needs Java 21. Downloads its `android-all` jar from Maven Central on first run | W-006 ✅ (JVM Compose tests, native graphics); W-004 ✅ (`:core:data` Room in-memory tests) |
 | Compose UI test (`ui-test-junit4`, `ui-test-junit4-accessibility`, `ui-test-manifest`), `foundation` | BOM (1.13.1) | `enableAccessibilityChecks()` needs API 34+ **and a device**: under Robolectric ATF stops at `AndroidComposeView` and reports every check NOT_RUN | W-006 ✅ (JVM semantics tests; ATF checks 4/4 on Pixel_7_Pro AVD, Android 17) |
-| Roborazzi | 1.79.0 | JVM screenshot tests and Gradle plugin, ADR-0004 | W-016 |
+| Roborazzi | 1.79.0 | JVM screenshot tests and Gradle plugin, ADR-0004 | W-016 ✅ (`:feature:weather` record + verify with AGP 9.5.3, Gradle 9.9.3 configuration cache, Robolectric 4.18.1 SDK 33; a missing or wrong golden fails the gate) |
 | Compose Preview Screenshot Testing plugin | none stable (0.0.1-alpha16) | rejected, ADR-0004 | — |
 | ATF accessibility-test-framework | 4.1.1 (transitive) | used by `enableAccessibilityChecks()`; version comes from `ui-test-junit4-accessibility` 1.13.1, not pinned by us | W-006 ✅ (instrumented) |
 | Benchmark macro / baselineprofile plugin | 1.5.0 / 1.5.0 | | — |

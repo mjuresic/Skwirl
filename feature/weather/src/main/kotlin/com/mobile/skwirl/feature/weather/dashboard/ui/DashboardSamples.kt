@@ -4,15 +4,25 @@
 
 package com.mobile.skwirl.feature.weather.dashboard.ui
 
+import com.mobile.skwirl.core.domain.weather.Celsius
+import com.mobile.skwirl.core.domain.weather.DailyForecast
+import com.mobile.skwirl.core.domain.weather.Forecast
+import com.mobile.skwirl.core.domain.weather.ForecastSnapshot
+import com.mobile.skwirl.core.domain.weather.HourlyForecast
+import com.mobile.skwirl.core.domain.weather.KmPerHour
+import com.mobile.skwirl.core.domain.weather.Metres
 import com.mobile.skwirl.core.domain.weather.NetworkFailureKind
+import com.mobile.skwirl.core.domain.weather.Percent
 import com.mobile.skwirl.core.domain.weather.WeatherCondition
 import com.mobile.skwirl.core.domain.weather.WeatherError
+import com.mobile.skwirl.core.domain.weather.WeatherSource
 import com.mobile.skwirl.feature.weather.dashboard.AgeUi
 import com.mobile.skwirl.feature.weather.dashboard.AgeUnit
 import com.mobile.skwirl.feature.weather.dashboard.AttributionUi
 import com.mobile.skwirl.feature.weather.dashboard.BannerKind
 import com.mobile.skwirl.feature.weather.dashboard.BannerUi
 import com.mobile.skwirl.feature.weather.dashboard.DailyUi
+import com.mobile.skwirl.feature.weather.dashboard.DashboardStateReducer
 import com.mobile.skwirl.feature.weather.dashboard.DayUi
 import com.mobile.skwirl.feature.weather.dashboard.DetailsUi
 import com.mobile.skwirl.feature.weather.dashboard.DistanceUnit
@@ -32,18 +42,24 @@ import com.mobile.skwirl.feature.weather.dashboard.TemperatureUi
 import com.mobile.skwirl.feature.weather.dashboard.TimestampUi
 import com.mobile.skwirl.feature.weather.dashboard.VisibilityUi
 import com.mobile.skwirl.feature.weather.dashboard.WeatherUiState
+import com.mobile.skwirl.feature.weather.search.ui.SearchSamples
+import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/** Sample states of the Weather home. Times are in Europe/Zagreb; nothing here is real forecast data. */
+/**
+ * Sample states of the Weather home. Times are in Europe/Zagreb; nothing here is real forecast data. The values are
+ * pre-formatted in one fixed style (24 h clock), whatever the host locale is.
+ */
 internal object DashboardSamples {
     private val zone = ZoneId.of("Europe/Zagreb")
-    private val hourFormat = DateTimeFormatter.ofPattern("HH:mm")
+    private val hourFormat = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
 
     /** 14:20 on Monday 7 December 2026 in Split. */
     private val now: Instant = Instant.parse("2026-12-07T13:20:00Z")
@@ -255,24 +271,57 @@ internal object DashboardSamples {
     val offline: WeatherUiState.Content =
         stale.copy(bannerMessage = stale.bannerMessage?.copy(kind = BannerKind.OFFLINE))
 
-    /** Cached forecast whose hourly coverage has expired: past hours hidden and clearly stated. */
-    val expiredCoverage: WeatherUiState.Content =
-        stale.copy(
-            hero = stale.hero.copy(conditions = null),
+    /**
+     * Cached forecast whose hourly coverage has expired. The production [DashboardStateReducer] builds it, so it shows
+     * what the app would: nothing as current (no hero conditions, temperature marker, humidity, wind or visibility),
+     * while the daily rows and today's sunrise and sunset stay.
+     */
+    val expiredCoverage: WeatherUiState.Content = reduceExpired(expiredForecast())
+
+    private fun reduceExpired(forecast: Forecast): WeatherUiState.Content {
+        val freshness = forecast.evaluateFreshness(Clock.fixed(now, ZoneOffset.UTC))
+        val snapshot = ForecastSnapshot(forecast.place, forecast, freshness)
+        return DashboardStateReducer().reduce(snapshot, attempt = null, now = now, locale = Locale.UK) as WeatherUiState.Content
+    }
+
+    /** Retrieved two days ago: eight daily entries as the app requests, but an hourly series that ends on 6 December. */
+    private fun expiredForecast(): Forecast {
+        val retrievedAt = Instant.parse("2026-12-05T13:10:00Z")
+        val pastDays = listOf(DaySample(11.2, 17.4, overcast, 30), DaySample(10.4, 16.8, lightRain, 50))
+        return Forecast.create(
+            place = SearchSamples.split,
+            source = WeatherSource.OpenMeteo,
+            retrievedAt = retrievedAt,
             hourly =
-                HourlyUi(
-                    hours = emptyList(),
-                    precipitationSummary = null,
-                    forecastEndsAt = timestamp(Instant.parse("2026-12-06T12:00:00Z")),
-                ),
-            staleness = StalenessUi(StalenessLevel.FORECAST_STALE, AgeUi(AgeUnit.DAYS, 2)),
-            bannerMessage =
-                BannerUi(
-                    kind = BannerKind.OUT_OF_DATE,
-                    retrievedAt = timestamp(Instant.parse("2026-12-05T13:10:00Z")),
-                    age = AgeUi(AgeUnit.DAYS, 2),
-                ),
+                daySeries.mapIndexed { index, sample ->
+                    HourlyForecast(
+                        time = Instant.parse("2026-12-05T13:00:00Z").plusSeconds(index * 3600L),
+                        temperature = Celsius.orNull(sample.celsius),
+                        precipitationProbability = Percent.orNull(sample.precipitation),
+                        precipitation = null,
+                        rain = null,
+                        snowfall = null,
+                        visibility = Metres.orNull(10_000.0),
+                        windSpeed = KmPerHour.orNull(14.0),
+                        windGusts = KmPerHour.orNull(31.0),
+                        condition = sample.condition,
+                    )
+                },
+            daily =
+                (pastDays + week.take(6)).mapIndexed { index, day ->
+                    val date = today.plusDays((index - pastDays.size).toLong())
+                    DailyForecast(
+                        date = date,
+                        temperatureMax = Celsius.orNull(day.high),
+                        temperatureMin = Celsius.orNull(day.low),
+                        precipitationProbabilityMax = Percent.orNull(day.precipitation),
+                        condition = day.condition,
+                        sunrise = date.atTime(7, 2).atZone(zone).toInstant(),
+                        sunset = date.atTime(16, 16).atZone(zone).toInstant(),
+                    )
+                },
         )
+    }
 
     /** A refresh is running over stale content. */
     val refreshing: WeatherUiState.Content = stale.copy(isRefreshing = true)

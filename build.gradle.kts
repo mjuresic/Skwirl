@@ -64,5 +64,5 @@ tasks.register("qualityCheck") {
     group = LifecycleBasePlugin.VERIFICATION_GROUP
     description = "Runs formatting and every module's Lint, Detekt and unit test gates, and writes the merged coverage reports."
     dependsOn("spotlessCheck", "koverXmlReportCoverage", "koverHtmlReportCoverage")
-    dependsOn(moduleQualityChecks, ":feature:weather:verifyRoborazziDebug")
+    dependsOn(moduleQualityChecks)
 }

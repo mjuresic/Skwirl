@@ -239,8 +239,8 @@
     <string name="places_moved_up">Moved %1$s up</string>
     <string name="places_moved_down">Moved %1$s down</string>
     <!-- "14:20 · Partly cloudy · H 21° L 12°" -->
-    <string name="places_line_separator">" · "</string>
-    <string name="places_high_low">H %1$s L %2$s</string>
+    <string name="places_line_separator">"\u00A0· "</string>
+    <string name="places_high_low">H\u00A0%1$s\u00A0L\u00A0%2$s</string>
     <string name="places_retrieved">Retrieved %1$s</string>
     <string name="places_uncached">No forecast saved</string>
     <string name="places_unreadable">Forecast unavailable</string>

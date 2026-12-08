@@ -1,6 +1,8 @@
 package com.mobile.skwirl.feature.weather
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
@@ -37,7 +39,6 @@ import com.mobile.skwirl.feature.weather.search.ui.PlaceSearchActions
 import com.mobile.skwirl.feature.weather.search.ui.SearchSamples
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
-import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -56,13 +57,14 @@ class WeatherScreenshotTest {
     @get:Rule
     val rule = createComposeRule()
 
-    private val directory get() = File(System.getProperty("roborazzi.output.dir")).absoluteFile
+    // The Roborazzi plugin sets the property only on record/verify/compare runs. On a plain unit-test run
+    // captureRoboImage does nothing, so these tests still compose every state and are never skipped.
+    private val directory = File(System.getProperty("roborazzi.output.dir") ?: "src/test/screenshots").absoluteFile
     private val originalZone = TimeZone.getDefault()
     private val originalLocale = Locale.getDefault()
 
     @Before
     fun pinEnvironment() {
-        assumeTrue(System.getProperty("roborazzi.output.dir") != null)
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
         Locale.setDefault(Locale.US)
     }
@@ -121,12 +123,20 @@ class WeatherScreenshotTest {
 
     @Test
     @Config(qualifiers = "en-rUS-w393dp-h852dp-mdpi")
-    fun savedPlacesSheet() {
+    fun savedPlacesSheet() = captureSavedPlacesSheet("saved-places-sheet")
+
+    @Test
+    @Config(qualifiers = "en-rUS-w393dp-h852dp-mdpi", fontScale = 2f)
+    fun savedPlacesSheetLargeText() = captureSavedPlacesSheet("saved-places-sheet-font200")
+
+    private fun captureSavedPlacesSheet(name: String) {
         val clock = Clock.fixed(Retrieved, ZoneOffset.UTC)
         val rows = savedRows(listOf(Zagreb, SearchSamples.split), Zagreb, listOf(forecast(Zagreb), null), clock.instant(), Locale.US)
         var dark by mutableStateOf(false)
         rule.setContent {
             SkwirlTheme(darkTheme = dark, reduceMotion = true) {
+                // The sheet's scrim is translucent: without this it composites over the test window's white.
+                Box(Modifier.fillMaxSize().background(SkwirlTheme.colorScheme.background))
                 PlacesSheet(
                     remember { MutableStateFlow(SavedPlacesUi.Content(rows)) },
                     false,
@@ -138,7 +148,7 @@ class WeatherScreenshotTest {
         for (theme in listOf("light", "dark")) {
             dark = theme == "dark"
             rule.waitForIdle()
-            rule.onNode(isDialog()).captureRoboImage(File(directory, "saved-places-sheet-$theme.png"))
+            rule.onNode(isDialog()).captureRoboImage(File(directory, "$name-$theme.png"))
         }
     }
 
