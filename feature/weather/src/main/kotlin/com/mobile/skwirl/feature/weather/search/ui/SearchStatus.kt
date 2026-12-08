@@ -104,8 +104,14 @@ internal fun searchStatus(content: PlaceSearchContent): SearchStatus? =
         }
 
         is PlaceSearchContent.Loading -> {
-            val searching = stringResource(R.string.search_searching)
-            SearchStatus(spoken = searching, settled = false, line = searching)
+            // Says why the rows below are dimmed and cannot be chosen; read when visited, never announced while typing.
+            val line =
+                if (content.previousResults.isEmpty()) {
+                    stringResource(R.string.search_searching)
+                } else {
+                    stringResource(R.string.search_updating, content.query)
+                }
+            SearchStatus(spoken = line, settled = false, line = line)
         }
 
         is PlaceSearchContent.Results -> {

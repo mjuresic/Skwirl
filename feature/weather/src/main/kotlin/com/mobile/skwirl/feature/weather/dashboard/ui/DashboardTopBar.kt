@@ -31,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -135,14 +134,13 @@ internal fun DashboardTopBar(
 }
 
 /**
- * What the app bar does: refresh, and open search from the place selector, with the focus target that search returns to
- * and the shared transition into the search field.
+ * What the app bar does: refresh, and open search from the place selector (which takes focus back when search closes),
+ * with the shared transition into the search field.
  */
 @Stable
 internal class TopBarActions(
     val onRefresh: () -> Unit,
-    val onSearch: () -> Unit,
-    val selectorFocus: FocusRequester,
+    val searchOpener: SearchOpener,
     val transition: SearchTransition?,
 )
 
@@ -156,14 +154,15 @@ private fun PlaceSelector(
     val label = stringResource(R.string.weather_change_place, name)
     val shape = RoundedCornerShape(DashboardDimens.SelectorCorner)
     val sharedBar = rememberSearchBarShared(action.transition)
+    val returnFocus = rememberReturnFocus(action.searchOpener)
     Row(
         modifier =
             modifier
                 .searchBarSharedBounds(sharedBar, shape)
-                .focusRequester(action.selectorFocus)
+                .focusRequester(returnFocus)
                 .skwirlFocusRing(SkwirlTheme.colors.heroAccent)
                 .clip(shape)
-                .clickable(role = Role.Button, onClick = action.onSearch)
+                .clickable(role = Role.Button, onClick = action.searchOpener.open)
                 .semantics {
                     heading()
                     contentDescription = label

@@ -47,6 +47,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -137,6 +138,10 @@ internal fun PlaceSearch(
     if (focusField) {
         LaunchedEffect(fieldFocus) { fieldFocus.requestFocus() }
     }
+    // Whether the view model has seen the field's text yet; derived, so it recomposes only when that flips.
+    val stateQuery by rememberUpdatedState(state.query)
+    val fieldCurrent = remember(query) { derivedStateOf { query.text.contentEquals(stateQuery) } }
+    val isFieldCurrent = remember(fieldCurrent) { { fieldCurrent.value } }
     AtmosphereBackground(
         atmosphere = Atmosphere.UNKNOWN,
         daypart = Daypart.DAY,
@@ -168,7 +173,13 @@ internal fun PlaceSearch(
             SearchProgressLine(visible = state.content is PlaceSearchContent.Loading)
             Spacer(Modifier.height(SkwirlTheme.spacing.space2))
             SearchSheet(transition = transition, width = width, modifier = Modifier.weight(1f)) {
-                SearchBody(state = state, actions = actions, margin = margin(width), listState = listState)
+                SearchBody(
+                    state = state,
+                    actions = actions,
+                    margin = margin(width),
+                    listState = listState,
+                    isFieldCurrent = isFieldCurrent,
+                )
             }
         }
     }

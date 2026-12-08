@@ -11,7 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -25,7 +24,6 @@ import com.mobile.skwirl.feature.weather.dashboard.WeatherMessage
 import com.mobile.skwirl.feature.weather.dashboard.ui.WeatherDashboard
 import com.mobile.skwirl.feature.weather.search.ui.PlaceSelectionHandoff
 import com.mobile.skwirl.feature.weather.search.ui.SearchTransition
-import kotlinx.coroutines.flow.filter
 
 /**
  * Entry point of the Weather destination: the dashboard of [WeatherDashboardViewModel].
@@ -48,9 +46,7 @@ fun WeatherHomeScreen(
 ) {
     if (placeSelections != null) {
         LaunchedEffect(viewModel, placeSelections) {
-            snapshotFlow { placeSelections.hasPending }
-                .filter { it }
-                .collect { placeSelections.take()?.let(viewModel::selectPlace) }
+            placeSelections.deliveries.collect(viewModel::selectPlace)
         }
     }
     val state by viewModel.uiState.collectAsStateWithLifecycle()

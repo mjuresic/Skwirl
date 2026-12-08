@@ -10,7 +10,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -21,7 +20,6 @@ import androidx.navigation3.runtime.entryProvider
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.core.domain.place.Coordinates
 import com.mobile.skwirl.core.domain.place.Place
-import kotlinx.coroutines.flow.filter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -126,7 +124,7 @@ private fun WeatherStandIn(search: WeatherSearchNavigation) {
     var shown by rememberSaveable { mutableStateOf("Zagreb") }
     val handoff = search.placeSelections
     LaunchedEffect(handoff) {
-        snapshotFlow { handoff.hasPending }.filter { it }.collect { handoff.take()?.let { shown = it.name } }
+        handoff.deliveries.collect { shown = it.name }
     }
     Column {
         Text("Showing $shown")

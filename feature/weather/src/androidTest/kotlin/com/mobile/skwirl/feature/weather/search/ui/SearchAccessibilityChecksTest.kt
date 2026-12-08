@@ -63,6 +63,9 @@ class SearchAccessibilityChecksTest {
     fun loadingWithPreviousResultsPasses() = check(SearchSamples.loadingWithPrevious)
 
     @Test
+    fun loadingWithPreviousResultsPassesInDarkTheme() = check(SearchSamples.loadingWithPrevious, darkTheme = true)
+
+    @Test
     fun noMatchPasses() = check(SearchSamples.empty)
 
     @Test

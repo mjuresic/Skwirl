@@ -31,6 +31,7 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -105,7 +106,7 @@ internal fun WeatherDashboard(
     val currentOnRefresh by rememberUpdatedState(onRefresh)
     val barActions =
         remember(searchOpener, searchTransition) {
-            TopBarActions({ currentOnRefresh() }, searchOpener.open, searchOpener.focus, searchTransition)
+            TopBarActions({ currentOnRefresh() }, searchOpener, searchTransition)
         }
     BoxWithConstraints(modifier = modifier.fillMaxSize().background(SkwirlTheme.colorScheme.background)) {
         val viewport = maxHeight
@@ -217,10 +218,21 @@ private fun DashboardSheet(
                 label = "sheetContent",
             ) { target ->
                 when (target) {
-                    is WeatherUiState.Content -> SheetContent(target, width, entrance, hourlyView)
-                    is WeatherUiState.Loading -> LoadingSkeleton(margin(width))
-                    is WeatherUiState.Error -> DashboardError(target, actions.onRetry)
-                    WeatherUiState.NoPlace -> WelcomeBlock(onSearch = actions.searchOpener.open, searchFocus = actions.searchOpener.focus)
+                    is WeatherUiState.Content -> {
+                        SheetContent(target, width, entrance, hourlyView)
+                    }
+
+                    is WeatherUiState.Loading -> {
+                        LoadingSkeleton(margin(width))
+                    }
+
+                    is WeatherUiState.Error -> {
+                        DashboardError(target, actions.onRetry)
+                    }
+
+                    WeatherUiState.NoPlace -> {
+                        WelcomeBlock(onSearch = actions.searchOpener.open, searchFocus = rememberReturnFocus(actions.searchOpener))
+                    }
                 }
             }
             Spacer(Modifier.height(SkwirlTheme.spacing.space12))
@@ -273,40 +285,6 @@ private data class SheetActions(
     val onRetry: () -> Unit,
     val searchOpener: SearchOpener,
 )
-
-/**
- * Opens search and remembers that it did, across leaving composition (search replaces this screen), so that on the way
- * back keyboard focus returns to the opener: the place selector, or the welcome block's button. In touch mode nothing
- * takes focus and the request does nothing.
- */
-@Stable
-internal class SearchOpener(
-    val open: () -> Unit,
-    val focus: FocusRequester,
-)
-
-@Composable
-private fun rememberSearchOpener(onSearch: () -> Unit): SearchOpener {
-    var opened by rememberSaveable { mutableStateOf(false) }
-    val focus = remember { FocusRequester() }
-    val currentOnSearch by rememberUpdatedState(onSearch)
-    // Runs once per composition of this screen, that is when it comes back from search.
-    LaunchedEffect(focus) {
-        if (opened) {
-            opened = false
-            focus.requestFocus()
-        }
-    }
-    return remember(focus) {
-        SearchOpener(
-            open = {
-                opened = true
-                currentOnSearch()
-            },
-            focus = focus,
-        )
-    }
-}
 
 internal fun placeOf(state: WeatherUiState) =
     when (state) {

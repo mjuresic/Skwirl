@@ -40,6 +40,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -85,8 +86,13 @@ private const val RECENT_HEADER_KEY = "recentHeader"
 private const val RESULT_KEY_PREFIX = "result:"
 private const val RECENT_KEY_PREFIX = "recent:"
 
-/** Opacity of the previous results while a new search runs: visibly old, and not selectable. */
-internal const val STALE_RESULTS_ALPHA = 0.45f
+/**
+ * Opacity of the previous results while a new search runs, together with "Updating results for …" and the progress line
+ * (and the rows are not selectable). A mild dim only: the rows are still read, so their text keeps ≥ 4.5:1 and their
+ * glyphs ≥ 3:1 on `sheet` in both themes. At 0.8 the weakest pair is light `onSurfaceVariant` at 5.1:1 (0.75 would be
+ * 4.5:1, too close); `SearchContrastTest` checks it against the theme tokens.
+ */
+internal const val STALE_RESULTS_ALPHA = 0.8f
 
 /**
  * One lazy list for every state, so the status line keeps its node (and its live region) across states, rows keep their
@@ -99,8 +105,14 @@ internal fun SearchBody(
     margin: Dp,
     listState: LazyListState,
     modifier: Modifier = Modifier,
+    isFieldCurrent: () -> Boolean = { true },
 ) {
     val content = state.content
+    // Results belong to the text the view model has seen. Until it sees the latest edit (the next frame at most), the
+    // rows on screen answer an older query: they are not selectable, and a tap in that frame is ignored as well.
+    val resultsSelectable = isFieldCurrent()
+    val onSelectResult: (Place) -> Unit =
+        remember(actions, isFieldCurrent) { { place -> if (isFieldCurrent()) actions.onSelect(place) } }
     val motion = SkwirlTheme.motion
     val stale = content is PlaceSearchContent.Loading
     val rowAlpha by animateFloatAsState(if (stale) STALE_RESULTS_ALPHA else 1f, motion.standard(), label = "staleResults")
@@ -123,7 +135,13 @@ internal fun SearchBody(
                 contentType = STATUS_KEY,
             ) { SearchStatusItem(status, margin, Modifier.itemMotion(this, SkwirlTheme.motion)) }
         }
-        stateItems(state, margin, actions, alpha = { rowAlpha }, onClearRecents = { confirmClear = true })
+        stateItems(
+            state = state,
+            margin = margin,
+            actions = actions,
+            results = ResultRows(selectable = resultsSelectable, onSelect = onSelectResult, alpha = { rowAlpha }),
+            onClearRecents = { confirmClear = true },
+        )
     }
     if (confirmClear) {
         ClearRecentsDialog(
@@ -141,7 +159,7 @@ private fun LazyListScope.stateItems(
     state: PlaceSearchUiState,
     margin: Dp,
     actions: PlaceSearchActions,
-    alpha: () -> Float,
+    results: ResultRows,
     onClearRecents: () -> Unit,
 ) {
     val content = state.content
@@ -162,11 +180,11 @@ private fun LazyListScope.stateItems(
         }
 
         is PlaceSearchContent.Loading -> {
-            places(content.previousResults, margin, enabled = false, alpha = alpha, onSelect = actions.onSelect)
+            places(content.previousResults, margin, enabled = false, alpha = results.alpha, onSelect = results.onSelect)
         }
 
         is PlaceSearchContent.Results -> {
-            places(content.items, margin, enabled = true, alpha = alpha, onSelect = actions.onSelect)
+            places(content.items, margin, enabled = results.selectable, alpha = results.alpha, onSelect = results.onSelect)
         }
 
         is PlaceSearchContent.Empty -> {
@@ -184,6 +202,16 @@ private fun LazyListScope.stateItems(
         }
     }
 }
+
+/**
+ * Whether settled result rows can be chosen now, what choosing one does, and their opacity (read in the draw layer).
+ * Recent places are always selectable.
+ */
+private class ResultRows(
+    val selectable: Boolean,
+    val onSelect: (Place) -> Unit,
+    val alpha: () -> Float,
+)
 
 private const val MESSAGE_IDLE = "idle"
 private const val RETRY_KEY = "retry"

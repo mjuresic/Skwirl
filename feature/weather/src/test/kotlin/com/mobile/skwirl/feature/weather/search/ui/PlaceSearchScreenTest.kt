@@ -170,7 +170,7 @@ class PlaceSearchScreenTest {
         field().performTextReplacement("Krka")
         rule.typeWithoutSettling(presentation)
 
-        status().assertTextEquals("Searching…").assert(isNotLiveRegion)
+        status().assertTextEquals("Updating results for “Krka”…").assert(isNotLiveRegion)
         rule.onNodeWithTag(SEARCH_PROGRESS_TAG, useUnmergedTree = true).assertExists()
         listOf(KRK_TOWN, KRK_ISLAND, KRKA).forEach { rule.onNodeWithContentDescription(it).assertIsNotEnabled() }
 
