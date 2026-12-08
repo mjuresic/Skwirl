@@ -14,3 +14,10 @@ data object WeatherKey : NavKey
 /** Journey, a placeholder until P1. */
 @Serializable
 data object JourneyKey : NavKey
+
+/**
+ * City search, opened from Weather's place selector or welcome block; only the Weather stack holds it. Full screen on
+ * every width until the expanded list pane exists (SCREENS.md §2; W-012 adds the list-detail scene).
+ */
+@Serializable
+data object PlaceSearchKey : NavKey

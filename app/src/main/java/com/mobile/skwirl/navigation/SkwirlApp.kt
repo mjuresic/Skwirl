@@ -2,6 +2,8 @@ package com.mobile.skwirl.navigation
 
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -13,6 +15,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -20,25 +23,30 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.scene.Scene
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import androidx.navigation3.ui.defaultPredictivePopTransitionSpec
 import androidx.window.core.layout.WindowSizeClass
 import com.mobile.skwirl.core.designsystem.component.skwirlFocusRing
+import com.mobile.skwirl.core.designsystem.theme.SkwirlMotion
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.core.designsystem.theme.isLargeFont
 import com.mobile.skwirl.feature.weather.WeatherHomeScreen
+import com.mobile.skwirl.feature.weather.search.ui.PlaceSearchScreen
+import com.mobile.skwirl.feature.weather.search.ui.SearchTransition
 
 /**
  * The app shell (ADR-0010): adaptive navigation around the current destination's back stack.
  *
- * @param entryProvider maps each key to its screen. This is where features are plugged in; tests replace it.
+ * @param entryProvider maps each key to its screen; `null` uses the app's features ([skwirlEntryProvider]). Tests replace
+ *   it.
  */
 @Composable
 fun SkwirlApp(
     destinations: List<TopLevelDestination>,
     modifier: Modifier = Modifier,
     navigationState: SkwirlNavigationState = rememberSkwirlNavigationState(destinations),
-    entryProvider: (NavKey) -> NavEntry<NavKey> = skwirlEntryProvider,
+    entryProvider: ((NavKey) -> NavEntry<NavKey>)? = null,
 ) {
     val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
     val suiteType = navigationSuiteType(windowSizeClass, destinations.size, largeFont = isLargeFont())
@@ -116,28 +124,67 @@ private fun DestinationItem(
     )
 }
 
+/**
+ * The current stack's top screen. Wrapped in a [SharedTransitionLayout] so that screens can share elements across a
+ * navigation (Weather's place selector grows into the search field).
+ */
 @Composable
 private fun SkwirlNavDisplay(
     navigationState: SkwirlNavigationState,
-    entryProvider: (NavKey) -> NavEntry<NavKey>,
+    entryProvider: ((NavKey) -> NavEntry<NavKey>)?,
 ) {
     val motion = SkwirlTheme.motion
     val crossfade: AnimatedContentTransitionScope<Scene<NavKey>>.() -> ContentTransform = {
         fadeIn(motion.standard()) togetherWith fadeOut(motion.standard())
     }
     val predictivePop = defaultPredictivePopTransitionSpec<NavKey>()
-    NavDisplay(
-        entries = navigationState.rememberVisibleEntries(entryProvider),
-        onBack = navigationState::back,
-        transitionSpec = crossfade,
-        popTransitionSpec = crossfade,
-        // Reduced motion drops the scale that the default predictive back animation adds (TOKENS.md §8).
-        predictivePopTransitionSpec = { edge -> if (motion.reduced) crossfade() else predictivePop(edge) },
-    )
+    SharedTransitionLayout {
+        val entries = entryProvider ?: skwirlEntryProvider(navigationState, sharedTransitionScope = this)
+        NavDisplay(
+            entries = navigationState.rememberVisibleEntries(entries),
+            onBack = navigationState::back,
+            sharedTransitionScope = this,
+            transitionSpec = crossfade,
+            popTransitionSpec = crossfade,
+            // Reduced motion drops the scale that the default predictive back animation adds (TOKENS.md §8).
+            predictivePopTransitionSpec = { edge -> if (motion.reduced) crossfade() else predictivePop(edge) },
+        )
+    }
 }
 
-private val skwirlEntryProvider: (NavKey) -> NavEntry<NavKey> =
-    entryProvider {
-        entry<WeatherKey> { WeatherHomeScreen() }
-        entry<JourneyKey> { JourneyPlaceholderScreen() }
+/** The app's features by key. */
+@Composable
+private fun skwirlEntryProvider(
+    navigationState: SkwirlNavigationState,
+    sharedTransitionScope: SharedTransitionScope,
+): (NavKey) -> NavEntry<NavKey> {
+    val search = rememberWeatherSearchNavigation(navigationState)
+    val motion = SkwirlTheme.motion
+    return remember(search, sharedTransitionScope, motion) {
+        entryProvider {
+            entry<WeatherKey> {
+                WeatherHomeScreen(
+                    onSearch = search::openSearch,
+                    placeSelections = search.placeSelections,
+                    searchTransition = SearchTransition(sharedTransitionScope, LocalNavAnimatedContentScope.current),
+                )
+            }
+            entry<PlaceSearchKey>(metadata = searchScreenMotion(motion)) {
+                PlaceSearchScreen(
+                    onSelectPlace = search::choose,
+                    onBack = search::closeSearch,
+                    transition = SearchTransition(sharedTransitionScope, LocalNavAnimatedContentScope.current),
+                )
+            }
+            entry<JourneyKey> { JourneyPlaceholderScreen() }
+        }
     }
+}
+
+/**
+ * Search comes in over `motionEnter` and leaves over `motionExit` (TOKENS.md §8 "search in/out"), so the place selector's
+ * transform into the field has the whole transition to run. Instant under reduced motion.
+ */
+private fun searchScreenMotion(motion: SkwirlMotion): Map<String, Any> =
+    NavDisplay.transitionSpec { fadeIn(motion.enter()) togetherWith fadeOut(motion.exit()) } +
+        NavDisplay.popTransitionSpec { fadeIn(motion.enter()) togetherWith fadeOut(motion.exit()) }

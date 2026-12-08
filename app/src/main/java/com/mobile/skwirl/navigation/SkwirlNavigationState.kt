@@ -43,9 +43,19 @@ class SkwirlNavigationState internal constructor(
         }
     }
 
-    /** Opens a screen on top of the current destination. */
+    /** Opens a screen on top of the current destination; one already on top is not opened twice (a double tap). */
     fun navigate(key: NavKey) {
-        backStacks.getValue(selected).add(key)
+        val stack = backStacks.getValue(selected)
+        if (stack.lastOrNull() != key) stack.add(key)
+    }
+
+    /**
+     * Closes [key] if it is the screen on top of the current destination, and does nothing otherwise, so a screen that
+     * closes itself twice (a second tap during its exit) never takes another screen with it.
+     */
+    fun close(key: NavKey) {
+        val stack = backStacks.getValue(selected)
+        if (stack.size > 1 && stack.last() == key) stack.removeAt(stack.lastIndex)
     }
 
     fun back() {
