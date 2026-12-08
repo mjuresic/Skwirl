@@ -16,15 +16,18 @@ import com.mobile.skwirl.core.domain.place.Coordinates
 import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.weather.Celsius
 import com.mobile.skwirl.core.domain.weather.Forecast
+import com.mobile.skwirl.core.domain.weather.ForecastSnapshot
 import com.mobile.skwirl.core.domain.weather.WeatherCondition
 import com.mobile.skwirl.core.domain.weather.WeatherSource
 import com.mobile.skwirl.core.testing.time.MutableClock
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -93,6 +96,7 @@ class RoomForecastCacheTest {
 
             cache.replace(minimalPlace, nullFieldsForecast)
             val cached = cache.get(minimalPlace)!!
+            val persistedPlace = database.forecastCacheDao().getSnapshot(PlaceKey.from(minimalPlace).value)!!.place
 
             assertEquals(nullFieldsForecast, cached.forecast)
             assertNotNull(cached.forecast.current)
@@ -113,8 +117,8 @@ class RoomForecastCacheTest {
                     .single()
                     .sunset,
             )
-            assertNull(cached.forecast.place.region)
-            assertNull(cached.forecast.place.country)
+            assertNull(persistedPlace.region)
+            assertNull(persistedPlace.country)
 
             cache.replace(minimalPlace, nullFieldsForecast.copy(current = null))
             assertNull(cache.get(minimalPlace)!!.forecast.current)
@@ -237,34 +241,44 @@ class RoomForecastCacheTest {
         }
 
     @Test
-    fun `concurrent readers never observe partial or mixed forecast during repeated atomic replaces`() =
+    fun `concurrent readers never observe null, partial, or mixed forecast during atomic replaces`() =
         runBlocking {
             val genA = sampleForecast(zagreb, baseInstant, hours = 24, days = 5, baseTemp = 10.0)
             val genB = sampleForecast(zagreb, baseInstant.plus(Duration.ofMinutes(1)), hours = 36, days = 7, baseTemp = 30.0)
             cache.replace(zagreb, genA)
 
             val writingDone = AtomicBoolean(false)
-            val readsObserved = AtomicInteger(0)
+            val initialSeedObserved = CompletableDeferred<Unit>()
+            val sawReplacementInFlow = CompletableDeferred<Unit>()
+            val flowEmissions = AtomicInteger(0)
+            val pollingReads = AtomicInteger(0)
 
             coroutineScope {
                 val flowCollector =
                     launch(Dispatchers.IO) {
                         cache.observe(zagreb).collect { cached ->
-                            if (cached != null) {
-                                assertConsistentGeneration(cached.forecast, genA, genB)
-                                readsObserved.incrementAndGet()
+                            assertNotNull("Flow must never emit null after seeding during atomic replace", cached)
+                            val forecast = cached!!.forecast
+                            assertConsistentGeneration(forecast, genA, genB)
+                            flowEmissions.incrementAndGet()
+                            if (forecast.retrievedAt == genA.retrievedAt) {
+                                initialSeedObserved.complete(Unit)
+                            } else if (forecast.retrievedAt == genB.retrievedAt) {
+                                sawReplacementInFlow.complete(Unit)
                             }
                         }
                     }
+
+                withTimeout(CONCURRENT_TIMEOUT_MS) { initialSeedObserved.await() }
 
                 val pollingReaders =
                     List(2) {
                         async(Dispatchers.IO) {
                             while (!writingDone.get()) {
                                 val cached = cache.get(zagreb)
-                                assertNotNull("Snapshot must never disappear mid-replace", cached)
+                                assertNotNull("Polling reader must never see null mid-replace", cached)
                                 assertConsistentGeneration(cached!!.forecast, genA, genB)
-                                readsObserved.incrementAndGet()
+                                pollingReads.incrementAndGet()
                             }
                         }
                     }
@@ -272,26 +286,41 @@ class RoomForecastCacheTest {
                 repeat(30) { iteration ->
                     cache.replace(zagreb, if (iteration % 2 == 0) genB else genA)
                 }
+                // End on genB so even if Room conflates intermediate writes, Flow observes a distinct replacement.
+                cache.replace(zagreb, genB)
                 writingDone.set(true)
 
                 pollingReaders.forEach { it.await() }
+                withTimeout(CONCURRENT_TIMEOUT_MS) { sawReplacementInFlow.await() }
                 flowCollector.cancelAndJoin()
             }
 
-            assertTrue("Expected concurrent reads to execute, saw ${readsObserved.get()}", readsObserved.get() > 0)
+            assertTrue("Expected Flow to emit seed plus replacement, saw ${flowEmissions.get()}", flowEmissions.get() >= 2)
+            assertTrue("Expected polling readers to execute, saw ${pollingReads.get()}", pollingReads.get() > 0)
         }
 
     @Test
-    fun `matches nearby coordinates rounding to the same placeKey`() =
+    fun `rounded-key hit re-labels forecast to requested place so ForecastSnapshot succeeds`() =
         runBlocking {
             val storedPlace = Place("Zagreb", zagrebZone, Coordinates.of(45.81501, 15.98191))
-            val nearbyQuery = Place("Zagreb", zagrebZone, Coordinates.of(45.81504, 15.98194))
+            val nearbyQuery = Place("Zagreb Center", zagrebZone, Coordinates.of(45.81504, 15.98194))
 
             cache.replace(storedPlace, sampleForecast(storedPlace, baseInstant, hours = 2, days = 1))
-            val hit = cache.get(nearbyQuery)
 
-            assertNotNull(hit)
-            assertEquals(PlaceKey.from(storedPlace), hit!!.placeKey)
+            val hit = cache.get(nearbyQuery)!!
+            assertEquals(PlaceKey.from(storedPlace), hit.placeKey)
+            assertEquals(nearbyQuery, hit.forecast.place)
+            val snapshotFromGet = ForecastSnapshot(place = nearbyQuery, forecast = hit.forecast, freshness = hit.freshness)
+            assertEquals(nearbyQuery, snapshotFromGet.place)
+
+            cache.observe(nearbyQuery).test {
+                val observed = awaitItem()!!
+                assertEquals(nearbyQuery, observed.forecast.place)
+                val snapshotFromFlow =
+                    ForecastSnapshot(place = nearbyQuery, forecast = observed.forecast, freshness = observed.freshness)
+                assertEquals(nearbyQuery, snapshotFromFlow.place)
+                cancelAndIgnoreRemainingEvents()
+            }
         }
 
     @Test(expected = IllegalArgumentException::class)
@@ -317,5 +346,9 @@ class RoomForecastCacheTest {
         assertEquals(expected.daily.size, observed.daily.size)
         assertEquals(expected.hourly.first().temperature, observed.hourly.first().temperature)
         assertEquals(expected.hourly.last().temperature, observed.hourly.last().temperature)
+    }
+
+    private companion object {
+        const val CONCURRENT_TIMEOUT_MS: Long = 10_000L
     }
 }

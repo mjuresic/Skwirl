@@ -1,6 +1,5 @@
 package com.mobile.skwirl.core.data.cache
 
-import com.mobile.skwirl.core.domain.place.Coordinates
 import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.time.hourBucketStart
 import com.mobile.skwirl.core.domain.time.toLocalDateIn
@@ -21,7 +20,6 @@ import com.mobile.skwirl.core.domain.weather.WeatherSource
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.ZoneOffset
 
 internal fun toWriteBatch(
@@ -67,21 +65,20 @@ internal fun toWriteBatch(
 }
 
 internal fun CachedPlaceWithForecast.toCachedForecast(
+    requestedPlace: Place,
     clock: Clock,
     freshnessPolicy: FreshnessPolicy?,
 ): CachedForecast? {
     val snapshotWithSeries = snapshot ?: return null
     val snapshotEntity = snapshotWithSeries.snapshot
-    val domainPlace = place.toDomain()
 
     // Capture `now` once so coverage filtering and freshness evaluation share the exact same instant (ADR-0008).
     val now = clock.instant()
     val fixedClock = Clock.fixed(now, ZoneOffset.UTC)
-    val nowBucket = now.hourBucketStart(domainPlace.timeZone)
-    val today = now.toLocalDateIn(domainPlace.timeZone)
+    val nowBucket = now.hourBucketStart(requestedPlace.timeZone)
+    val today = now.toLocalDateIn(requestedPlace.timeZone)
 
     val storedCoverage = snapshotEntity.toStoredCoverage()
-    val isNowBucketInStoredSpan = storedCoverage == null || storedCoverage.contains(nowBucket)
 
     // Explicitly sort before domain construction: Room @Relation queries have no guaranteed SQL ORDER BY.
     val filteredHourly =
@@ -99,12 +96,9 @@ internal fun CachedPlaceWithForecast.toCachedForecast(
             .sortedBy { it.date }
             .filter { row -> !row.date.isBefore(today) }
 
-    // Never present current conditions from a snapshot whose coverage window no longer covers `nowBucket`.
-    val filteredCurrent = if (isNowBucketInStoredSpan) snapshotEntity.current?.toDomain() else null
-
-    val forecast =
+    val candidateForecast =
         Forecast(
-            place = domainPlace,
+            place = requestedPlace,
             source =
                 WeatherSource(
                     id = snapshotEntity.sourceId,
@@ -114,11 +108,20 @@ internal fun CachedPlaceWithForecast.toCachedForecast(
             retrievedAt = Instant.ofEpochMilli(snapshotEntity.retrievedAtEpochMs),
             currentExpiresAt = Instant.ofEpochMilli(snapshotEntity.currentExpiresAtEpochMs),
             forecastExpiresAt = Instant.ofEpochMilli(snapshotEntity.forecastExpiresAtEpochMs),
-            current = filteredCurrent,
+            current = snapshotEntity.current?.toDomain(),
             hourly = filteredHourly,
             daily = filteredDaily,
         )
 
+    // Use the domain's actual-bucket coverage check so interior gaps and empty hourly series also clear `current`.
+    val forecast =
+        if (candidateForecast.currentHourForecast(fixedClock) == null && candidateForecast.current != null) {
+            candidateForecast.copy(current = null)
+        } else {
+            candidateForecast
+        }
+
+    // Evaluate freshness against the final returned (filtered) forecast so freshness and forecast always agree.
     val freshness = forecast.evaluateFreshness(fixedClock, freshnessPolicy)
     val status =
         when {
@@ -135,15 +138,6 @@ internal fun CachedPlaceWithForecast.toCachedForecast(
         storedCoverage = storedCoverage,
     )
 }
-
-private fun PlaceEntity.toDomain(): Place =
-    Place(
-        name = name,
-        timeZone = ZoneId.of(timeZoneId),
-        coordinates = Coordinates.of(latitude, longitude),
-        region = region,
-        country = country,
-    )
 
 private fun ForecastSnapshotEntity.toStoredCoverage(): ForecastCoverage? {
     val start = coverageStartEpochMs

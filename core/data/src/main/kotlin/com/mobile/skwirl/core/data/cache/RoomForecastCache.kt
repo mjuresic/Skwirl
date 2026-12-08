@@ -41,7 +41,11 @@ internal class RoomForecastCache(
                     .distinctUntilChanged { previous, current ->
                         previous?.hasSameContentAs(current) ?: (current == null)
                     }.map { entity ->
-                        entity?.toCachedForecast(clock, freshnessPolicy)
+                        entity?.toCachedForecast(
+                            requestedPlace = place,
+                            clock = clock,
+                            freshnessPolicy = freshnessPolicy,
+                        )
                     },
             )
         }.flowOn(ioDispatcher)
@@ -56,7 +60,11 @@ internal class RoomForecastCache(
                     forecastDao.touchPlace(key.value, clock.instant().toEpochMilli())
                     current
                 }
-            snapshot?.toCachedForecast(clock, freshnessPolicy)
+            snapshot?.toCachedForecast(
+                requestedPlace = place,
+                clock = clock,
+                freshnessPolicy = freshnessPolicy,
+            )
         }
 
     override suspend fun replace(
@@ -77,7 +85,6 @@ internal class RoomForecastCache(
                 retentionDao.evictBeyondRetention(
                     ageCutoffEpochMs = ageCutoffEpochMs,
                     maxPlaces = retentionPolicy.maxPlaces,
-                    excludePlaceKey = placeKey.value,
                 )
             }
         }

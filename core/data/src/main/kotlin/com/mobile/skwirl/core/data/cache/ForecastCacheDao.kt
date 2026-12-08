@@ -58,17 +58,13 @@ internal interface ForecastRetentionDao {
     @Query(
         """
         DELETE FROM cached_places
-        WHERE place_key != :excludePlaceKey
-          AND place_key IN (
-              SELECT place_key FROM forecast_snapshots
-              WHERE retrieved_at_epoch_ms <= :ageCutoffEpochMs
-          )
+        WHERE place_key IN (
+            SELECT place_key FROM forecast_snapshots
+            WHERE retrieved_at_epoch_ms <= :ageCutoffEpochMs
+        )
         """,
     )
-    suspend fun deleteExpiredPlaces(
-        ageCutoffEpochMs: Long,
-        excludePlaceKey: String = NO_EXCLUDED_PLACE_KEY,
-    ): Int
+    suspend fun deleteExpiredPlaces(ageCutoffEpochMs: Long): Int
 
     @Query(
         """
@@ -89,15 +85,9 @@ internal interface ForecastRetentionDao {
     suspend fun evictBeyondRetention(
         ageCutoffEpochMs: Long,
         maxPlaces: Int,
-        excludePlaceKey: String = NO_EXCLUDED_PLACE_KEY,
     ): Int {
-        val expired = deleteExpiredPlaces(ageCutoffEpochMs, excludePlaceKey)
+        val expired = deleteExpiredPlaces(ageCutoffEpochMs)
         val overflow = deleteOverflowPlaces(maxPlaces)
         return expired + overflow
-    }
-
-    companion object {
-        /** Sentinel key that can never match a valid non-blank [PlaceKey]. */
-        const val NO_EXCLUDED_PLACE_KEY: String = ""
     }
 }

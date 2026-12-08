@@ -4,14 +4,18 @@ import app.cash.turbine.test
 import com.mobile.skwirl.core.data.cache.ForecastCacheTestFixtures.baseInstant
 import com.mobile.skwirl.core.data.cache.ForecastCacheTestFixtures.city
 import com.mobile.skwirl.core.data.cache.ForecastCacheTestFixtures.createInMemoryDatabase
+import com.mobile.skwirl.core.data.cache.ForecastCacheTestFixtures.dailyRow
 import com.mobile.skwirl.core.data.cache.ForecastCacheTestFixtures.hourlyRow
 import com.mobile.skwirl.core.data.cache.ForecastCacheTestFixtures.rawRowCount
 import com.mobile.skwirl.core.data.cache.ForecastCacheTestFixtures.sampleForecast
 import com.mobile.skwirl.core.data.cache.ForecastCacheTestFixtures.zagreb
 import com.mobile.skwirl.core.data.cache.ForecastCacheTestFixtures.zagrebZone
+import com.mobile.skwirl.core.domain.weather.Celsius
+import com.mobile.skwirl.core.domain.weather.CurrentConditions
 import com.mobile.skwirl.core.domain.weather.Forecast
 import com.mobile.skwirl.core.domain.weather.ForecastCoverage
 import com.mobile.skwirl.core.domain.weather.FreshnessPolicy
+import com.mobile.skwirl.core.domain.weather.WeatherCondition
 import com.mobile.skwirl.core.domain.weather.WeatherSource
 import com.mobile.skwirl.core.testing.time.MutableClock
 import kotlinx.coroutines.Dispatchers
@@ -26,8 +30,10 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.time.Clock
 import java.time.Duration
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 
 @RunWith(RobolectricTestRunner::class)
@@ -169,23 +175,88 @@ class RoomForecastCachePolicyTest {
         }
 
     @Test
-    fun `interior hourly gap at current hour bucket reports expired coverage`() =
+    fun `interior hourly gap clears populated current, reports expired coverage, and keeps future rows`() =
         runBlocking {
             val cache = createCache()
+            val populatedCurrent =
+                CurrentConditions(
+                    validAt = baseInstant,
+                    temperature = Celsius(21.0),
+                    apparentTemperature = null,
+                    relativeHumidity = null,
+                    precipitation = null,
+                    condition = WeatherCondition.Known.CLEAR_SKY,
+                    windSpeed = null,
+                    windGusts = null,
+                )
             val forecast =
                 Forecast.create(
                     place = zagreb,
                     source = WeatherSource.OpenMeteo,
                     retrievedAt = baseInstant,
+                    current = populatedCurrent,
                     hourly = listOf(hourlyRow(baseInstant, 20.0), hourlyRow(baseInstant.plus(2, ChronoUnit.HOURS), 22.0)),
                 )
             cache.replace(zagreb, forecast)
 
-            clock.setInstant(baseInstant.plus(Duration.ofHours(1)).plus(Duration.ofMinutes(10)))
+            val readAt = baseInstant.plus(Duration.ofHours(1)).plus(Duration.ofMinutes(10))
+            clock.setInstant(readAt)
             val atGap = cache.get(zagreb)!!
+
             assertEquals(CacheStatus.EXPIRED_COVERAGE, atGap.status)
-            assertTrue(atGap.freshness.isBeyondCoverage)
+            assertFalse(atGap.isWithinCoverage)
+            assertNull(atGap.forecast.current)
             assertEquals(listOf(baseInstant.plus(2, ChronoUnit.HOURS)), atGap.forecast.hourly.map { it.time })
+            assertEquals(
+                atGap.forecast.evaluateFreshness(Clock.fixed(readAt, ZoneOffset.UTC)),
+                atGap.freshness,
+            )
+            assertFalse(atGap.freshness.isCurrentStale)
+            assertTrue(atGap.freshness.isBeyondCoverage)
+        }
+
+    @Test
+    fun `empty hourly series clears populated current, reports expired coverage, and keeps valid daily rows`() =
+        runBlocking {
+            val cache = createCache()
+            val today = baseInstant.atZone(zagrebZone).toLocalDate()
+            val populatedCurrent =
+                CurrentConditions(
+                    validAt = baseInstant,
+                    temperature = Celsius(19.0),
+                    apparentTemperature = null,
+                    relativeHumidity = null,
+                    precipitation = null,
+                    condition = WeatherCondition.Known.MAINLY_CLEAR,
+                    windSpeed = null,
+                    windGusts = null,
+                )
+            val forecast =
+                Forecast.create(
+                    place = zagreb,
+                    source = WeatherSource.OpenMeteo,
+                    retrievedAt = baseInstant,
+                    current = populatedCurrent,
+                    hourly = emptyList(),
+                    daily = listOf(dailyRow(today), dailyRow(today.plusDays(1))),
+                )
+            cache.replace(zagreb, forecast)
+
+            val readAt = baseInstant.plus(Duration.ofMinutes(20))
+            clock.setInstant(readAt)
+            val cached = cache.get(zagreb)!!
+
+            assertEquals(CacheStatus.EXPIRED_COVERAGE, cached.status)
+            assertFalse(cached.isWithinCoverage)
+            assertNull(cached.forecast.current)
+            assertTrue(cached.forecast.hourly.isEmpty())
+            assertEquals(listOf(today, today.plusDays(1)), cached.forecast.daily.map { it.date })
+            assertEquals(
+                cached.forecast.evaluateFreshness(Clock.fixed(readAt, ZoneOffset.UTC)),
+                cached.freshness,
+            )
+            assertFalse(cached.freshness.isCurrentStale)
+            assertTrue(cached.freshness.isBeyondCoverage)
         }
 
     @Test
@@ -242,6 +313,32 @@ class RoomForecastCachePolicyTest {
             assertNotNull(cache.get(placeB))
             assertEquals(3, rawRowCount(database, "hourly_forecasts"))
             assertEquals(2, rawRowCount(database, "daily_forecasts"))
+        }
+
+    @Test
+    fun `replace enforces maxAge cutoff on target itself leaving miss and zero rows`() =
+        runBlocking {
+            val maxAge = Duration.ofDays(7)
+            val cache = createCache(retentionPolicy = CacheRetentionPolicy(maxPlaces = 10, maxAge = maxAge))
+            val now = baseInstant.plus(maxAge)
+            clock.setInstant(now)
+
+            // Retrieved exactly maxAge ago (half-open cutoff): evicted inside the replace transaction itself.
+            val atCutoffForecast = sampleForecast(zagreb, retrievedAt = baseInstant, hours = 3, days = 2)
+            cache.replace(zagreb, atCutoffForecast)
+
+            assertNull(cache.get(zagreb))
+            assertEquals(0, cache.cachedPlaceCount())
+            assertEquals(0, rawRowCount(database, "cached_places"))
+            assertEquals(0, rawRowCount(database, "forecast_snapshots"))
+            assertEquals(0, rawRowCount(database, "hourly_forecasts"))
+            assertEquals(0, rawRowCount(database, "daily_forecasts"))
+
+            // 1 ms newer than cutoff is strictly within [retrievedAt, retrievedAt + maxAge) and retained.
+            val insideWindowForecast = sampleForecast(zagreb, retrievedAt = baseInstant.plusMillis(1), hours = 3, days = 2)
+            cache.replace(zagreb, insideWindowForecast)
+            assertNotNull(cache.get(zagreb))
+            assertEquals(1, cache.cachedPlaceCount())
         }
 
     @Test

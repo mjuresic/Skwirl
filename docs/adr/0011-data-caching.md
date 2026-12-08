@@ -70,8 +70,10 @@ URL) is persisted on every snapshot so UI screens always render the required Ope
      `BigDecimal` with `RoundingMode.HALF_UP` (locale-independent), normalising `-0.0000` to `0.0000`, and appends
      `|${timeZone.id}` (`"$lat,$lon|${timeZone.id}"`).
    - Including `ZoneId` prevents reusing a snapshot whose daily local-date boundaries were computed for a different time
-     zone. Exact coordinates and display fields remain stored on `cached_places` for faithful round-trips. `PlaceKey`
-     contains coordinates and must never be logged (SPEC §4.1).
+     zone. Exact coordinates and display fields remain stored on `cached_places`, while reads (`get` and `observe`)
+     re-label `CachedForecast.forecast.place` with the **requested** `Place` so rounded-key hits satisfy
+     `ForecastSnapshot`'s `forecast.place == place` invariant by default. `PlaceKey` contains coordinates and must never
+     be logged (SPEC §4.1).
 
 4. **Time storage (ADR-0008).**
    - All `Instant` values are stored as UTC epoch milliseconds (`INTEGER`). Millisecond resolution preserves exact
@@ -91,12 +93,15 @@ URL) is persisted on every snapshot so UI screens always render the required Ope
      trigger duplicate emissions.
 
 6. **Read-time coverage filtering and freshness states.**
-   - Every read captures `clock.instant()` once and applies both coverage filtering and `Forecast.evaluateFreshness`
-     against that single instant (ADR-0008):
+   - Every read captures `clock.instant()` once and applies coverage filtering, actual-bucket coverage checks, and
+     `Forecast.evaluateFreshness` against that single instant (ADR-0008):
      - `hourly` keeps only rows in `[nowBucket, storedCoverage.endInclusive]` (past hours and out-of-coverage rows are
        never served).
      - `daily` keeps only rows with `date >= today` in `place.timeZone`.
-     - `current` is cleared (`null`) when `nowBucket` lies outside `storedCoverage`.
+     - `current` is cleared (`null`) whenever the domain's actual-bucket check (`Forecast.currentHourForecast`) finds no
+       hourly row covering `nowBucket` (past coverage end, before coverage start, interior gap, or empty hourly series).
+     - `freshness` and `status` are evaluated on the final returned (filtered) `Forecast` so callers always see
+       consistent `forecast`, `freshness`, and `status`.
    - `CacheStatus` explicitly distinguishes:
      - `FRESH`: within expiry and covering `nowBucket`.
      - `STALE`: past 15-minute current or 60-minute forecast expiry (or custom `FreshnessPolicy` override), but still
@@ -107,8 +112,8 @@ URL) is persisted on every snapshot so UI screens always render the required Ope
 7. **Bounded retention (`CacheRetentionPolicy`).**
    - Configurable defaults: `maxPlaces = 20` (LRU by `last_accessed_at_epoch_ms DESC, place_key ASC`) and `maxAge = 7`
      days (half-open: snapshots with `age >= maxAge`, i.e., `retrievedAt <= now - maxAge`, are evicted).
-   - Enforced inside `replace` (evicting expired other places and trimming LRU overflow) and on demand via
-     `ForecastCache.evictBeyondRetention(now)`.
+   - Enforced uniformly across all keys (including the target of `replace`) inside the `replace` transaction and on
+     demand via `ForecastCache.evictBeyondRetention(now)`.
 
 8. **Test strategy: JVM in-memory Room with Robolectric 4.18.1.**
    - `RoomForecastCacheTest` runs against `Room.inMemoryDatabaseBuilder` under Robolectric (`sdk = 33`, matching
@@ -133,6 +138,6 @@ URL) is persisted on every snapshot so UI screens always render the required Ope
   hygiene, and future M2 queryability.
 - `Instant` sub-millisecond nanoseconds are truncated to milliseconds on persistence (Open-Meteo timestamps have
   one-second resolution).
-- W-005 (`WeatherRepository`) builds on `ForecastCache`, reconciles `ForecastSnapshot.place` when sub-11 m coordinates
-  hit an existing `PlaceKey`, and decides whether partial remote payloads (non-empty `MappingWarning`s, ADR-0009)
-  replace a more complete cached snapshot.
+- W-005 (`WeatherRepository`) builds on `ForecastCache` directly (rounded-key hits already re-label `forecast.place` to
+  the requested `Place` for `ForecastSnapshot`) and decides whether partial remote payloads (non-empty
+  `MappingWarning`s, ADR-0009) replace a more complete cached snapshot.

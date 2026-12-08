@@ -50,14 +50,14 @@ data class CacheRetentionPolicy(
  * Forecast read from [ForecastCache], filtered to the active coverage window and evaluated against the injected
  * [java.time.Clock].
  *
- * Read-time coverage guarantees:
+ * Read-time guarantees:
  * - [Forecast.hourly] contains only rows in `[nowBucket, storedCoverage.endInclusive]`.
  * - [Forecast.daily] contains only rows on or after `today` in `forecast.place.timeZone`.
- * - [Forecast.current] is cleared (`null`) when `nowBucket` falls outside [storedCoverage].
- *
- * Note for repositories (W-005): [forecast.place] preserves the persisted [Place] metadata. When a query matches via
- * rounded [PlaceKey] with sub-11 m coordinate differences, repositories building `ForecastSnapshot` should align the
- * place field intentionally.
+ * - [Forecast.current] is cleared (`null`) whenever no hourly row covers `nowBucket` (past coverage end, before
+ *   coverage start, interior gap, or empty hourly series).
+ * - [freshness] and [status] describe the returned (filtered) [forecast].
+ * - [Forecast.place] is re-labelled to the requested [Place] on rounded-[PlaceKey] hits so callers (such as W-005
+ *   building `ForecastSnapshot`) satisfy `forecast.place == place` by default.
  */
 data class CachedForecast(
     val placeKey: PlaceKey,
@@ -79,19 +79,22 @@ data class CachedForecast(
 interface ForecastCache {
     /**
      * Observes the cached forecast for [place] (keyed by [PlaceKey.from]). Emits `null` on miss, or a coverage-filtered
-     * [CachedForecast] evaluated at emission time. Crossing an expiry instant due to the passage of time alone does not
-     * trigger a new emission; callers must re-evaluate [Forecast.evaluateFreshness] with their own injected `Clock`.
+     * [CachedForecast] re-labelled with [place] and evaluated at emission time. Crossing an expiry instant due to the
+     * passage of time alone does not trigger a new emission; callers must re-evaluate [Forecast.evaluateFreshness] with
+     * their own injected `Clock`.
      */
     fun observe(place: Place): Flow<CachedForecast?>
 
     /**
-     * One-shot read of the cached forecast for [place], updating LRU access recency if present.
+     * One-shot read of the cached forecast for [place], updating LRU access recency if present and re-labelling the
+     * returned forecast with [place].
      */
     suspend fun get(place: Place): CachedForecast?
 
     /**
-     * Atomically replaces the cached forecast for [place] in a single database transaction and enforces retention bounds.
-     * Readers observing [observe] or calling [get] never see partially deleted or half-inserted rows.
+     * Atomically replaces the cached forecast for [place] in a single database transaction and enforces retention bounds
+     * (including max-age eviction across all keys, including [place]). Readers observing [observe] or calling [get]
+     * never see partially deleted or half-inserted rows.
      */
     suspend fun replace(
         place: Place,
