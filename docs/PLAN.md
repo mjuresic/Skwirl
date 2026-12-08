@@ -77,6 +77,7 @@ Q-001 may start right after the P0 gate (benchmarks of weather CUJs) and be exte
 | T-011 | CI + Renovate | P0 | T-006, T-009, T-010 |
 | T-012 | Gradle wrapper → latest stable | P0 | T-002 |
 | T-013 | Detekt 2.x migration (backlog, when stable) | P2 | T-005 |
+| T-014 | Incremental KSP snapshot flake in :app | P0 | T-008 |
 | D-001 | RainViewer research | P0 | — |
 | D-002 | Mobbin MCP research | P0 | — |
 | D-003 | Screen inventory, wireframes, tokens | P0 | D-001, D-002 |

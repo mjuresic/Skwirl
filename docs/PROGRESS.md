@@ -5,7 +5,7 @@ Single source of truth for status. Update in the same commit as each task. Statu
 
 ## Current state — 2026-12-07 (end of CLI-lead session)
 
-- Phase: M00-B complete (squad validated); M0 foundation in progress: **T-001…T-008, T-012, D-001…D-003, D-006, W-001, W-002, W-006 done**. No app features yet.
+- Phase: M00-B complete (squad validated); M0 foundation in progress: **T-001…T-008, T-012, D-001…D-003, D-006, W-001, W-002, W-006, W-007 done**. No app features yet.
 - Git: local `main` (latest integration: T-005 + D-001 fast-forwarded, 8ded4a7; PROGRESS commit on top), working tree clean, no other branches or worktrees, **no remote, nothing pushed**.
 - Gates: Squad gate closed · P0 open · P1 locked · P2/P3 locked.
 - Orchestrator: **T3 Code is the preferred orchestrator** (owner decision 2026-12-07, ADR-0007 addendum 2); CLI workflow is
@@ -13,7 +13,7 @@ Single source of truth for status. Update in the same commit as each task. Statu
 
 ## Next eligible tasks (dependencies done)
 
-Now: **W-007** (app shell) in progress; next **W-004** (Room cache) → W-005 → W-008 → W-009; W-003 (geocoding) in parallel. Then: T-008 (Hilt etc., exclusive build), W-002, per `docs/PLAN.md`. Critical path to the first weather screen: T-007 → T-008, W-001 → W-002 → W-004 → W-005, D-003 → W-006 → W-007 → W-008 → W-009.
+Now: **W-004** (Room cache) in review, **W-003** (geocoding) re-dispatched; then W-005 → W-008 → W-009. Then: T-008 (Hilt etc., exclusive build), W-002, per `docs/PLAN.md`. Critical path to the first weather screen: T-007 → T-008, W-001 → W-002 → W-004 → W-005, D-003 → W-006 → W-007 → W-008 → W-009.
 
 ## Environment facts (verified 2026-12-07)
 
@@ -33,6 +33,8 @@ Now: **W-007** (app shell) in progress; next **W-004** (Room cache) → W-005 �
 |---|---|---|---|---|
 | T-002 | claude (claude-opus-5-5, headless) | codex (gpt-6.2-astra, high) | approve, 2 doc nits fixed | writer's piped curl denied → lead re-verified versions |
 | T-012 | antigravity (gemini-4-neon-high) | codex (gpt-6.1-sol, medium) | approve, 1 nit fixed | first agy writer task |
+| T-013 | todo (backlog, when Detekt 2.x stable) | |
+| T-014 | todo | KSP incremental flake (seen twice); workaround `./gradlew clean` |
 | T-004 | antigravity (gemini-4-neon high) via T3 `delegate_task` worktree | codex (gpt-6.2-astra, medium) via T3 `delegate_task` | approve, 0 findings | first native T3 pilot |
 | T-003 | antigravity (gemini-4-neon-medium) | claude (claude-opus-5-5, read-only) | approve, 2 minor + 3 nits fixed | lead split tooling/style commits |
 
@@ -89,7 +91,7 @@ progress text.
 | W-001 | done (2026-12-07) | T3: writer antigravity gemini-4-neon high (worktree): pure-Kotlin weather/place model (typed units, nulls for missing), all 29 Open-Meteo WMO codes + Unknown, Forecast (immutable, FreshnessPolicy 15m/60m half-open, interior-gap coverage, single clock read), next-24h/local-day helpers, WeatherError/DomainResult, WeatherRepository/PlaceSearchRepository contracts (emission contract in KDoc), fakes + MutableClock in :core:testing; ADR-0008 time handling. Review codex gpt-6.2-astra: round 1 request_changes (3 major, 4 minor) → writer repair; round 2 all fixed + 1 minor (WMO 97 intensity) fixed by lead. 41 tests (Zagreb DST 23h/25h, Lord Howe 30-min DST). On main after fast-forward 277b6c7: `clean qualityCheck assembleDebug` → exit 0; `:core:domain` runtime = stdlib + coroutines. |
 | W-006 | done (2026-12-07) | T3: writer claude-sonnet-5-5 high (worktree): D-003 tokens as light/dark M3 schemes (dynamic colour off; token-for-token test), spacing/shape/motion via `SkwirlTheme`, reduced-motion helper, original weather/hazard icons (`docs/design/ICONS.md`), SectionHeader, StatTile, HazardBadge, StaleBanner/StatusBanner, ErrorRetry, TemperatureRangeBar, preview helpers. 33 Robolectric tests; worker ran 4 ATF accessibility-check tests on API 37 emulator (instrumented only — ATF inert under Robolectric). Review codex gpt-6.2-astra → request_changes (1 major: range bar with missing bound) → fixed by lead with regression test. On main after fast-forward ac24b7b: `clean qualityCheck assembleDebug` → exit 0. Not run: TalkBack/manual, API 33. Known: XML window theme still light (W-007). |
 | W-002 | done (2026-12-07) | T3: writer claude-sonnet-5-5 high (worktree): Open-Meteo client in `:core:data` (Retrofit 3.0.0, OkHttp 5.5.1, kotlinx-serialization 1.13.0): unixtime → UTC Instants, daily dates via `utc_offset_seconds`, nulls kept, unknown WMO, mismatched arrays dropped per variable with typed warnings, ≥1 weather value required, typed errors incl. 429 Retry-After, ≤3 requests per fetch (OkHttp follow-ups disabled on derived client), cancellation propagated, debug-only redacted logging; Zagreb fixture + synthetic edge payloads; ADR-0009. Review codex gpt-6.2-astra: round 1 request_changes (2 major, 2 minor, ADR paid-key wording) → writer repair; round 2 approve + 1 minor KDoc fixed by lead. 45 tests; 2 live calls OK. Rebased onto T-008 (4 add-only conflicts resolved by lead). On main after fast-forward 5f86a9c: `clean qualityCheck assembleDebug assembleRelease` → exit 0. Not run: R8 smoke of the client (app doesn't call it yet). |
-| W-007 | in-progress (orchestrator: t3code; writer claude-sonnet-5-5 high; reviewer codex; 2026-12-07) | |
+| W-007 | done (2026-12-08) | T3: writer claude-sonnet-5-5 high (worktree): Navigation 3 1.2.2 shell, typed `@Serializable` keys, saved back stack per top-level destination, NavigationSuiteScaffold (bar <600dp, rail ≥600dp; none when only Weather), edge-to-edge, predictive back, DayNight window theme, Weather placeholder, Journey behind `BuildConfig.JOURNEY_ENABLED` (off); ADR-0010. Worker emulator API 37: rotation, process death (debug + release), D-pad/keyboard, dark cold start without flash, 200% font. Review: Codex usage-limited → **antigravity gemini-4-neon** (implementer Claude) → approve, 3 minor + 2 nits; lead fixed (insets/scroll order, titles, ATF test API 34+ and warnings fail). Suggested `hasVisualOverflow` check failed only under Robolectric; lead verified on emulator at font scale 2.0 that both nav labels render fully → kept line-count check. Instrumented 6/6. On main after fast-forward cd79547: `clean qualityCheck assembleDebug assembleRelease` → exit 0. |
 | W-003 – W-005, W-008 – W-020 | todo | |
 | J-001 – J-014 | locked (P0 gate) | |
 | G-001 – G-007 | locked (P0 gate) | |
@@ -136,8 +138,11 @@ Expand a range row into individual rows when its first task starts.
 
 - 2026-12-07 — Owner accepts Open-Meteo's free non-commercial tier for the interview showcase (ADR-0009); any commercial use needs a
   new owner decision + ADR. UI must show "Weather data by Open-Meteo.com" (CC BY 4.0) wherever forecast data appears.
-- 2026-12-07 — Seen once by a worker: incremental `:app:kspDebugKotlin` "Number of loaded files in snapshots differs", cleared by
-  `./gradlew clean`; becomes a task if it recurs.
+- 2026-12-08 — Incremental `:app` KSP snapshot failure recurred (2 worktrees) → task T-014; workaround `./gradlew clean`.
+
+- 2026-12-07/08 — Provider limits: Codex usage limit and Claude 5-hour limit both hit ~22:40–00:30, reset 01:00. Reviews were
+  re-routed to the remaining provider (W-007 → Antigravity); interrupted W-004 review and W-003 writer re-dispatched after reset.
+  No paid fallback used. Only one worker uses the emulator at a time (W-007/W-004 overlap observed).
 
 ## Handoff notes
 
