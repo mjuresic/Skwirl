@@ -8,6 +8,8 @@ import com.mobile.skwirl.core.domain.weather.NetworkFailureKind
 import com.mobile.skwirl.core.domain.weather.WeatherError
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -412,6 +414,64 @@ class WeatherDashboardOfflineAndReconnectTest {
 
             assertTrue(harness.repository.automaticRefreshCalls.isEmpty())
             assertEquals(BannerKind.OFFLINE, viewModel.content.bannerMessage?.kind)
+        }
+
+    @Test
+    fun `offline then online queued while main is paused drops obsolete pending reconnect until new debounce`() =
+        runTest(main.dispatcher) {
+            val presentationScheduler = TestCoroutineScheduler()
+            val inFlightGate = CompletableDeferred<DomainResult<Forecast, WeatherError>>()
+            var calls = 0
+            lateinit var harness: DashboardHarness
+            harness =
+                DashboardHarness(main.dispatcher, initialOnline = false) {
+                    if (++calls == 1) {
+                        inFlightGate.await()
+                    } else {
+                        val updated = forecast(retrievedAt = harness.clock.instant())
+                        harness.fake.emitSnapshot(snapshot(updated))
+                        DomainResult.Success(updated)
+                    }
+                }
+            val viewModel = harness.viewModel(presentationDispatcher = StandardTestDispatcher(presentationScheduler))
+            observe(viewModel)
+            harness.fake.emitSnapshot(snapshot(forecast()))
+            presentationScheduler.runCurrent()
+            runCurrent()
+            harness.clock.advanceBy(Duration.ofHours(2))
+
+            // Busy explicit refresh stays in flight across the first reconnect + debounce.
+            viewModel.refresh()
+            runCurrent()
+            harness.network.online.value = true
+            presentationScheduler.advanceTimeBy(WeatherDashboardViewModel.RECONNECT_DEBOUNCE_MILLIS)
+            presentationScheduler.runCurrent()
+            runCurrent()
+            assertTrue(harness.repository.automaticRefreshCalls.isEmpty())
+
+            // Deliver offline -> online on presentationDispatcher while Main is paused, then fail the busy refresh.
+            harness.network.online.value = false
+            presentationScheduler.runCurrent()
+            harness.network.online.value = true
+            presentationScheduler.runCurrent()
+            inFlightGate.complete(DomainResult.Failure(OfflineError))
+            runCurrent()
+            presentationScheduler.runCurrent()
+            runCurrent()
+            assertTrue(harness.repository.automaticRefreshCalls.isEmpty())
+
+            // Still no automatic refresh just before the new debounce elapses; exactly one once it expires.
+            presentationScheduler.advanceTimeBy(WeatherDashboardViewModel.RECONNECT_DEBOUNCE_MILLIS - 1L)
+            presentationScheduler.runCurrent()
+            runCurrent()
+            assertTrue(harness.repository.automaticRefreshCalls.isEmpty())
+            presentationScheduler.advanceTimeBy(1L)
+            presentationScheduler.runCurrent()
+            runCurrent()
+            presentationScheduler.runCurrent()
+            runCurrent()
+            assertEquals(listOf(Zagreb), harness.repository.automaticRefreshCalls)
+            assertNull(viewModel.content.bannerMessage)
         }
 
     @Test

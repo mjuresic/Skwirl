@@ -270,6 +270,69 @@ class DashboardOfflineAndFocusUiTest {
         toggle.assertIsFocused()
     }
 
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun movingFocusBeforeRefreshingArrivesKeepsFocusAcrossRefreshingAndCompletion() {
+        var state by mutableStateOf<WeatherUiState>(DashboardSamples.stale)
+        lateinit var inputMode: InputModeManager
+        rule.setContent {
+            inputMode = LocalInputModeManager.current
+            SkwirlTheme(reduceMotion = true) {
+                WeatherDashboard(state = state, onRefresh = {}, onRetry = {}, onSearch = {})
+            }
+        }
+        rule.runOnIdle { inputMode.requestInputMode(InputMode.Keyboard) }
+
+        val bannerRefresh = rule.onNode(hasText("Refresh") and hasClickAction())
+        bannerRefresh.performSemanticsAction(SemanticsActions.RequestFocus)
+        bannerRefresh.assertIsFocused()
+
+        // Activate banner refresh without delivering refreshing=true yet, then move focus to the hourly toggle.
+        bannerRefresh.performSemanticsAction(SemanticsActions.OnClick)
+        val toggle = rule.onNodeWithText("View as list")
+        toggle.performScrollTo()
+        toggle.performSemanticsAction(SemanticsActions.RequestFocus)
+        toggle.assertIsFocused()
+
+        // Delivering refreshing=true and then completion must keep focus on the hourly toggle.
+        state = DashboardSamples.refreshing
+        rule.waitForIdle()
+        toggle.assertIsFocused()
+
+        state = DashboardSamples.content
+        rule.waitForIdle()
+        toggle.assertIsFocused()
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun movingFocusBeforeRefreshingArrivesKeepsFocusWhenCompletionArrivesDirectly() {
+        var state by mutableStateOf<WeatherUiState>(DashboardSamples.stale)
+        lateinit var inputMode: InputModeManager
+        rule.setContent {
+            inputMode = LocalInputModeManager.current
+            SkwirlTheme(reduceMotion = true) {
+                WeatherDashboard(state = state, onRefresh = {}, onRetry = {}, onSearch = {})
+            }
+        }
+        rule.runOnIdle { inputMode.requestInputMode(InputMode.Keyboard) }
+
+        val bannerRefresh = rule.onNode(hasText("Refresh") and hasClickAction())
+        bannerRefresh.performSemanticsAction(SemanticsActions.RequestFocus)
+        bannerRefresh.assertIsFocused()
+
+        // Activate banner refresh, move focus to the hourly toggle before any refreshing frame, then complete directly.
+        bannerRefresh.performSemanticsAction(SemanticsActions.OnClick)
+        val toggle = rule.onNodeWithText("View as list")
+        toggle.performScrollTo()
+        toggle.performSemanticsAction(SemanticsActions.RequestFocus)
+        toggle.assertIsFocused()
+
+        state = DashboardSamples.content
+        rule.waitForIdle()
+        toggle.assertIsFocused()
+    }
+
     @Test
     fun refreshCompletionAnnouncesPolitelyWhileIndefiniteUndoSnackbarIsShown() {
         lateinit var harness: DashboardHarness

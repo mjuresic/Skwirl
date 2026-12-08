@@ -102,6 +102,7 @@ private fun rememberBannerFocus(
     var holdFocusWhileRefreshing by remember { mutableStateOf(false) }
     val currentOnDismiss by rememberUpdatedState(onFocusedBannerDismiss)
     val currentVisible by rememberUpdatedState(bannerVisible)
+    val currentRefreshing by rememberUpdatedState(refreshing)
 
     LaunchedEffect(bannerVisible, refreshing) {
         when {
@@ -131,7 +132,16 @@ private fun rememberBannerFocus(
                         bannerFocused = true
                     } else if (bannerFocused) {
                         bannerFocused = false
-                        if (!currentVisible) currentOnDismiss()
+                        when {
+                            !currentVisible -> {
+                                holdFocusWhileRefreshing = false
+                                currentOnDismiss()
+                            }
+
+                            !currentRefreshing -> {
+                                holdFocusWhileRefreshing = false
+                            }
+                        }
                     }
                 }.focusGroup()
         }

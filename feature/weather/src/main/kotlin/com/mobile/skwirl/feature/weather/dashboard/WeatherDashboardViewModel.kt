@@ -37,6 +37,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 
 private const val STOP_TIMEOUT_MILLIS = 5_000L
@@ -51,6 +52,17 @@ private class Outcome(
     val selection: Selection,
     val message: WeatherMessage,
 )
+
+/** A deferred automatic reconnect refresh tied to the connectivity [generation] whose debounce armed it. */
+private data class PendingReconnect(
+    val selection: Selection,
+    val generation: Long,
+) {
+    fun isSuperseded(
+        selected: Selection,
+        generation: Long,
+    ): Boolean = selection === selected && this.generation < generation
+}
 
 /**
  * State holder of the Weather home. Collect [uiState] with `collectAsStateWithLifecycle()`: the repository, connectivity
@@ -84,11 +96,12 @@ class WeatherDashboardViewModel
         private val attempt = MutableStateFlow<RefreshAttempt?>(null)
         private val activeSnapshot = MutableStateFlow<ForecastSnapshot?>(null)
         private val activeOnline = MutableStateFlow(true)
+        private val connectivityGeneration = AtomicLong(0L)
         private var refreshJob: Job? = null
         private val reducer = DashboardStateReducer()
 
         // Main-thread state for deferred reconnect refresh and refresh-completion announcement deduplication.
-        private var pendingReconnectFor: Selection? = null
+        private var pendingReconnect: PendingReconnect? = null
         private var lastAnnouncedSelection: Selection? = null
         private var lastAnnouncedRetrievedAt: Instant? = null
 
@@ -148,7 +161,7 @@ class WeatherDashboardViewModel
             // Saved even if already shown: choosing the default explicitly must outlive a change of default.
             savedState.savePlace(place)
             if (selection.value?.place == place) return
-            pendingReconnectFor = null
+            pendingReconnect = null
             activeSnapshot.value = null
             refreshJob?.cancel()
             refreshJob = null
@@ -188,7 +201,7 @@ class WeatherDashboardViewModel
                         attempt.compareAndSet(running, RefreshAttempt(place, false, recordedFailure, clock.instant()))
                         if (refreshJob === job) refreshJob = null
                         if (succeeded) {
-                            if (pendingReconnectFor === selected) pendingReconnectFor = null
+                            if (pendingReconnect?.selection === selected) pendingReconnect = null
                         } else if (isActive) {
                             consumePendingReconnectIfIdle(selected)
                         }
@@ -230,25 +243,10 @@ class WeatherDashboardViewModel
                 val latestSnapshot = MutableStateFlow<ForecastSnapshot?>(null)
                 val supersededOffline = MutableStateFlow<ForecastSnapshot?>(null)
                 val connectivity =
-                    observeReconnects(
-                        scope = this,
-                        onOffline = {
-                            viewModelScope.launch {
-                                if (!activeOnline.value && pendingReconnectFor === selected) pendingReconnectFor = null
-                            }
-                        },
-                        onReconnect = {
-                            latestSnapshot.value?.takeIf { it.lastError?.isOffline == true }?.let { supersededOffline.value = it }
-                            clearOfflineAttempt(place)
-                        },
-                        onDebouncedReconnect = {
-                            viewModelScope.launch {
-                                if (selection.value !== selected || !activeOnline.value) return@launch
-                                pendingReconnectFor = selected
-                                consumePendingReconnectIfIdle(selected)
-                            }
-                        },
-                    )
+                    observeReconnects(this, selected) {
+                        latestSnapshot.value?.takeIf { it.lastError?.isOffline == true }?.let { supersededOffline.value = it }
+                        clearOfflineAttempt(place)
+                    }
 
                 var refreshBaseline: Instant? = null
                 val snapshots =
@@ -282,19 +280,21 @@ class WeatherDashboardViewModel
 
         private fun observeReconnects(
             scope: CoroutineScope,
-            onOffline: () -> Unit,
+            selected: Selection,
             onReconnect: () -> Unit,
-            onDebouncedReconnect: () -> Unit,
         ): Flow<Boolean> {
             var sawOffline = false
             var debounceJob: Job? = null
             return networkMonitor.isOnline.distinctUntilChanged().onEach { isOnline ->
+                val generation = connectivityGeneration.incrementAndGet()
                 activeOnline.value = isOnline
                 if (!isOnline) {
                     sawOffline = true
                     debounceJob?.cancel()
                     debounceJob = null
-                    onOffline()
+                    viewModelScope.launch {
+                        if (pendingReconnect?.isSuperseded(selected, generation) == true) pendingReconnect = null
+                    }
                 } else if (sawOffline) {
                     sawOffline = false
                     onReconnect()
@@ -302,7 +302,12 @@ class WeatherDashboardViewModel
                     debounceJob =
                         scope.launch {
                             delay(RECONNECT_DEBOUNCE_MILLIS)
-                            onDebouncedReconnect()
+                            viewModelScope.launch {
+                                if (selection.value === selected && activeOnline.value && connectivityGeneration.get() == generation) {
+                                    pendingReconnect = PendingReconnect(selected, generation)
+                                    consumePendingReconnectIfIdle(selected)
+                                }
+                            }
                         }
                 }
             }
@@ -318,15 +323,15 @@ class WeatherDashboardViewModel
         }
 
         private fun consumePendingReconnectIfIdle(selected: Selection) {
-            if (pendingReconnectFor !== selected || selection.value !== selected) return
-            if (!activeOnline.value) {
-                pendingReconnectFor = null
+            val pending = pendingReconnect?.takeIf { it.selection === selected && selection.value === selected } ?: return
+            if (!activeOnline.value || pending.generation != connectivityGeneration.get()) {
+                pendingReconnect = null
                 return
             }
             val snapshot = activeSnapshot.value
             val place = selected.place
             if (refreshJob?.isActive != true && snapshot?.isRefreshing != true) {
-                pendingReconnectFor = null
+                pendingReconnect = null
                 if (place != null && snapshot.needsReconnectRefresh(clock.instant())) {
                     startRefresh(selected, place, automatic = true)
                 }
