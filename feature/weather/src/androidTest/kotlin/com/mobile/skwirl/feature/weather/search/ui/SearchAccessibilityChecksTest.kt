@@ -10,6 +10,8 @@ import androidx.test.filters.SdkSuppress
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResult.AccessibilityCheckResultType
 import com.google.android.apps.common.testing.accessibility.framework.integrations.espresso.AccessibilityValidator
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
+import com.mobile.skwirl.feature.weather.location.CurrentLocationControls
+import com.mobile.skwirl.feature.weather.location.CurrentLocationState
 import com.mobile.skwirl.feature.weather.search.PlaceSearchUiState
 import org.junit.Rule
 import org.junit.Test
@@ -28,6 +30,7 @@ class SearchAccessibilityChecksTest {
     private fun check(
         state: PlaceSearchUiState,
         darkTheme: Boolean = false,
+        location: CurrentLocationState? = null,
     ) {
         rule.enableAccessibilityChecks(
             AccessibilityValidator()
@@ -41,6 +44,7 @@ class SearchAccessibilityChecksTest {
                     query = rememberTextFieldState(state.query),
                     actions = PlaceSearchActions(onBack = {}, onSelect = {}, onRetry = {}, onClearRecents = {}),
                     focusField = false,
+                    location = location?.let { CurrentLocationControls(it, {}, {}, {}, {}, {}) },
                 )
             }
         }
@@ -73,4 +77,22 @@ class SearchAccessibilityChecksTest {
 
     @Test
     fun errorWithRetryPasses() = check(SearchSamples.error)
+
+    @Test
+    fun useMyLocationPasses() = check(SearchSamples.recent, location = CurrentLocationState.IDLE)
+
+    @Test
+    fun locationRationalePasses() = check(SearchSamples.recent, location = CurrentLocationState.RATIONALE)
+
+    @Test
+    fun locatingPassesInDarkTheme() = check(SearchSamples.recent, darkTheme = true, location = CurrentLocationState.LOCATING)
+
+    @Test
+    fun locationBlockedPasses() = check(SearchSamples.idle, location = CurrentLocationState.PERMANENTLY_DENIED)
+
+    @Test
+    fun locationOffPassesInDarkTheme() = check(SearchSamples.idle, darkTheme = true, location = CurrentLocationState.DISABLED)
+
+    @Test
+    fun locationTimeoutPasses() = check(SearchSamples.idle, location = CurrentLocationState.TIMED_OUT)
 }

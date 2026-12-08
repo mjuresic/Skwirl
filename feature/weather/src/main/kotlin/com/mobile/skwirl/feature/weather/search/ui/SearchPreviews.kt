@@ -5,6 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.mobile.skwirl.core.designsystem.preview.PreviewSkwirl
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
+import com.mobile.skwirl.feature.weather.location.CurrentLocationControls
+import com.mobile.skwirl.feature.weather.location.CurrentLocationState
 import com.mobile.skwirl.feature.weather.search.PlaceSearchUiState
 
 // Previews of every search state (W-011): light, dark, 200 % font, compact and expanded via @PreviewSkwirl. Reduced
@@ -13,9 +15,18 @@ import com.mobile.skwirl.feature.weather.search.PlaceSearchUiState
 private val NoActions = PlaceSearchActions(onBack = {}, onSelect = {}, onRetry = {}, onClearRecents = {})
 
 @Composable
-private fun SearchPreview(state: PlaceSearchUiState) {
+private fun SearchPreview(
+    state: PlaceSearchUiState,
+    location: CurrentLocationState = CurrentLocationState.IDLE,
+) {
     SkwirlTheme(reduceMotion = true) {
-        PlaceSearch(state = state, query = rememberTextFieldState(state.query), actions = NoActions, focusField = false)
+        PlaceSearch(
+            state = state,
+            query = rememberTextFieldState(state.query),
+            actions = NoActions,
+            focusField = false,
+            location = CurrentLocationControls(location, {}, {}, {}, {}, {}),
+        )
     }
 }
 
@@ -46,3 +57,15 @@ private fun OfflinePreview() = SearchPreview(SearchSamples.offline)
 @Preview(name = "Error", showBackground = true, widthDp = 393, heightDp = 852)
 @Composable
 private fun ErrorPreview() = SearchPreview(SearchSamples.error)
+
+@PreviewSkwirl
+@Composable
+private fun LocationBlockedPreview() = SearchPreview(SearchSamples.recent, CurrentLocationState.PERMANENTLY_DENIED)
+
+@Preview(name = "Location rationale", showBackground = true, widthDp = 393, heightDp = 852)
+@Composable
+private fun LocationRationalePreview() = SearchPreview(SearchSamples.recent, CurrentLocationState.RATIONALE)
+
+@Preview(name = "Finding location", showBackground = true, widthDp = 393, heightDp = 852)
+@Composable
+private fun LocatingPreview() = SearchPreview(SearchSamples.idle, CurrentLocationState.LOCATING)

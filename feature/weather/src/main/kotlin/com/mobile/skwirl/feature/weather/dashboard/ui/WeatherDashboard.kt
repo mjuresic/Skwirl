@@ -89,6 +89,7 @@ internal fun WeatherDashboard(
     searchTransition: SearchTransition? = null,
     plainHeading: Boolean = false,
     saveAction: (@Composable (ink: Color) -> Unit)? = null,
+    welcomeLocation: @Composable () -> Unit = {},
 ) {
     val content = state as? WeatherUiState.Content
     val refreshing = content?.isRefreshing == true
@@ -138,7 +139,7 @@ internal fun WeatherDashboard(
                             width = width,
                             entrance = entrance,
                             hourlyView = HourlyViewChoice(showList) { chosenView = !showList },
-                            actions = SheetActions(onRetry, searchOpener),
+                            actions = SheetActions(onRetry, searchOpener, welcomeLocation),
                         )
                     },
                 )
@@ -232,7 +233,11 @@ private fun DashboardSheet(
                     }
 
                     WeatherUiState.NoPlace -> {
-                        WelcomeBlock(onSearch = actions.searchOpener.open, searchFocus = rememberReturnFocus(actions.searchOpener))
+                        WelcomeBlock(
+                            onSearch = actions.searchOpener.open,
+                            searchFocus = rememberReturnFocus(actions.searchOpener),
+                            location = actions.welcomeLocation,
+                        )
                     }
                 }
             }
@@ -280,11 +285,12 @@ private fun SheetContent(
     }
 }
 
-/** What the sheet's states do: retry a failed load, and open search from the welcome block. */
+/** What the sheet's states do: retry a failed load, and open search or use the location from the welcome block. */
 @Immutable
 private data class SheetActions(
     val onRetry: () -> Unit,
     val searchOpener: SearchOpener,
+    val welcomeLocation: @Composable () -> Unit,
 )
 
 internal fun placeOf(state: WeatherUiState) =

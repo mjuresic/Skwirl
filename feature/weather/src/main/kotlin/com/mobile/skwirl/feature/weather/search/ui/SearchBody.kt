@@ -29,6 +29,8 @@ import com.mobile.skwirl.core.designsystem.theme.SkwirlMotion
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.feature.weather.R
+import com.mobile.skwirl.feature.weather.location.CurrentLocationControls
+import com.mobile.skwirl.feature.weather.location.SearchLocationEntry
 import com.mobile.skwirl.feature.weather.search.PlaceSearchContent
 import com.mobile.skwirl.feature.weather.search.PlaceSearchItemUi
 import com.mobile.skwirl.feature.weather.search.PlaceSearchUiState
@@ -37,6 +39,7 @@ import com.mobile.skwirl.feature.weather.search.PlaceSearchUiState
 internal const val SEARCH_LIST_TAG = "searchList"
 
 private const val STATUS_KEY = "status"
+private const val LOCATION_KEY = "location"
 private const val MESSAGE_TYPE = "message"
 private const val PLACE_TYPE = "place"
 private const val RECENT_HEADER_KEY = "recentHeader"
@@ -66,6 +69,7 @@ internal fun SearchBody(
     listState: LazyListState,
     modifier: Modifier = Modifier,
     isFieldCurrent: () -> Boolean = { true },
+    location: CurrentLocationControls? = null,
 ) {
     val content = state.content
     // Results belong to the text the view model has seen. Until it sees the latest edit (the next frame at most), the
@@ -95,6 +99,7 @@ internal fun SearchBody(
                 contentType = STATUS_KEY,
             ) { SearchStatusItem(status, margin, Modifier.itemMotion(this, SkwirlTheme.motion)) }
         }
+        locationEntry(content, location, margin)
         stateItems(
             state = state,
             margin = margin,
@@ -111,6 +116,18 @@ internal fun SearchBody(
             },
             onDismiss = { confirmClear = false },
         )
+    }
+}
+
+/** "Use my location", above Saved and Recent while there is no query (SCREENS.md §2). */
+private fun LazyListScope.locationEntry(
+    content: PlaceSearchContent,
+    location: CurrentLocationControls?,
+    margin: Dp,
+) {
+    if (location == null || (content !is PlaceSearchContent.Idle && content !is PlaceSearchContent.Recent)) return
+    item(key = LOCATION_KEY, contentType = LOCATION_KEY) {
+        SearchLocationEntry(location, margin, Modifier.itemMotion(this, SkwirlTheme.motion))
     }
 }
 

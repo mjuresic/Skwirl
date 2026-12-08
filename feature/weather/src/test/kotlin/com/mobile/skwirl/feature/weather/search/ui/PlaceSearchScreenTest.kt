@@ -44,6 +44,7 @@ import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.result.DomainResult
 import com.mobile.skwirl.core.domain.weather.NetworkFailureKind
 import com.mobile.skwirl.core.domain.weather.WeatherError
+import com.mobile.skwirl.feature.weather.location.LocationHarness
 import com.mobile.skwirl.feature.weather.search.PlaceSearchHarness
 import com.mobile.skwirl.feature.weather.search.PlaceSearchViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -78,6 +79,7 @@ class PlaceSearchScreenTest {
             "Spl" to listOf(SearchSamples.split),
         )
     private val harness = PlaceSearchHarness(presentation, handler = { respond(it.query) })
+    private val location = LocationHarness().viewModel()
     private val chosen = mutableListOf<Place>()
     private var backs = 0
 
@@ -89,7 +91,12 @@ class PlaceSearchScreenTest {
             val density = LocalDensity.current.density
             CompositionLocalProvider(LocalDensity provides Density(density, fontScale)) {
                 SkwirlTheme(darkTheme = false, reduceMotion = true) {
-                    PlaceSearchScreen(onSelectPlace = { chosen += it }, onBack = { backs++ }, viewModel = viewModel)
+                    PlaceSearchScreen(
+                        onSelectPlace = { chosen += it },
+                        onBack = { backs++ },
+                        viewModel = viewModel,
+                        locationViewModel = location,
+                    )
                 }
             }
         }
@@ -338,7 +345,12 @@ class PlaceSearchScreenTest {
         rule.setContent {
             inputMode = LocalInputModeManager.current
             SkwirlTheme(reduceMotion = true) {
-                PlaceSearchScreen(onSelectPlace = { chosen += it }, onBack = { backs++ }, viewModel = viewModel)
+                PlaceSearchScreen(
+                    onSelectPlace = { chosen += it },
+                    onBack = { backs++ },
+                    viewModel = viewModel,
+                    locationViewModel = location,
+                )
             }
         }
         rule.runOnIdle { inputMode.requestInputMode(InputMode.Keyboard) }

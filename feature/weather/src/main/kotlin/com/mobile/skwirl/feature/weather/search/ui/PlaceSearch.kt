@@ -88,6 +88,7 @@ import com.mobile.skwirl.feature.weather.dashboard.ui.WidthClass
 import com.mobile.skwirl.feature.weather.dashboard.ui.currentWindowWidthClass
 import com.mobile.skwirl.feature.weather.dashboard.ui.margin
 import com.mobile.skwirl.feature.weather.dashboard.ui.sheetEdgePath
+import com.mobile.skwirl.feature.weather.location.CurrentLocationControls
 import com.mobile.skwirl.feature.weather.search.PlaceSearchContent
 import com.mobile.skwirl.feature.weather.search.PlaceSearchUiState
 
@@ -115,6 +116,7 @@ internal data class PlaceSearchActions(
  *
  * @param query the field's text, owned by the caller so that every keystroke stays synchronous.
  * @param focusField focuses the field when the screen first appears (off for captures and some tests).
+ * @param location "Use my location" above Saved and Recent; `null` leaves it out.
  * @param inPane inside the expanded list pane (VISUAL_DIRECTION.md §4.3): on the pane's plain `surfaceContainerLow`
  *   ground with `onSurface` ink and compact margins, without the atmosphere or the content sheet.
  */
@@ -129,6 +131,7 @@ internal fun PlaceSearch(
     focusField: Boolean = true,
     listState: LazyListState = rememberLazyListState(),
     inPane: Boolean = false,
+    location: CurrentLocationControls? = null,
 ) {
     val fieldFocus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -181,6 +184,7 @@ internal fun PlaceSearch(
                     margin = margin(width),
                     listState = listState,
                     isFieldCurrent = isFieldCurrent,
+                    location = location,
                 )
             }
         }

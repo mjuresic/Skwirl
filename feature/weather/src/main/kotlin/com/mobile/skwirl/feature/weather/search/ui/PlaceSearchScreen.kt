@@ -1,6 +1,7 @@
 package com.mobile.skwirl.feature.weather.search.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -16,8 +17,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.feature.weather.dashboard.ui.WidthClass
+import com.mobile.skwirl.feature.weather.location.CurrentLocationViewModel
+import com.mobile.skwirl.feature.weather.location.rememberCurrentLocation
 import com.mobile.skwirl.feature.weather.search.PlaceSearchEvent
 import com.mobile.skwirl.feature.weather.search.PlaceSearchViewModel
+import kotlinx.coroutines.flow.Flow
+
+/** Its own state holder: the welcome block behind the expanded list pane has another. */
+private const val SEARCH_LOCATION_KEY = "weather.location.search"
 
 /**
  * Entry point of city search (SCREENS.md §2) for the navigation host: [PlaceSearch] connected to
@@ -28,6 +35,9 @@ import com.mobile.skwirl.feature.weather.search.PlaceSearchViewModel
  * normalisation happen there). A place is chosen only by an explicit tap or Enter on a row: the view model then records
  * it as recent and emits [PlaceSearchEvent.PlaceSelected], which is passed to [onSelectPlace] while the screen is at
  * least started.
+ *
+ * "Use my location" is optional and never in the way: typing a query, picking a place or leaving cancels it, and a fix
+ * that arrives after another choice is dropped. When it succeeds, search closes like after any choice.
  *
  * @param onSelectPlace the user chose this place; the host shows it on the Weather home and closes search.
  * @param onBack close search without choosing; the Weather home keeps its place.
@@ -43,6 +53,7 @@ fun PlaceSearchScreen(
     transition: SearchTransition? = null,
     inPane: Boolean = false,
     viewModel: PlaceSearchViewModel = hiltViewModel(),
+    locationViewModel: CurrentLocationViewModel = hiltViewModel(key = SEARCH_LOCATION_KEY),
 ) {
     val problem by viewModel.libraryProblem.collectAsStateWithLifecycle(null)
     com.mobile.skwirl.feature.weather
@@ -51,14 +62,17 @@ fun PlaceSearchScreen(
     // Restored by the view model's SavedStateHandle as well, so both agree after process death.
     val restored = remember(viewModel) { viewModel.query.value }
     val query = rememberTextFieldState(initialText = restored)
-    LaunchedEffect(viewModel, query) {
-        snapshotFlow { query.text.toString() }.collect(viewModel::onQueryChanged)
+    ForwardQuery(query) { text ->
+        viewModel.onQueryChanged(text)
+        // Searching instead: a location request or its message goes away with the entry.
+        if (text.trim().length >= PlaceSearchViewModel.MIN_QUERY_LENGTH) locationViewModel.cancel()
     }
     val currentOnBack by rememberUpdatedState(onBack)
     val currentOnSelect by rememberUpdatedState(onSelectPlace)
     val back: () -> Unit =
-        remember(viewModel, inPane) {
+        remember(viewModel, locationViewModel, inPane) {
             {
+                locationViewModel.cancel()
                 if (inPane) viewModel.clearQuery()
                 currentOnBack()
             }
@@ -71,26 +85,60 @@ fun PlaceSearchScreen(
             }
         }
     BackHandler(enabled = inPane, onBack = back)
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(viewModel, lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            viewModel.events.collect { event ->
-                if (event is PlaceSearchEvent.PlaceSelected) currentOnSelectPlace(event.place)
-            }
-        }
-    }
+    CollectSelections(viewModel.events, currentOnSelectPlace)
+    val location = rememberCurrentLocation(locationViewModel, onChoose = currentOnSelectPlace)
     val actions =
-        remember(viewModel, back) {
+        remember(viewModel, locationViewModel, back) {
             PlaceSearchActions(
                 onBack = back,
-                onSelect = viewModel::select,
+                onSelect = { place ->
+                    locationViewModel.cancel()
+                    viewModel.select(place)
+                },
                 onRetry = viewModel::retry,
                 onClearRecents = viewModel::clearRecentSearches,
             )
         }
     if (inPane) {
-        PlaceSearch(state = state, query = query, actions = actions, modifier = modifier, width = WidthClass.COMPACT, inPane = true)
+        PlaceSearch(
+            state = state,
+            query = query,
+            actions = actions,
+            modifier = modifier,
+            width = WidthClass.COMPACT,
+            inPane = true,
+            location = location,
+        )
     } else {
-        PlaceSearch(state = state, query = query, actions = actions, modifier = modifier, transition = transition)
+        PlaceSearch(state = state, query = query, actions = actions, modifier = modifier, transition = transition, location = location)
+    }
+}
+
+/** Reports the field's text, now and on every edit. */
+@Composable
+private fun ForwardQuery(
+    query: TextFieldState,
+    onQueryChange: (String) -> Unit,
+) {
+    val currentOnQueryChange by rememberUpdatedState(onQueryChange)
+    LaunchedEffect(query) {
+        snapshotFlow { query.text.toString() }.collect { currentOnQueryChange(it) }
+    }
+}
+
+/** Passes the recorded selection on, only while the screen is at least started. */
+@Composable
+private fun CollectSelections(
+    events: Flow<PlaceSearchEvent>,
+    onSelectPlace: (Place) -> Unit,
+) {
+    val currentOnSelect by rememberUpdatedState(onSelectPlace)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(events, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            events.collect { event ->
+                if (event is PlaceSearchEvent.PlaceSelected) currentOnSelect(event.place)
+            }
+        }
     }
 }

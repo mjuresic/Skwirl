@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
+import com.mobile.skwirl.feature.weather.location.LocationHarness
 import com.mobile.skwirl.feature.weather.search.PlaceSearchHarness
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
@@ -35,6 +36,8 @@ class PaneSearchTest {
     private val harness =
         PlaceSearchHarness(presentation, handler = { answers("Krk" to listOf(SearchSamples.krkTown)).invoke(it.query) })
 
+    private val location = LocationHarness().viewModel()
+
     private fun field() = rule.onNodeWithTag(SEARCH_FIELD_TAG)
 
     @Test
@@ -51,7 +54,13 @@ class PaneSearchTest {
                         closes++
                         open = false
                     }
-                    PlaceSearchScreen(onSelectPlace = { close() }, onBack = close, inPane = true, viewModel = viewModel)
+                    PlaceSearchScreen(
+                        onSelectPlace = { close() },
+                        onBack = close,
+                        inPane = true,
+                        viewModel = viewModel,
+                        locationViewModel = location,
+                    )
                 }
             }
         }

@@ -22,6 +22,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.feature.weather.dashboard.WeatherUiState
+import com.mobile.skwirl.feature.weather.location.CurrentLocationControls
+import com.mobile.skwirl.feature.weather.location.CurrentLocationState
+import com.mobile.skwirl.feature.weather.location.WelcomeLocationEntry
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -112,6 +115,9 @@ class DashboardCaptureTest {
                             scrollState = key(shot.name) { rememberScrollState(scroll) },
                             // The capture window is wider than every shot; each shot is its own window.
                             width = widthClass(shot.width, 600.dp, 840.dp),
+                            welcomeLocation = {
+                                WelcomeLocationEntry(CurrentLocationControls(CurrentLocationState.IDLE, {}, {}, {}, {}, {}))
+                            },
                         )
                     }
                 }

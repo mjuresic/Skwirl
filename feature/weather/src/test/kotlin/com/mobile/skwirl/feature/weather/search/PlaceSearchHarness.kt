@@ -124,11 +124,12 @@ internal class PlaceSearchHarness(
         savedState: SavedStateHandle = SavedStateHandle(),
         presentationDispatcher: CoroutineDispatcher = dispatcher,
         key: String = "search",
+        recents: RecentSearches = recentSearches,
     ): PlaceSearchViewModel =
         PlaceSearchViewModel(
             savedState = savedState,
             repository = repository,
-            recentSearches = recentSearches,
+            recentSearches = recents,
             languageProvider = { language },
             presentationDispatcher = presentationDispatcher,
         ).also { store.put(key, it) }

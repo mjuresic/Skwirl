@@ -27,6 +27,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.ZoneId
+import java.util.concurrent.atomic.AtomicLong
 
 /** Separate from forecast retention. A city can remain saved after its forecast is evicted. */
 @Entity(tableName = "library_places")
@@ -80,11 +81,30 @@ internal interface LibraryDao {
     suspend fun write(row: LibraryPlace)
 }
 
+/** The row of [place] as it should be written: its current fields, keeping any saved, recent and selected marks. */
+private suspend fun LibraryDao.rowFor(place: Place): LibraryPlace {
+    val id = place.libraryKey()
+    val existing = find(id)
+    return LibraryPlace(
+        id,
+        place.name,
+        place.timeZone.id,
+        place.coordinates.latitude,
+        place.coordinates.longitude,
+        place.region,
+        place.country,
+        existing?.savedOrder,
+        existing?.recentOrder,
+        existing?.selected ?: false,
+    )
+}
+
 internal class RoomPlaceLibrary(
     private val database: SkwirlWeatherDatabase,
     private val dispatcher: CoroutineDispatcher,
 ) : PlaceLibrary {
     private val writes = Mutex()
+    private val choices = AtomicLong()
     private val failures = MutableStateFlow<PlaceLibraryProblem?>(null)
     private val retries = MutableStateFlow(0L)
     override val problem = failures.asStateFlow()
@@ -126,13 +146,35 @@ internal class RoomPlaceLibrary(
             .distinctUntilChanged()
             .flowOn(dispatcher)
 
-    override suspend fun choose(place: Place) =
+    override suspend fun choose(place: Place) {
+        // Counted when asked for, before waiting for the lock: a device fix queued behind this choice is then dropped.
+        choices.incrementAndGet()
         mutate {
-            val row = row(place)
+            val row = dao.rowFor(place)
             dao.deselect()
             dao.write(row.copy(selected = true, recentOrder = dao.nextRecent()))
             dao.trimRecent(MAX_RECENT)
         }
+    }
+
+    override fun selectionMark(): Long = choices.get()
+
+    override suspend fun chooseCurrentLocation(
+        place: Place,
+        mark: Long,
+    ): Boolean {
+        var applied = false
+        mutate {
+            // Checked inside the lock: a newer choice either was counted already or writes after this one.
+            if (choices.get() == mark) {
+                val row = dao.rowFor(place)
+                dao.deselect()
+                dao.write(row.copy(selected = true))
+                applied = true
+            }
+        }
+        return applied
+    }
 
     override suspend fun clearRecent() = mutate { dao.trimRecent(0) }
 
@@ -140,7 +182,7 @@ internal class RoomPlaceLibrary(
         place: Place,
         saved: Boolean,
     ) = mutate {
-        val row = row(place)
+        val row = dao.rowFor(place)
         val rank = if (saved) row.savedOrder ?: ((dao.savedRows().lastOrNull()?.savedOrder ?: 0) + 1) else null
         dao.write(row.copy(savedOrder = rank))
     }
@@ -164,30 +206,13 @@ internal class RoomPlaceLibrary(
         val id = place.libraryKey()
         val others = dao.savedRows().filterNot { it.id == id }
         val order = others.toMutableList<LibraryPlace?>().apply { add(index.coerceIn(0, others.size), null) }
-        val restored = row(place)
+        val restored = dao.rowFor(place)
         // Renumbered in the same transaction, so observers see one change: the place back where it was.
         order.forEachIndexed { rank, existing ->
             val next = (rank + 1).toLong()
             val target = existing ?: restored
             if (target.savedOrder != next) dao.write(target.copy(savedOrder = next))
         }
-    }
-
-    private suspend fun row(place: Place): LibraryPlace {
-        val id = place.libraryKey()
-        val existing = dao.find(id)
-        return LibraryPlace(
-            id,
-            place.name,
-            place.timeZone.id,
-            place.coordinates.latitude,
-            place.coordinates.longitude,
-            place.region,
-            place.country,
-            existing?.savedOrder,
-            existing?.recentOrder,
-            existing?.selected ?: false,
-        )
     }
 
     /**

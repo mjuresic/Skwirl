@@ -143,15 +143,16 @@ internal fun WeatherError.messageRes(): Int =
 
 /**
  * No place yet: the welcome block on the sheet, with "Search for a place" as its one filled action (SCREENS.md §1.4).
- * "Use my location" arrives with W-013.
  *
  * @param searchFocus lets the screen return focus to the button when search closes.
+ * @param location the optional "Use my location" under it, composed only while this block is shown.
  */
 @Composable
 internal fun WelcomeBlock(
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
     searchFocus: FocusRequester = remember { FocusRequester() },
+    location: @Composable () -> Unit = {},
 ) {
     Column(
         modifier =
@@ -191,6 +192,8 @@ internal fun WelcomeBlock(
             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
             Text(stringResource(R.string.weather_search_for_place), style = SkwirlTheme.typography.labelLarge)
         }
+        Spacer(Modifier.height(SkwirlTheme.spacing.space2))
+        location()
     }
 }
 

@@ -270,4 +270,23 @@
     <string name="places_removed">Removed %1$s</string>
     <string name="places_undo">Undo</string>
     <string name="search_saved">Saved</string>
+    <!-- "Use my location" (SCREENS.md §2, W-013). Descriptions start with the visible label (voice access). -->
+    <string name="location_use">Use my location</string>
+    <string name="location_unnamed">Current location (%1$s, %2$s)</string>
+    <string name="location_finding">Finding your location…</string>
+    <string name="location_cancel">Cancel</string>
+    <string name="location_cancel_description">Cancel finding your location</string>
+    <string name="location_rationale">Skwirl uses your location only when you ask, to show the forecast there. Approximate is enough. A rounded position goes to Open-Meteo for the forecast and to your device’s place name service.</string>
+    <string name="location_continue">Continue</string>
+    <string name="location_continue_description">Continue to the location permission</string>
+    <string name="location_not_now">Not now</string>
+    <string name="location_denied">Location wasn’t allowed. You can still search for a place.</string>
+    <string name="location_blocked">Location is off for Skwirl. Allow it in settings, or search for a place.</string>
+    <string name="location_open_settings">Open settings</string>
+    <string name="location_open_settings_description">Open settings for Skwirl</string>
+    <string name="location_open_location_settings_description">Open settings for device location</string>
+    <string name="location_disabled">Location is turned off on this device. Turn it on, or search for a place.</string>
+    <string name="location_timeout">Couldn’t find your location in time.</string>
+    <string name="location_unavailable">Your location isn’t available right now.</string>
+    <string name="location_retry_description">Retry finding your location</string>
 </resources>

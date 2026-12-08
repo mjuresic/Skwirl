@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.feature.weather.dashboard.ui.widthClass
+import com.mobile.skwirl.feature.weather.location.CurrentLocationControls
+import com.mobile.skwirl.feature.weather.location.CurrentLocationState
 import com.mobile.skwirl.feature.weather.search.PlaceSearchUiState
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -53,6 +55,7 @@ class SearchCaptureTest {
         val width: Dp = 393.dp,
         val height: Dp = 852.dp,
         val focused: Boolean = false,
+        val location: CurrentLocationState? = CurrentLocationState.IDLE,
     )
 
     @Before
@@ -83,7 +86,7 @@ class SearchCaptureTest {
                 Shot("search-offline-font200-dark", s.offline, dark = true, fontScale = 2f, width = 360.dp, height = 1400.dp),
                 Shot("search-results-expanded-light", s.results, width = 1040.dp, height = 800.dp),
                 Shot("search-recent-medium-dark", s.recent, dark = true, width = 700.dp, height = 1000.dp),
-            )
+            ) + locationShots()
         var current by mutableStateOf(shots.first())
         rule.setContent {
             val shot = current
@@ -98,6 +101,7 @@ class SearchCaptureTest {
                                 actions = PlaceSearchActions({}, {}, {}, {}),
                                 width = widthClass(shot.width, 600.dp, 840.dp),
                                 focusField = shot.focused,
+                                location = shot.location?.let { CurrentLocationControls(it, {}, {}, {}, {}, {}) },
                             )
                         }
                     }
@@ -113,6 +117,26 @@ class SearchCaptureTest {
             val cropped = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, height)
             File(dir, "${shot.name}.png").outputStream().use { cropped.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
+    }
+
+    private fun locationShots(): List<Shot> {
+        val s = SearchSamples
+        return listOf(
+            Shot("location-rationale-light", s.recent, location = CurrentLocationState.RATIONALE),
+            Shot("location-locating-light", s.recent, location = CurrentLocationState.LOCATING),
+            Shot("location-denied-light", s.recent, location = CurrentLocationState.DENIED),
+            Shot("location-blocked-dark", s.recent, dark = true, location = CurrentLocationState.PERMANENTLY_DENIED),
+            Shot("location-off-light", s.idle, location = CurrentLocationState.DISABLED),
+            Shot("location-timeout-dark", s.idle, dark = true, location = CurrentLocationState.TIMED_OUT),
+            Shot(
+                "location-rationale-font200-light",
+                s.recent,
+                fontScale = 2f,
+                width = 360.dp,
+                height = 1400.dp,
+                location = CurrentLocationState.RATIONALE,
+            ),
+        )
     }
 
     private companion object {

@@ -65,6 +65,13 @@ class SavedPlacesViewModelTest {
             selection.value = place
         }
 
+        override fun selectionMark(): Long = 0
+
+        override suspend fun chooseCurrentLocation(
+            place: Place,
+            mark: Long,
+        ): Boolean = error("saved places never use the device location")
+
         override suspend fun clearRecent() = Unit
 
         override suspend fun setSaved(

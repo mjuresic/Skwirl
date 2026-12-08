@@ -20,6 +20,21 @@ interface PlaceLibrary {
 
     suspend fun choose(place: Place)
 
+    /** A mark that changes with every [choose]; take it when asking for the device's location. */
+    fun selectionMark(): Long
+
+    /**
+     * Selects the device's own location as [choose] does, with two differences: it is not added to recents (device
+     * positions are not collected as history, SPEC §9; the row goes away once another place is chosen, unless saved),
+     * and it applies only when nothing was chosen since [mark], so a late fix never replaces a newer choice.
+     *
+     * @return false when a newer choice superseded it and nothing changed.
+     */
+    suspend fun chooseCurrentLocation(
+        place: Place,
+        mark: Long,
+    ): Boolean
+
     suspend fun clearRecent()
 
     suspend fun setSaved(

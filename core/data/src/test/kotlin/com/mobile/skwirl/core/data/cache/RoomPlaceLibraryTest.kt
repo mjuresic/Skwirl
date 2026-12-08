@@ -121,6 +121,80 @@ class RoomPlaceLibraryTest {
         }
 
     @Test
+    fun currentLocationIsSelectedButNeverKeptAsHistory() =
+        runBlocking {
+            val database = createInMemoryDatabase()
+            try {
+                val library = RoomPlaceLibrary(database, Dispatchers.IO)
+                val searched = zagreb.copy(name = "Fixture searched")
+                val here = zagreb.copy(name = "Fixture here")
+                library.choose(searched)
+
+                assertEquals(true, library.chooseCurrentLocation(here, library.selectionMark()))
+                assertEquals(here, library.selected.first())
+                assertEquals(listOf(searched), library.recent.first())
+                assertEquals(emptyList<Any>(), library.saved.first())
+
+                // The next choice leaves no trace of where the device was.
+                library.choose(searched)
+                assertEquals(0, database.rowsNamed(here.name))
+            } finally {
+                database.close()
+            }
+        }
+
+    @Test
+    fun aSavedCurrentLocationStaysSaved() =
+        runBlocking {
+            val database = createInMemoryDatabase()
+            try {
+                val library = RoomPlaceLibrary(database, Dispatchers.IO)
+                val here = zagreb.copy(name = "Fixture here")
+                library.chooseCurrentLocation(here, library.selectionMark())
+                library.setSaved(here, true)
+                library.choose(zagreb)
+                assertEquals(listOf(here), library.saved.first())
+            } finally {
+                database.close()
+            }
+        }
+
+    @Test
+    fun aLateDeviceFixNeverReplacesANewerChoice() =
+        runBlocking {
+            val database = createInMemoryDatabase()
+            val executor = FirstTaskLateExecutor()
+            try {
+                val library = RoomPlaceLibrary(database, executor.asCoroutineDispatcher())
+                val here = zagreb.copy(name = "Fixture here")
+                val picked = zagreb.copy(name = "Fixture picked")
+                val mark = library.selectionMark()
+                var applied = true
+                withTimeout(TIMEOUT_MS) {
+                    // The fix reaches the library first but is still waiting for its thread when the user picks.
+                    listOf(
+                        launch(start = CoroutineStart.UNDISPATCHED) { applied = library.chooseCurrentLocation(here, mark) },
+                        launch(start = CoroutineStart.UNDISPATCHED) { library.choose(picked) },
+                    ).joinAll()
+                }
+                assertEquals(false, applied)
+                assertEquals(picked, library.selected.first())
+                // And one arriving after the pick is dropped as well.
+                assertEquals(false, library.chooseCurrentLocation(here, mark))
+                assertEquals(picked, library.selected.first())
+            } finally {
+                executor.shutdown()
+                database.close()
+            }
+        }
+
+    private fun SkwirlWeatherDatabase.rowsNamed(name: String): Int =
+        query("SELECT COUNT(*) FROM library_places WHERE name = ?", arrayOf(name)).use { cursor ->
+            cursor.moveToFirst()
+            cursor.getInt(0)
+        }
+
+    @Test
     fun restorePutsThePlaceBackInOneChange() =
         runBlocking {
             val database = createInMemoryDatabase()

@@ -19,6 +19,7 @@ import com.mobile.skwirl.feature.weather.dashboard.WeatherDashboardViewModel
 import com.mobile.skwirl.feature.weather.dashboard.WeatherUiState
 import com.mobile.skwirl.feature.weather.dashboard.Zagreb
 import com.mobile.skwirl.feature.weather.dashboard.savedPlace
+import com.mobile.skwirl.feature.weather.location.LocationHarness
 import com.mobile.skwirl.feature.weather.search.PlaceSearchHarness
 import com.mobile.skwirl.feature.weather.search.PlaceSearchViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -47,6 +48,7 @@ class WeatherSearchFlowTest {
     private val respond = answers("Spl" to listOf(SearchSamples.split), "Krk" to listOf(SearchSamples.krkTown, SearchSamples.krkIsland))
     private val search = PlaceSearchHarness(presentation, handler = { respond(it.query) })
     private var searching by mutableStateOf(false)
+    private val location = LocationHarness().viewModel()
     private val dashboardState = SavedStateHandle()
 
     private fun show(): Pair<WeatherDashboardViewModel, PlaceSearchViewModel> {
@@ -71,6 +73,7 @@ class WeatherSearchFlowTest {
                         },
                         onBack = { searching = false },
                         viewModel = searchViewModel,
+                        locationViewModel = location,
                     )
                 } else {
                     WeatherHomeScreen(onSearch = { searching = true }, viewModel = dashboardViewModel)
