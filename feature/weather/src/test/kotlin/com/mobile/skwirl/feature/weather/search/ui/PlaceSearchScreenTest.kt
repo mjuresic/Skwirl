@@ -252,6 +252,25 @@ class PlaceSearchScreenTest {
     }
 
     @Test
+    fun offlineRetrySitsRightUnderTheMessageAboveSavedAndRecent() {
+        record(SearchSamples.split)
+        harness.recentSearches.saved.value = listOf(SearchSamples.rijeka)
+        respond = { DomainResult.Failure(WeatherError.Network(NetworkFailureKind.OFFLINE)) }
+        show()
+        type("Krk")
+
+        val top = { node: SemanticsNodeInteraction -> node.fetchSemanticsNode().boundsInRoot.top }
+        val order =
+            listOf(
+                status(),
+                rule.onNodeWithContentDescription("Retry search"),
+                rule.onNode(hasText("Saved") and isHeading),
+                rule.onNode(hasText("Recent") and isHeading),
+            ).map(top)
+        assertEquals(order.sorted(), order)
+    }
+
+    @Test
     fun recentSearchesShowAndClearingAsksFirst() {
         record(SearchSamples.rijeka, SearchSamples.split)
         show()

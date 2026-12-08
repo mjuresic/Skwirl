@@ -115,6 +115,8 @@ internal data class PlaceSearchActions(
  *
  * @param query the field's text, owned by the caller so that every keystroke stays synchronous.
  * @param focusField focuses the field when the screen first appears (off for captures and some tests).
+ * @param inPane inside the expanded list pane (VISUAL_DIRECTION.md §4.3): on the pane's plain `surfaceContainerLow`
+ *   ground with `onSurface` ink and compact margins, without the atmosphere or the content sheet.
  */
 @Composable
 internal fun PlaceSearch(
@@ -126,6 +128,7 @@ internal fun PlaceSearch(
     width: WidthClass = currentWindowWidthClass(),
     focusField: Boolean = true,
     listState: LazyListState = rememberLazyListState(),
+    inPane: Boolean = false,
 ) {
     val fieldFocus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -142,9 +145,8 @@ internal fun PlaceSearch(
     val stateQuery by rememberUpdatedState(state.query)
     val fieldCurrent = remember(query) { derivedStateOf { query.text.contentEquals(stateQuery) } }
     val isFieldCurrent = remember(fieldCurrent) { { fieldCurrent.value } }
-    AtmosphereBackground(
-        atmosphere = Atmosphere.UNKNOWN,
-        daypart = Daypart.DAY,
+    SearchGround(
+        inPane = inPane,
         modifier =
             modifier
                 .fillMaxSize()
@@ -157,7 +159,7 @@ internal fun PlaceSearch(
                 },
     ) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            SearchHeader(onBack = actions.onBack, width = width) { fieldModifier ->
+            SearchHeader(onBack = actions.onBack, width = width, inPane = inPane) { fieldModifier ->
                 SearchField(
                     query = query,
                     focusRequester = fieldFocus,
@@ -172,7 +174,7 @@ internal fun PlaceSearch(
             }
             SearchProgressLine(visible = state.content is PlaceSearchContent.Loading)
             Spacer(Modifier.height(SkwirlTheme.spacing.space2))
-            SearchSheet(transition = transition, width = width, modifier = Modifier.weight(1f)) {
+            SearchSheet(transition = transition, width = width, plain = inPane, modifier = Modifier.weight(1f)) {
                 SearchBody(
                     state = state,
                     actions = actions,
@@ -185,14 +187,29 @@ internal fun PlaceSearch(
     }
 }
 
-/** Back and the search field, on the atmosphere (`heroOn` ink), under the status bar. */
+/** The atmosphere behind full-screen search; the pane's own plain ground (drawn by the pane) inside the list pane. */
+@Composable
+private fun SearchGround(
+    inPane: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Box(modifier) {
+        if (!inPane) AtmosphereBackground(atmosphere = Atmosphere.UNKNOWN, daypart = Daypart.DAY, modifier = Modifier.matchParentSize()) {}
+        content()
+    }
+}
+
+/** Back and the search field, on the atmosphere (`heroOn` ink) under the status bar, or `onSurface` in the pane. */
 @Composable
 private fun SearchHeader(
     onBack: () -> Unit,
     width: WidthClass,
+    inPane: Boolean,
     field: @Composable (Modifier) -> Unit,
 ) {
-    val ink = SkwirlTheme.colors.heroOn
+    val ink = if (inPane) SkwirlTheme.colorScheme.onSurface else SkwirlTheme.colors.heroOn
+    val ring = if (inPane) SkwirlTheme.colorScheme.primary else SkwirlTheme.colors.heroAccent
     Row(
         modifier =
             Modifier
@@ -207,7 +224,7 @@ private fun SearchHeader(
         IconButton(
             onClick = onBack,
             colors = IconButtonDefaults.iconButtonColors(contentColor = ink),
-            modifier = Modifier.skwirlFocusRing(SkwirlTheme.colors.heroAccent),
+            modifier = Modifier.skwirlFocusRing(ring),
         ) {
             Icon(painter = painterResource(R.drawable.weather_ic_back), contentDescription = stringResource(R.string.search_back))
         }
@@ -350,11 +367,13 @@ private fun SearchProgressLine(visible: Boolean) {
 /**
  * The content sheet (VISUAL_DIRECTION.md §3.3): `sheet` with 28 dp top corners and, in the dark theme, the lit top edge.
  * It rises 32 dp and fades in with the screen (`motionEnter`), and sinks back on the way out; still under reduced motion.
+ * [plain] (the list pane) draws no sheet: the results sit on the pane's ground like the saved rows.
  */
 @Composable
 private fun SearchSheet(
     transition: SearchTransition?,
     width: WidthClass,
+    plain: Boolean,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -367,21 +386,25 @@ private fun SearchSheet(
     Box(modifier.fillMaxWidth()) {
         Box(
             modifier =
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .widthIn(max = searchMaxWidth(width))
-                    .fillMaxWidth()
-                    .fillMaxHeight()
-                    .graphicsLayer {
-                        val progress = entrance?.value ?: 1f
-                        alpha = progress
-                        translationY = (1f - progress) * rise.toPx()
-                    }.background(colors.sheet, shape)
-                    .drawWithCache {
-                        val stroke = edgeWidth.toPx()
-                        val path = sheetEdgePath(size.width, DashboardDimens.SheetCorner.toPx(), stroke / 2)
-                        onDrawBehind { drawPath(path, edge, style = Stroke(stroke)) }
-                    }.clip(shape),
+                if (plain) {
+                    Modifier.fillMaxSize()
+                } else {
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .widthIn(max = searchMaxWidth(width))
+                        .fillMaxWidth()
+                        .fillMaxHeight()
+                        .graphicsLayer {
+                            val progress = entrance?.value ?: 1f
+                            alpha = progress
+                            translationY = (1f - progress) * rise.toPx()
+                        }.background(colors.sheet, shape)
+                        .drawWithCache {
+                            val stroke = edgeWidth.toPx()
+                            val path = sheetEdgePath(size.width, DashboardDimens.SheetCorner.toPx(), stroke / 2)
+                            onDrawBehind { drawPath(path, edge, style = Stroke(stroke)) }
+                        }.clip(shape)
+                },
         ) { content() }
     }
 }

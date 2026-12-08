@@ -38,7 +38,9 @@ sealed interface SavedPlacesUi {
  *
  * @property key stable across reorders ([libraryKey]), for list keys and focus.
  * @property subtitle "region · country", or `null` when neither is known.
- * @property forecast `null` when nothing is cached for the place ("No forecast saved").
+ * @property forecast `null` when nothing is cached for the place ("No forecast saved") or it could not be read.
+ * @property forecastUnreadable local storage could not be read, so whether a forecast is saved is unknown ("Forecast
+ *   unavailable"); never shown as "No forecast saved".
  */
 @Immutable
 data class SavedPlaceRowUi(
@@ -52,6 +54,7 @@ data class SavedPlaceRowUi(
     val canMoveUp: Boolean,
     val canMoveDown: Boolean,
     val forecast: SavedForecastUi?,
+    val forecastUnreadable: Boolean = false,
 )
 
 /**
@@ -86,6 +89,7 @@ internal fun savedRows(
     forecasts: List<Forecast?>,
     now: Instant,
     locale: Locale,
+    forecastsReadable: Boolean = true,
 ): List<SavedPlaceRowUi> {
     val selectedKey = selected?.libraryKey()
     return places.mapIndexed { index, place ->
@@ -105,6 +109,7 @@ internal fun savedRows(
             canMoveUp = index > 0,
             canMoveDown = index < places.lastIndex,
             forecast = forecast?.let { savedForecast(it, now, locale) },
+            forecastUnreadable = !forecastsReadable,
         )
     }
 }

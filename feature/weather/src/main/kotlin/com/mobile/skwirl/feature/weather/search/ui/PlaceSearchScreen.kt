@@ -1,5 +1,6 @@
 package com.mobile.skwirl.feature.weather.search.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -14,6 +15,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.mobile.skwirl.core.domain.place.Place
+import com.mobile.skwirl.feature.weather.dashboard.ui.WidthClass
 import com.mobile.skwirl.feature.weather.search.PlaceSearchEvent
 import com.mobile.skwirl.feature.weather.search.PlaceSearchViewModel
 
@@ -29,6 +31,9 @@ import com.mobile.skwirl.feature.weather.search.PlaceSearchViewModel
  *
  * @param onSelectPlace the user chose this place; the host shows it on the Weather home and closes search.
  * @param onBack close search without choosing; the Weather home keeps its place.
+ * @param inPane shown inside the expanded list pane: compact margins on the pane's plain ground, and system back closes
+ *   it. The pane keeps the screen's view model, so every close (Back, a choice) clears the query: each opening is a
+ *   new search with Saved and Recent.
  */
 @Composable
 fun PlaceSearchScreen(
@@ -36,6 +41,7 @@ fun PlaceSearchScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     transition: SearchTransition? = null,
+    inPane: Boolean = false,
     viewModel: PlaceSearchViewModel = hiltViewModel(),
 ) {
     val problem by viewModel.libraryProblem.collectAsStateWithLifecycle(null)
@@ -48,7 +54,23 @@ fun PlaceSearchScreen(
     LaunchedEffect(viewModel, query) {
         snapshotFlow { query.text.toString() }.collect(viewModel::onQueryChanged)
     }
-    val currentOnSelectPlace by rememberUpdatedState(onSelectPlace)
+    val currentOnBack by rememberUpdatedState(onBack)
+    val currentOnSelect by rememberUpdatedState(onSelectPlace)
+    val back: () -> Unit =
+        remember(viewModel, inPane) {
+            {
+                if (inPane) viewModel.clearQuery()
+                currentOnBack()
+            }
+        }
+    val currentOnSelectPlace: (Place) -> Unit =
+        remember(viewModel, inPane) {
+            { place ->
+                if (inPane) viewModel.clearQuery()
+                currentOnSelect(place)
+            }
+        }
+    BackHandler(enabled = inPane, onBack = back)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(viewModel, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -58,13 +80,17 @@ fun PlaceSearchScreen(
         }
     }
     val actions =
-        remember(viewModel, onBack) {
+        remember(viewModel, back) {
             PlaceSearchActions(
-                onBack = onBack,
+                onBack = back,
                 onSelect = viewModel::select,
                 onRetry = viewModel::retry,
                 onClearRecents = viewModel::clearRecentSearches,
             )
         }
-    PlaceSearch(state = state, query = query, actions = actions, modifier = modifier, transition = transition)
+    if (inPane) {
+        PlaceSearch(state = state, query = query, actions = actions, modifier = modifier, width = WidthClass.COMPACT, inPane = true)
+    } else {
+        PlaceSearch(state = state, query = query, actions = actions, modifier = modifier, transition = transition)
+    }
 }

@@ -1,6 +1,5 @@
 package com.mobile.skwirl.feature.weather
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
@@ -26,8 +26,10 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -37,7 +39,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -49,9 +55,10 @@ import com.mobile.skwirl.core.domain.place.PlaceLibraryProblem
 import com.mobile.skwirl.feature.weather.dashboard.BannerKind
 import com.mobile.skwirl.feature.weather.dashboard.WeatherDashboardViewModel
 import com.mobile.skwirl.feature.weather.dashboard.WeatherUiState
+import com.mobile.skwirl.feature.weather.dashboard.ui.DashboardDimens
 import com.mobile.skwirl.feature.weather.dashboard.ui.WidthClass
 import com.mobile.skwirl.feature.weather.dashboard.ui.currentWindowWidthClass
-import com.mobile.skwirl.feature.weather.places.PlacesDimens
+import com.mobile.skwirl.feature.weather.dashboard.ui.sheetEdgePath
 import com.mobile.skwirl.feature.weather.places.SaveToggleButton
 import com.mobile.skwirl.feature.weather.places.SaveToggleUi
 import com.mobile.skwirl.feature.weather.places.SavedPlacesActions
@@ -61,6 +68,7 @@ import com.mobile.skwirl.feature.weather.places.SavedPlacesViewModel
 import com.mobile.skwirl.feature.weather.search.ui.PlaceSearchScreen
 import com.mobile.skwirl.feature.weather.search.ui.SearchTransition
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -78,42 +86,48 @@ fun WeatherPlacesHost(
     model: SavedPlacesViewModel = hiltViewModel(),
     dashboard: WeatherDashboardViewModel = hiltViewModel(),
 ) {
-    val places by model.state.collectAsStateWithLifecycle()
+    // The list itself (rows and their cache read) is collected only where it is shown: the open sheet or the pane.
     val toggle by model.saveToggle.collectAsStateWithLifecycle()
     val selected by model.selected.collectAsStateWithLifecycle()
     val dashboardState by dashboard.uiState.collectAsStateWithLifecycle()
     val problem by model.problem.collectAsStateWithLifecycle()
     val offline = dashboardState.isOffline()
     val expanded = currentWindowWidthClass() == WidthClass.EXPANDED
-    val host = rememberPlacesHostState(expanded, onSearch)
+    val host = rememberPlacesHostState(onSearch)
+    SideEffect { host.expanded = expanded }
     val undo = rememberUndo(model, host.scope)
-    // A failed read is shown in the list itself when the list is on screen; everything else in a dialog.
-    val listShowsProblem = (expanded || host.showSheet) && problem == PlaceLibraryProblem.READ
-    if (!host.searching && !listShowsProblem) {
+    // A failed read shows in the list (error + Retry) while the list is on screen; otherwise in a dialog with Retry.
+    // In-pane search shows its own library dialog.
+    val paneSearching = expanded && host.searching
+    val listOnScreen = if (expanded) !host.searching else host.showSheet
+    val listShowsProblem = listOnScreen && problem == PlaceLibraryProblem.READ
+    if (!paneSearching && !listShowsProblem) {
         LibraryProblemDialog(problem, model::dismissProblem)
     }
-    BackHandler(expanded && host.searching) { host.searching = false }
     Row(modifier) {
         if (expanded) {
             val actions = remember(model, host, undo) { listActions(model, host, undo, inSheet = false) }
-            PlacesPane(places, offline, host, actions)
+            PlacesPane(model.state, offline, host, actions)
         }
         WeatherHomeScreen(
             onSearch = { if (expanded || selected == null) host.openSearch() else host.showSheet = true },
             modifier = Modifier.weight(1f),
             searchTransition = searchTransition.takeUnless { expanded },
             plainHeading = expanded,
-            saveAction = remember(toggle, undo) { toggle?.let { saveAction(it, model, host, undo) } },
+            saveAction = remember(toggle, model, host, undo) { toggle?.let { saveAction(it, model, host, undo) } },
             snackbars = host.screenSnackbars,
         )
     }
     if (host.showSheet && !expanded) {
         val actions = remember(model, host, undo) { listActions(model, host, undo, inSheet = true) }
-        PlacesSheet(places, offline, host, actions)
+        PlacesSheet(model.state, offline, host, actions)
     }
 }
 
-/** Where saved places show and what is open: the sheet, or search in the expanded list pane. */
+/**
+ * Where saved places show and what is open: the sheet, or search in the expanded list pane. Created once per screen, so
+ * its snackbar hosts (and a pending "Removed {name}" with Undo) survive crossing the expanded width.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Stable
 private class PlacesHostState(
@@ -121,18 +135,23 @@ private class PlacesHostState(
     val sheetState: SheetState,
     sheetOpen: MutableState<Boolean>,
     searchOpen: MutableState<Boolean>,
-    private val expanded: Boolean,
     private val onSearch: () -> Unit,
 ) {
     var showSheet by sheetOpen
     var searching by searchOpen
+
+    /** The current width class; read when an action runs. */
+    var expanded = false
     val screenSnackbars = SnackbarHostState()
     val sheetSnackbars = SnackbarHostState()
 
+    /** Hides the sheet, then runs [after], only when hiding finished (not when it was interrupted or cancelled). */
     fun closeSheet(after: () -> Unit = {}) {
-        scope.launch { sheetState.hide() }.invokeOnCompletion {
-            sheetDismissed()
-            after()
+        scope.launch { sheetState.hide() }.invokeOnCompletion { cause ->
+            if (cause == null) {
+                sheetDismissed()
+                after()
+            }
         }
     }
 
@@ -152,17 +171,14 @@ private class PlacesHostState(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun rememberPlacesHostState(
-    expanded: Boolean,
-    onSearch: () -> Unit,
-): PlacesHostState {
+private fun rememberPlacesHostState(onSearch: () -> Unit): PlacesHostState {
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val sheetOpen = rememberSaveable { mutableStateOf(false) }
     val searchOpen = rememberSaveable { mutableStateOf(false) }
     val currentOnSearch by rememberUpdatedState(onSearch)
-    return remember(scope, sheetState, expanded) {
-        PlacesHostState(scope, sheetState, sheetOpen, searchOpen, expanded) { currentOnSearch() }
+    return remember(scope, sheetState) {
+        PlacesHostState(scope, sheetState, sheetOpen, searchOpen) { currentOnSearch() }
     }
 }
 
@@ -210,7 +226,7 @@ private fun saveAction(
 /** The expanded list pane (VISUAL_DIRECTION.md §4.3): 360 dp on `surfaceContainerLow`, 16 radius; search opens in it. */
 @Composable
 private fun PlacesPane(
-    places: SavedPlacesUi,
+    state: StateFlow<SavedPlacesUi>,
     offline: Boolean,
     host: PlacesHostState,
     actions: SavedPlacesActions,
@@ -224,8 +240,10 @@ private fun PlacesPane(
             .clip(SkwirlTheme.shapes.large)
             .background(SkwirlTheme.colorScheme.surfaceContainerLow)
     if (host.searching) {
-        PlaceSearchScreen(onSelectPlace = { host.searching = false }, onBack = { host.searching = false }, modifier = pane)
+        // A new search each time it opens: closing clears the query (PlaceSearchScreen `inPane`).
+        PlaceSearchScreen(onSelectPlace = { host.searching = false }, onBack = { host.searching = false }, modifier = pane, inPane = true)
     } else {
+        val places by state.collectAsStateWithLifecycle()
         SavedPlacesList(
             state = places,
             offline = offline,
@@ -237,20 +255,41 @@ private fun PlacesPane(
     }
 }
 
-/** The compact sheet: closes via ✕, back, scrim or handle; its own snackbar host sits above the rows. */
+/**
+ * The compact sheet: closes via ✕, back, scrim or handle; its own snackbar host sits above the rows, which keep room
+ * for the snackbar's measured height (two lines at 200 % font included). The dark theme's 1 dp lit top edge matches
+ * the dashboard and search sheets (VISUAL_DIRECTION.md §3.3).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PlacesSheet(
-    places: SavedPlacesUi,
+    state: StateFlow<SavedPlacesUi>,
     offline: Boolean,
     host: PlacesHostState,
     actions: SavedPlacesActions,
 ) {
+    val places by state.collectAsStateWithLifecycle()
+    val colors = SkwirlTheme.colors
+    val edgeWidth = SkwirlTheme.sizes.sheetEdge
+    val corner = DashboardDimens.SheetCorner
     ModalBottomSheet(
         onDismissRequest = host::sheetDismissed,
         sheetState = host.sheetState,
-        containerColor = SkwirlTheme.colors.sheet,
+        shape = RoundedCornerShape(topStart = corner, topEnd = corner),
+        containerColor = colors.sheet,
+        modifier =
+            Modifier.drawWithCache {
+                val stroke = edgeWidth.toPx()
+                val path = sheetEdgePath(size.width, corner.toPx(), stroke / 2)
+                onDrawWithContent {
+                    drawContent()
+                    drawPath(path, colors.sheetEdge, style = Stroke(stroke))
+                }
+            },
     ) {
+        val density = LocalDensity.current
+        var snackbarHeight by remember { mutableIntStateOf(0) }
+        val gap = SkwirlTheme.spacing.space2
         Box(Modifier.fillMaxWidth()) {
             SavedPlacesList(
                 state = places,
@@ -258,13 +297,25 @@ private fun PlacesSheet(
                 title = stringResource(R.string.places_title),
                 actions = actions,
                 modifier = Modifier.fillMaxWidth(),
-                // Room under the "Removed {name}" snackbar, so it never covers the last row.
                 contentPadding =
                     PaddingValues(
-                        bottom = if (host.sheetSnackbars.currentSnackbarData != null) PlacesDimens.SnackbarClearance else 0.dp,
+                        bottom =
+                            if (snackbarHeight >
+                                0
+                            ) {
+                                with(density) { snackbarHeight.toDp() } + gap * 2
+                            } else {
+                                0.dp
+                            },
                     ),
             )
-            SnackbarHost(host.sheetSnackbars, Modifier.align(Alignment.BottomCenter).padding(SkwirlTheme.spacing.space2))
+            SnackbarHost(
+                host.sheetSnackbars,
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(gap)
+                    .onSizeChanged { snackbarHeight = it.height },
+            )
         }
     }
 }

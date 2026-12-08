@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -30,6 +31,7 @@ import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.feature.weather.dashboard.Retrieved
 import com.mobile.skwirl.feature.weather.dashboard.Zagreb
 import com.mobile.skwirl.feature.weather.dashboard.forecast
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -53,11 +55,19 @@ class SavedPlacesUiTest {
     private val krk = Place("Krk", ZoneId.of("Europe/Zagreb"), Coordinates.of(45.027, 14.575), null, "Croatia")
     private val events = mutableListOf<String>()
 
+    /** What a move answers, once [moveGate] (when set) lets it finish. */
+    private var moveStored = true
+    private var moveGate: CompletableDeferred<Unit>? = null
+
     private val actions =
         SavedPlacesActions(
             select = { events += "select ${it.name}" },
             search = { events += "search" },
-            move = { row, up -> events += "move ${row.name} ${if (up) "up" else "down"}" },
+            move = { row, up ->
+                events += "move ${row.name} ${if (up) "up" else "down"}"
+                moveGate?.await()
+                moveStored
+            },
             remove = { events += "remove ${it.name}" },
             retry = { events += "retry" },
             close = { events += "close" },
@@ -188,6 +198,7 @@ class SavedPlacesUiTest {
         val zagreb = state.let { (it as SavedPlacesUi.Content).rows[1] }
 
         row(zagreb.key).invokeCustomAction("Move up")
+        rule.waitForIdle()
         assertEquals(listOf("move Zagreb up"), events)
         rule.onNodeWithTag(PLACES_ANNOUNCEMENT_TAG).assert(hasContentDescription("Moved Zagreb up"))
         state =
@@ -261,5 +272,79 @@ class SavedPlacesUiTest {
                 SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex),
             ).performScrollToNode(hasContentDescription("Options for Krk"))
         rule.onNodeWithContentDescription("Options for Krk").assertExists()
+    }
+
+    @Test
+    fun moveIsAnnouncedOnlyOnceStored() {
+        val gate = CompletableDeferred<Unit>()
+        moveGate = gate
+        val rows = rows()
+        show(SavedPlacesUi.Content(rows))
+
+        row(rows[1].key).invokeCustomAction("Move up")
+        rule.waitForIdle()
+        assertEquals(listOf("move Zagreb up"), events)
+        rule.onNodeWithTag(PLACES_ANNOUNCEMENT_TAG).assertDoesNotExist()
+
+        gate.complete(Unit)
+        rule.waitForIdle()
+        rule.onNodeWithTag(PLACES_ANNOUNCEMENT_TAG).assert(hasContentDescription("Moved Zagreb up"))
+    }
+
+    @Test
+    fun failedMoveIsNotAnnounced() {
+        moveStored = false
+        val rows = rows()
+        show(SavedPlacesUi.Content(rows))
+
+        row(rows[1].key).invokeCustomAction("Move up")
+        rule.waitForIdle()
+        assertEquals(listOf("move Zagreb up"), events)
+        rule.onNodeWithTag(PLACES_ANNOUNCEMENT_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun unreadableForecastIsNotCalledUncached() {
+        val rows =
+            savedRows(listOf(krk), null, emptyList(), Retrieved, Locale.UK, forecastsReadable = false)
+        show(SavedPlacesUi.Content(rows))
+
+        row(rows[0].key).assertContentDescriptionEquals("Krk, Croatia. Forecast unavailable.")
+        rule.onNode(hasText("Forecast unavailable"), useUnmergedTree = true).assertExists()
+        rule.onNode(hasText("No forecast saved"), useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    /** Row tops before a reorder, two frames after it, and once everything settled. */
+    private fun reorderTops(reduceMotion: Boolean): Triple<List<Float>, List<Float>, List<Float>> {
+        val before = savedRows(listOf(split, Zagreb, krk), null, listOf(null, null, null), Retrieved, Locale.UK)
+        val after = savedRows(listOf(krk, Zagreb, split), null, listOf(null, null, null), Retrieved, Locale.UK)
+        var state by mutableStateOf<SavedPlacesUi>(SavedPlacesUi.Content(before))
+        rule.setContent {
+            SkwirlTheme(darkTheme = false, reduceMotion = reduceMotion) { SavedPlacesList(state, false, "Saved places", actions) }
+        }
+        rule.waitForIdle()
+        val tops = { before.map { row(it.key).fetchSemanticsNode().boundsInRoot.top } }
+        val initial = tops()
+        rule.mainClock.autoAdvance = false
+        state = SavedPlacesUi.Content(after)
+        Snapshot.sendApplyNotifications()
+        repeat(3) { rule.mainClock.advanceTimeByFrame() }
+        val early = tops()
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        return Triple(initial, early, tops())
+    }
+
+    @Test
+    fun reducedMotionPutsMovedRowsInPlaceAtOnce() {
+        val (initial, early, settled) = reorderTops(reduceMotion = true)
+        assertTrue(initial != settled)
+        assertEquals(settled, early)
+    }
+
+    @Test
+    fun rowsSlideToTheirNewPlaceWithMotion() {
+        val (initial, early, settled) = reorderTops(reduceMotion = false)
+        assertTrue("rows should be between $initial and $settled: $early", early != settled && early != initial)
     }
 }

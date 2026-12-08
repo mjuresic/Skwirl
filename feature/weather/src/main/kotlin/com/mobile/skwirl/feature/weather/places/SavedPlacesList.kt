@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -30,12 +31,16 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -51,20 +56,27 @@ import androidx.compose.ui.unit.Dp
 import com.mobile.skwirl.core.designsystem.component.ErrorRetry
 import com.mobile.skwirl.core.designsystem.component.skwirlFocusRing
 import com.mobile.skwirl.core.designsystem.icon.SkwirlIcons
+import com.mobile.skwirl.core.designsystem.theme.SkwirlMotion
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.feature.weather.R
 import com.mobile.skwirl.feature.weather.dashboard.ui.DashboardDimens
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /** Test tags. */
 internal const val PLACES_SEARCH_TAG = "placesSearch"
 internal const val PLACES_ANNOUNCEMENT_TAG = "placesAnnouncement"
 
-/** What the saved places list does. [close] is `null` where the list cannot be closed (the expanded list pane). */
+/**
+ * What the saved places list does. [close] is `null` where the list cannot be closed (the expanded list pane). [move]
+ * returns once the move is stored: true when it was, false when it failed.
+ */
 @Stable
 internal class SavedPlacesActions(
     val select: (SavedPlaceRowUi) -> Unit,
     val search: () -> Unit,
-    val move: (SavedPlaceRowUi, Boolean) -> Unit,
+    val move: suspend (SavedPlaceRowUi, Boolean) -> Boolean,
     val remove: (SavedPlaceRowUi) -> Unit,
     val retry: () -> Unit,
     val close: (() -> Unit)?,
@@ -74,8 +86,10 @@ internal class SavedPlacesActions(
  * Saved places (SCREENS.md §3), shared by the compact sheet and the expanded list pane: heading (+ ✕), a search entry
  * styled as the search field, the "Offline" line, then the state — skeleton rows, rows, empty, or read error.
  *
- * TalkBack order: heading → close → search → rows. After a move, focus stays on the moved row and "Moved {name} up" is
- * announced; after a remove, focus goes to the next row (or the search entry when none is left).
+ * TalkBack order: heading → close → search → rows. Once a move is stored, focus stays on the moved row and "Moved {name}
+ * up" is announced (nothing when it failed); after a remove, focus goes to the next row (or the search entry when none is
+ * left). Focus moves only once the row menu has closed and the window has focus again. Rows fade and slide to their new
+ * place with the motion tokens; nothing moves when motion is reduced.
  */
 @Composable
 internal fun SavedPlacesList(
@@ -89,8 +103,10 @@ internal fun SavedPlacesList(
 ) {
     val margin = SkwirlTheme.spacing.space4
     val follow = remember { FocusFollow() }
+    val scope = rememberCoroutineScope()
+    val window = LocalWindowInfo.current
     val searchFocus = remember { FocusRequester() }
-    LaunchedEffect(follow.pending) { if (follow.take(SEARCH_FOCUS_KEY)) searchFocus.requestFocus() }
+    LaunchedEffect(follow.pending) { if (follow.takeWhenFocused(SEARCH_FOCUS_KEY, window)) searchFocus.requestFocus() }
     LazyColumn(modifier = modifier, state = listState, contentPadding = contentPadding) {
         item(key = "header", contentType = "header") {
             PlacesHeader(title, actions.close, margin)
@@ -122,14 +138,14 @@ internal fun SavedPlacesList(
                 }
                 items(state.rows, key = { it.key }, contentType = { "row" }) { row ->
                     val focus = remember { FocusRequester() }
-                    LaunchedEffect(follow.pending) { if (follow.take(row.key)) focus.requestFocus() }
+                    LaunchedEffect(follow.pending) { if (follow.takeWhenFocused(row.key, window)) focus.requestFocus() }
                     SavedPlaceRow(
                         row = row,
-                        actions = rowActions(row, state.rows, actions, follow),
+                        actions = rowActions(row, state.rows, actions, follow, scope),
                         onSelect = { actions.select(row) },
                         margin = margin,
                         focus = focus,
-                        modifier = Modifier.animateItem(),
+                        modifier = Modifier.rowMotion(this, SkwirlTheme.motion),
                     )
                 }
             }
@@ -147,6 +163,19 @@ private class FocusFollow {
     /** True once for [key] when focus should go there. */
     fun take(key: String): Boolean = (pending == key).also { if (it) pending = null }
 
+    /**
+     * Like [take], but first waits until [window] has focus: while the row menu (a popup window) is still open or
+     * closing, a focus request would be lost.
+     */
+    suspend fun takeWhenFocused(
+        key: String,
+        window: WindowInfo,
+    ): Boolean {
+        if (pending != key) return false
+        snapshotFlow { window.isWindowFocused }.first { it }
+        return take(key)
+    }
+
     fun moved(
         key: String,
         text: String,
@@ -163,30 +192,22 @@ private fun rowActions(
     rows: List<SavedPlaceRowUi>,
     actions: SavedPlacesActions,
     follow: FocusFollow,
+    scope: CoroutineScope,
 ): List<RowAction> {
     val up = stringResource(R.string.places_up)
     val down = stringResource(R.string.places_down)
     val remove = stringResource(R.string.places_remove)
     val movedUp = stringResource(R.string.places_moved_up, row.name)
     val movedDown = stringResource(R.string.places_moved_down, row.name)
-    return remember(row, rows, actions, follow, up, down, remove, movedUp, movedDown) {
+    return remember(row, rows, actions, follow, scope, up, down, remove, movedUp, movedDown) {
+        // Announced and followed only once the move is stored, so a failed write never says "Moved".
+        fun move(
+            toUp: Boolean,
+            said: String,
+        ) = scope.launch { if (actions.move(row, toUp)) follow.moved(row.key, said) }
         buildList {
-            if (row.canMoveUp) {
-                add(
-                    RowAction(up) {
-                        actions.move(row, true)
-                        follow.moved(row.key, movedUp)
-                    },
-                )
-            }
-            if (row.canMoveDown) {
-                add(
-                    RowAction(down) {
-                        actions.move(row, false)
-                        follow.moved(row.key, movedDown)
-                    },
-                )
-            }
+            if (row.canMoveUp) add(RowAction(up) { move(toUp = true, said = movedUp) })
+            if (row.canMoveDown) add(RowAction(down) { move(toUp = false, said = movedDown) })
             add(
                 RowAction(remove) {
                     val index = rows.indexOf(row)
@@ -200,6 +221,22 @@ private fun rowActions(
 }
 
 private const val SEARCH_FOCUS_KEY = "\u0000search"
+
+/**
+ * Rows fade in and out and slide to their new place with the motion tokens (`motionStandard`, `motionFast` out); under
+ * reduced motion nothing animates, as in search (SearchBody).
+ */
+private fun Modifier.rowMotion(
+    scope: LazyItemScope,
+    motion: SkwirlMotion,
+): Modifier =
+    with(scope) {
+        if (motion.reduced) {
+            this@rowMotion.animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)
+        } else {
+            this@rowMotion.animateItem(fadeInSpec = motion.standard(), placementSpec = motion.standard(), fadeOutSpec = motion.fast())
+        }
+    }
 
 /**
  * The last announcement and how many were made. A live region speaks only when its text changes, so the same

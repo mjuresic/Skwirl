@@ -13,9 +13,6 @@ internal object PlacesDimens {
     /** The search entry: the same 56 dp pill as the search field it opens. */
     val SearchEntryHeight = 56.dp
 
-    /** Space kept below the rows while a snackbar shows: its height plus its margin. */
-    val SnackbarClearance = 80.dp
-
     /** Placeholder line heights of the loading skeleton. */
     val SkeletonTitle = 16.dp
     val SkeletonLine = 12.dp

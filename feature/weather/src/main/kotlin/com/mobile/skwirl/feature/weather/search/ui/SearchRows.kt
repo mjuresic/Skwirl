@@ -169,6 +169,18 @@ internal fun RecentHeader(
     )
 }
 
+/** "Saved", in the same section style as "Recent". */
+@Composable
+internal fun SavedHeader(
+    margin: Dp,
+    modifier: Modifier = Modifier,
+) {
+    SectionHeader(
+        title = stringResource(R.string.search_saved),
+        modifier = modifier.padding(start = margin, end = margin, top = SkwirlTheme.spacing.space2),
+    )
+}
+
 @Composable
 internal fun ClearRecentsDialog(
     onConfirm: () -> Unit,

@@ -7,14 +7,12 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,8 +23,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import com.mobile.skwirl.core.designsystem.icon.SkwirlIcons
 import com.mobile.skwirl.core.designsystem.theme.SkwirlMotion
@@ -44,6 +40,7 @@ private const val STATUS_KEY = "status"
 private const val MESSAGE_TYPE = "message"
 private const val PLACE_TYPE = "place"
 private const val RECENT_HEADER_KEY = "recentHeader"
+private const val SAVED_HEADER_KEY = "savedHeader"
 
 /** Result keys and recent keys never meet in one list, but are prefixed so that they cannot collide if they do. */
 private const val RESULT_KEY_PREFIX = "result:"
@@ -126,14 +123,12 @@ private fun LazyListScope.stateItems(
     onClearRecents: () -> Unit,
 ) {
     val content = state.content
+    // Offline: the message (status item), then Retry right under it, then the places that stay selectable (SCREENS §2).
+    if (content is PlaceSearchContent.Offline) retry(actions.onRetry)
     val showsLibrary = content is PlaceSearchContent.Idle || content is PlaceSearchContent.Recent || content is PlaceSearchContent.Offline
     if (showsLibrary && state.savedPlaces.isNotEmpty()) {
-        item(key = "saved-header") {
-            Text(
-                stringResource(R.string.places_title),
-                modifier = Modifier.padding(horizontal = margin).semantics { heading() },
-                style = SkwirlTheme.typography.titleMedium,
-            )
+        item(key = SAVED_HEADER_KEY, contentType = SAVED_HEADER_KEY) {
+            SavedHeader(margin, Modifier.itemMotion(this, SkwirlTheme.motion))
         }
         places(state.savedPlaces, margin, enabled = true, alpha = { 1f }, onSelect = actions.onSelect)
     }
@@ -167,7 +162,6 @@ private fun LazyListScope.stateItems(
         }
 
         is PlaceSearchContent.Offline -> {
-            retry(actions.onRetry)
             // Recent places stay selectable without a connection (SCREENS.md §2).
             recentPlaces(state.recentSearches, margin, actions.onSelect, onClearRecents)
         }

@@ -127,7 +127,7 @@ internal fun SavedPlaceRow(
                 Text(row.name, style = SkwirlTheme.typography.titleMedium, color = ink)
                 if (stacked) row.forecast?.let { CurrentTemperature(it, ink, inkVariant) }
                 row.subtitle?.let { Text(it, style = SkwirlTheme.typography.bodyMedium, color = inkVariant) }
-                ForecastLines(row.forecast, ink, inkVariant)
+                ForecastLines(row.forecast, row.forecastUnreadable, ink, inkVariant)
             }
             if (!stacked) {
                 row.forecast?.let { forecast ->
@@ -181,12 +181,13 @@ private fun CurrentTemperature(
 @Composable
 private fun ForecastLines(
     forecast: SavedForecastUi?,
+    unreadable: Boolean,
     ink: Color,
     inkVariant: Color,
 ) {
     val body = SkwirlTheme.typography.bodyMedium
     if (forecast == null) {
-        Text(stringResource(R.string.places_uncached), style = body, color = inkVariant)
+        Text(stringResource(if (unreadable) R.string.places_unreadable else R.string.places_uncached), style = body, color = inkVariant)
         return
     }
     val separator = stringResource(R.string.places_line_separator)
@@ -263,7 +264,12 @@ internal fun spokenRow(row: SavedPlaceRowUi): String {
                 row.name
             }
         }
-    val forecast = row.forecast ?: return stringResource(R.string.places_spoken_row, name, stringResource(R.string.places_spoken_uncached))
+    val forecast =
+        row.forecast ?: return stringResource(
+            R.string.places_spoken_row,
+            name,
+            stringResource(if (row.forecastUnreadable) R.string.places_spoken_unreadable else R.string.places_spoken_uncached),
+        )
     val parts =
         buildList {
             add(stringResource(R.string.places_spoken_local_time, forecast.localTime))

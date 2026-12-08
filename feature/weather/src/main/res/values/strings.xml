@@ -238,6 +238,7 @@
     <string name="places_high_low">H %1$s L %2$s</string>
     <string name="places_retrieved">Retrieved %1$s</string>
     <string name="places_uncached">No forecast saved</string>
+    <string name="places_unreadable">Forecast unavailable</string>
     <!-- Spoken row (SCREENS.md §3 TalkBack): "Zagreb, City of Zagreb, Croatia. Local time 14:20. Forecast: rain, 9 degrees
          Celsius, high 11, low 6. Retrieved 3 hours ago." -->
     <string name="places_spoken_row">%1$s. %2$s</string>
@@ -245,6 +246,7 @@
     <string name="places_spoken_forecast">Forecast: %1$s, %2$s, high %3$s, low %4$s.</string>
     <string name="places_spoken_retrieved">Retrieved %1$s.</string>
     <string name="places_spoken_uncached">No forecast saved.</string>
+    <string name="places_spoken_unreadable">Forecast unavailable.</string>
     <string name="places_age_spoken_just_now">just now</string>
     <plurals name="places_age_spoken_minutes">
         <item quantity="one">%1$d minute ago</item>
@@ -267,4 +269,5 @@
     <string name="places_write_failure">Couldn’t save your change. Please try again.</string>
     <string name="places_removed">Removed %1$s</string>
     <string name="places_undo">Undo</string>
+    <string name="search_saved">Saved</string>
 </resources>
