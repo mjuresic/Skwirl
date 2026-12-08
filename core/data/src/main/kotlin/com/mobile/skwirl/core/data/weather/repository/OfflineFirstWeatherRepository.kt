@@ -83,6 +83,10 @@ internal class OfflineFirstWeatherRepository
             // The shared result carries the place of whoever started it.
             startRefresh(place, RefreshTrigger.EXPLICIT).result.await().map { it.copy(place = place) }
 
+        /** Fetches on an automatic trigger, respecting both explicit `Retry-After` holds and cooldown holds. */
+        override suspend fun refreshAutomatically(place: Place): DomainResult<Forecast, WeatherError> =
+            startRefresh(place, RefreshTrigger.AUTOMATIC).result.await().map { it.copy(place = place) }
+
         private fun startRefresh(
             place: Place,
             trigger: RefreshTrigger,

@@ -13,11 +13,13 @@ internal fun ForecastMoment.hourly(formatter: WeatherFormatter): HourlyUi {
     val firstTomorrow = slots.indexOfFirst { (time, _) -> time.toLocalDateIn(zone).isAfter(today) }
     val hours =
         slots.mapIndexed { index, (time, entry) ->
+            val tomorrow = time.toLocalDateIn(zone).isAfter(today)
             HourUi(
                 instant = time,
                 time = formatter.hourTime(time),
                 isNow = time == hourStart,
                 startsTomorrow = index == firstTomorrow,
+                isTomorrow = tomorrow,
                 temperature = formatter.temperature(entry?.temperature),
                 condition = entry?.condition,
                 precipitationProbability = formatter.percent(entry?.precipitationProbability),

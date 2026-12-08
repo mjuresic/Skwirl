@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -25,6 +26,7 @@ import com.mobile.skwirl.feature.weather.dashboard.WeatherMessage
 import com.mobile.skwirl.feature.weather.dashboard.ui.WeatherDashboard
 import com.mobile.skwirl.feature.weather.location.WelcomeLocation
 import com.mobile.skwirl.feature.weather.search.ui.SearchTransition
+import kotlinx.coroutines.launch
 
 /**
  * Entry point of the Weather destination: the dashboard of [WeatherDashboardViewModel].
@@ -57,7 +59,14 @@ fun WeatherHomeScreen(
     LaunchedEffect(viewModel, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             viewModel.messages.collect { message ->
-                if (message is WeatherMessage.ForecastUpdated) snackbars.showSnackbar(updated)
+                if (message is WeatherMessage.ForecastUpdated) {
+                    val active = snackbars.currentSnackbarData
+                    // Do not dismiss or block behind an indefinite Undo snackbar from removing a saved place.
+                    if (active?.visuals?.duration != SnackbarDuration.Indefinite) {
+                        active?.dismiss()
+                        launch { snackbars.showSnackbar(updated) }
+                    }
+                }
             }
         }
     }

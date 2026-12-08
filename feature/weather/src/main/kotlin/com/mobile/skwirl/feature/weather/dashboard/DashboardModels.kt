@@ -114,8 +114,9 @@ data class HourlyUi(
 )
 
 /**
- * [isNow] labels the current hour "Now"; [startsTomorrow] marks the first entry after midnight. [time] is the label to
- * show and to speak: it carries the UTC offset when the local time occurs twice, so the two entries differ.
+ * [isNow] labels the current hour "Now"; [startsTomorrow] marks the first entry after midnight; [isTomorrow] is true
+ * for every entry on the next local calendar day. [time] is the label to show and to speak: it carries the UTC offset
+ * when the local time occurs twice, so the two entries differ.
  */
 @Immutable
 data class HourUi(
@@ -123,6 +124,7 @@ data class HourUi(
     val time: String,
     val isNow: Boolean,
     val startsTomorrow: Boolean,
+    val isTomorrow: Boolean = startsTomorrow,
     val temperature: TemperatureUi?,
     val condition: WeatherCondition?,
     val precipitationProbability: PercentUi?,

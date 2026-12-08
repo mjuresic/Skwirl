@@ -2,6 +2,7 @@ package com.mobile.skwirl.feature.weather.dashboard
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
+import com.mobile.skwirl.core.domain.network.NetworkMonitor
 import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.result.DomainResult
 import com.mobile.skwirl.core.domain.weather.Forecast
@@ -14,6 +15,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
@@ -36,25 +38,41 @@ class MainDispatcherRule : TestWatcher() {
     override fun finished(description: Description) = Dispatchers.resetMain()
 }
 
-/** [FakeWeatherRepository] that also counts who is observing it. */
+/** Controllable [NetworkMonitor] for `:feature:weather` tests. */
+internal class FakeNetworkMonitor(
+    initialOnline: Boolean = true,
+) : NetworkMonitor {
+    val online = MutableStateFlow(initialOnline)
+    override val isOnline: Flow<Boolean> = online
+}
+
+/** [FakeWeatherRepository] that also counts who is observing it and distinguishes automatic refreshes. */
 internal class ObservedRepository(
     private val fake: FakeWeatherRepository,
 ) : WeatherRepository by fake {
     var observers = 0
         private set
+    val automaticRefreshCalls = mutableListOf<Place>()
 
     override fun observeForecast(place: Place): Flow<ForecastSnapshot> =
         fake.observeForecast(place).onStart { observers++ }.onCompletion { observers-- }
+
+    override suspend fun refreshAutomatically(place: Place): DomainResult<Forecast, WeatherError> {
+        automaticRefreshCalls += place
+        return fake.refresh(place)
+    }
 }
 
 internal class DashboardHarness(
     private val dispatcher: CoroutineDispatcher,
+    initialOnline: Boolean = true,
     onRefresh: suspend (Place) -> DomainResult<Forecast, WeatherError> = {
         DomainResult.Failure(WeatherError.Unknown())
     },
 ) {
     val fake = FakeWeatherRepository(onRefresh)
     val repository = ObservedRepository(fake)
+    val network = FakeNetworkMonitor(initialOnline)
     val clock = MutableClock(Retrieved)
     val store = ViewModelStore()
 
@@ -66,6 +84,7 @@ internal class DashboardHarness(
         WeatherDashboardViewModel(
             savedState = savedState,
             repository = repository,
+            networkMonitor = network,
             clock = clock,
             localeProvider = { Locale.UK },
             defaultPlaceProvider = defaultPlace,
@@ -74,6 +93,7 @@ internal class DashboardHarness(
 }
 
 /** Keeps [WeatherDashboardViewModel.uiState] collected, as a visible screen would. */
+@OptIn(ExperimentalCoroutinesApi::class)
 internal fun TestScope.observe(viewModel: WeatherDashboardViewModel) =
     backgroundScope.launch { viewModel.uiState.collect {} }.also { runCurrent() }
 

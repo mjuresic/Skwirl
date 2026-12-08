@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -20,8 +21,11 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -36,6 +40,7 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.mobile.skwirl.core.designsystem.component.skwirlFocusRing
 import com.mobile.skwirl.core.designsystem.icon.WeatherIcon
 import com.mobile.skwirl.core.designsystem.theme.Daypart
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
@@ -75,10 +80,17 @@ internal fun HeroBlock(
     daypart: Daypart,
     wide: Boolean,
     modifier: Modifier = Modifier,
+    heroFocus: FocusRequester = remember { FocusRequester() },
 ) {
     val summary = heroSummary(hero)
     Column(modifier = modifier.fillMaxWidth().testTag(if (wide) HERO_WIDE_TAG else HERO_COMPACT_TAG)) {
-        Column(Modifier.clearAndSetSemantics { contentDescription = summary }) {
+        Column(
+            Modifier
+                .focusRequester(heroFocus)
+                .skwirlFocusRing(SkwirlTheme.colors.heroAccent)
+                .focusable()
+                .clearAndSetSemantics { contentDescription = summary },
+        ) {
             Text(
                 text = stringResource(R.string.weather_local_time, hero.localTime.time, hero.localDateText),
                 style = SkwirlTheme.typography.bodyMedium,

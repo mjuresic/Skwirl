@@ -15,7 +15,9 @@ private const val KEY_DUPLICATE_SEPARATOR = '#'
  *
  * @property query exact text currently in the search field (untrimmed so typing is never fought).
  * @property content current state of the results area (idle, recent, loading, results, empty, offline, or error).
+ * @property savedPlaces saved places available for display even when offline.
  * @property recentSearches recent places available for display even when the results area is [PlaceSearchContent.Offline].
+ * @property isOffline `true` when the connectivity monitor reports no validated internet connection.
  */
 @Immutable
 data class PlaceSearchUiState(
@@ -23,6 +25,7 @@ data class PlaceSearchUiState(
     val content: PlaceSearchContent,
     val savedPlaces: List<PlaceSearchItemUi> = emptyList(),
     val recentSearches: List<PlaceSearchItemUi> = emptyList(),
+    val isOffline: Boolean = false,
 ) {
     val canClear: Boolean
         get() = query.isNotEmpty()

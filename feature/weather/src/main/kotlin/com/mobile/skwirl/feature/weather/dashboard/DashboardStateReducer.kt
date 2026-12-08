@@ -3,6 +3,7 @@ package com.mobile.skwirl.feature.weather.dashboard
 import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.weather.Forecast
 import com.mobile.skwirl.core.domain.weather.ForecastSnapshot
+import com.mobile.skwirl.core.domain.weather.NetworkFailureKind
 import com.mobile.skwirl.core.domain.weather.WeatherError
 import java.time.Duration
 import java.time.Instant
@@ -36,6 +37,7 @@ internal class DashboardStateReducer {
         attempt: RefreshAttempt?,
         now: Instant,
         locale: Locale,
+        isOnline: Boolean = true,
     ): WeatherUiState {
         val own = attempt?.takeIf { it.place == snapshot.place }
         val isRefreshing = snapshot.isRefreshing || own?.isRunning == true
@@ -45,7 +47,7 @@ internal class DashboardStateReducer {
         if (forecast == null) shownBanner = null
         return when {
             forecast != null -> {
-                content(ForecastMoment(forecast, now), isRefreshing, error, locale)
+                content(ForecastMoment(forecast, now), isRefreshing, isOnline, error, locale)
             }
 
             isRefreshing -> {
@@ -54,7 +56,9 @@ internal class DashboardStateReducer {
 
             // Idle with nothing to show and no reason given must still not look like loading.
             else -> {
-                WeatherUiState.Error(snapshot.place.toUi(), error ?: WeatherError.Unknown())
+                val resolvedError =
+                    error ?: if (!isOnline) WeatherError.Network(NetworkFailureKind.OFFLINE) else WeatherError.Unknown()
+                WeatherUiState.Error(snapshot.place.toUi(), resolvedError)
             }
         }
     }
@@ -68,12 +72,13 @@ internal class DashboardStateReducer {
     private fun content(
         moment: ForecastMoment,
         isRefreshing: Boolean,
+        isOnline: Boolean,
         error: WeatherError?,
         locale: Locale,
     ): WeatherUiState.Content {
         val formatter = WeatherFormatter(locale, moment.zone, moment.today)
         val staleness = StalenessUi(moment.stalenessLevel(), ageOf(moment.freshness.age))
-        val kind = bannerKind(moment, isRefreshing, error, staleness.level)
+        val kind = bannerKind(moment, isRefreshing, isOnline, error, staleness.level)
         return WeatherUiState.Content(
             place = moment.forecast.place.toUi(),
             hero = moment.hero(formatter),
@@ -89,7 +94,7 @@ internal class DashboardStateReducer {
 
     private fun ForecastMoment.stalenessLevel(): StalenessLevel =
         when {
-            freshness.isForecastStale -> StalenessLevel.FORECAST_STALE
+            freshness.isForecastStale || freshness.isBeyondCoverage -> StalenessLevel.FORECAST_STALE
             showsCurrentBlock && freshness.isCurrentStale -> StalenessLevel.CURRENT_STALE
             else -> StalenessLevel.NONE
         }
@@ -97,6 +102,7 @@ internal class DashboardStateReducer {
     private fun bannerKind(
         moment: ForecastMoment,
         isRefreshing: Boolean,
+        isOnline: Boolean,
         error: WeatherError?,
         level: StalenessLevel,
     ): BannerKind? {
@@ -106,7 +112,7 @@ internal class DashboardStateReducer {
                 // Keep what was visible, even once a newer forecast is in; show nothing new until the refresh ends.
                 isRefreshing -> shownBanner?.takeIf { it.place == place }?.kind
 
-                error?.isOffline == true -> BannerKind.OFFLINE
+                !isOnline || error?.isOffline == true -> BannerKind.OFFLINE
 
                 error != null -> BannerKind.REFRESH_FAILED
 

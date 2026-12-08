@@ -2,6 +2,7 @@ package com.mobile.skwirl.feature.weather.places
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mobile.skwirl.core.domain.network.NetworkMonitor
 import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.place.PlaceLibrary
 import com.mobile.skwirl.core.domain.place.PlaceLibraryProblem
@@ -68,11 +69,19 @@ class SavedPlacesViewModel
     constructor(
         private val library: PlaceLibrary,
         private val forecasts: SavedForecastReader,
+        networkMonitor: NetworkMonitor,
         private val clock: Clock,
         private val locale: LocaleProvider,
         @PresentationDispatcher private val dispatcher: CoroutineDispatcher,
     ) : ViewModel() {
         val problem: StateFlow<PlaceLibraryProblem?> = library.problem
+
+        /** `true` while the device has no validated internet connection (SCREENS.md §3 "Offline" line). */
+        val isOffline: StateFlow<Boolean> =
+            networkMonitor.isOnline
+                .map { !it }
+                .distinctUntilChanged()
+                .stateIn(viewModelScope, whileShown, false)
 
         private val savedPlaces: SharedFlow<List<Place>> =
             library.saved.shareIn(viewModelScope, whileShown, replay = 1)

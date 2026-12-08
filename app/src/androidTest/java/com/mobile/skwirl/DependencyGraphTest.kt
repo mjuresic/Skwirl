@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mobile.skwirl.core.data.di.ApplicationScope
 import com.mobile.skwirl.core.data.di.DefaultDispatcher
 import com.mobile.skwirl.core.data.di.IoDispatcher
+import com.mobile.skwirl.core.domain.network.NetworkMonitor
 import com.mobile.skwirl.startup.StartupTask
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -49,6 +50,9 @@ class DependencyGraphTest {
     @Inject
     lateinit var startupTasks: Set<@JvmSuppressWildcards StartupTask>
 
+    @Inject
+    lateinit var networkMonitor: NetworkMonitor
+
     @Before
     fun inject() {
         hiltRule.inject()
@@ -64,6 +68,7 @@ class DependencyGraphTest {
         assertSame(Dispatchers.IO, ioDispatcher)
         assertSame(Dispatchers.Default, defaultDispatcher)
         assertTrue(applicationScope.isActive)
+        org.junit.Assert.assertNotNull(networkMonitor)
     }
 
     @Test

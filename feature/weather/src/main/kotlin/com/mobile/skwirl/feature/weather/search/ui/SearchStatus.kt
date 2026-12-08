@@ -75,6 +75,9 @@ import com.mobile.skwirl.core.designsystem.R as DesignR
 /** Test tag of the status node. */
 internal const val SEARCH_STATUS_TAG = "searchStatus"
 
+/** Test tag of the idle offline notice line. */
+internal const val SEARCH_OFFLINE_LINE_TAG = "searchOfflineLine"
+
 /** A message in place of results: decorative illustration, title (a heading) and what to do. */
 @Immutable
 internal data class SearchMessageUi(
@@ -268,6 +271,44 @@ internal fun SearchMessage(
             style = SkwirlTheme.typography.bodyLarge,
             color = SkwirlTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** Inline offline notice while no query is active; Saved and Recent below remain selectable. */
+@Composable
+internal fun SearchOfflineLine(
+    margin: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = SkwirlTheme.colorScheme
+    Row(
+        modifier =
+            modifier
+                .testTag(SEARCH_OFFLINE_LINE_TAG)
+                .padding(horizontal = margin, vertical = SkwirlTheme.spacing.space2)
+                .fillMaxWidth()
+                .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painter = painterResource(SkwirlIcons.Offline),
+            contentDescription = null,
+            tint = scheme.onSurfaceVariant,
+            modifier = Modifier.size(SkwirlTheme.sizes.iconInline),
+        )
+        Spacer(Modifier.width(SkwirlTheme.spacing.space2))
+        Text(
+            text = stringResource(R.string.search_offline_label),
+            style = SkwirlTheme.typography.titleMedium,
+            color = scheme.onSurface,
+        )
+        Spacer(Modifier.width(SkwirlTheme.spacing.space2))
+        Text(
+            text = stringResource(R.string.search_offline_message),
+            style = SkwirlTheme.typography.bodyMedium,
+            color = scheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
         )
     }
 }

@@ -37,12 +37,15 @@
     <string name="weather_view_as_list">View as list</string>
     <string name="weather_view_as_chart">View as chart</string>
     <string name="weather_hourly_peak">Highest chance of precipitation: %1$s at %2$s.</string>
+    <string name="weather_hourly_peak_tomorrow">Highest chance of precipitation: %1$s at %2$s tomorrow.</string>
     <string name="weather_hourly_none" formatted="false">0% chance of precipitation in the next 24 hours.</string>
     <string name="weather_hour_now">Now</string>
     <string name="weather_hour_tomorrow">Tomorrow</string>
     <string name="weather_hour_tomorrow_time">Tomorrow %1$s</string>
     <string name="weather_hour_now_spoken">Now, %1$s</string>
     <string name="weather_forecast_ends">Forecast ends %1$s</string>
+    <string name="weather_hourly_expired_ended">No hourly forecast available. Saved forecast ended %1$s.</string>
+    <string name="weather_hourly_empty">No hourly forecast available.</string>
     <plurals name="weather_spoken_precipitation">
         <item quantity="one">%1$d percent chance of precipitation</item>
         <item quantity="other">%1$d percent chance of precipitation</item>
@@ -53,6 +56,7 @@
 
     <!-- 7 days -->
     <string name="weather_daily_title">7 days</string>
+    <string name="weather_daily_empty">No daily forecast available.</string>
     <string name="weather_today">Today</string>
     <plurals name="weather_spoken_low">
         <item quantity="one">low %1$d</item>
@@ -196,6 +200,7 @@
     <string name="search_rate_limited_body">Try again shortly.</string>
     <string name="search_rate_limited_message">Too many searches. Try again shortly.</string>
     <string name="search_offline_title">You’re offline</string>
+    <string name="search_offline_label">Offline</string>
     <string name="search_offline_message">Search needs a connection.</string>
     <string name="search_offline_spoken">You’re offline. Search needs a connection.</string>
     <string name="search_error_timeout">The place search took too long to answer.</string>

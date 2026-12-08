@@ -53,9 +53,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.place.PlaceLibraryProblem
-import com.mobile.skwirl.feature.weather.dashboard.BannerKind
-import com.mobile.skwirl.feature.weather.dashboard.WeatherDashboardViewModel
-import com.mobile.skwirl.feature.weather.dashboard.WeatherUiState
 import com.mobile.skwirl.feature.weather.dashboard.ui.DashboardDimens
 import com.mobile.skwirl.feature.weather.dashboard.ui.WidthClass
 import com.mobile.skwirl.feature.weather.dashboard.ui.currentWindowWidthClass
@@ -85,14 +82,12 @@ fun WeatherPlacesHost(
     searchTransition: SearchTransition?,
     modifier: Modifier = Modifier,
     model: SavedPlacesViewModel = hiltViewModel(),
-    dashboard: WeatherDashboardViewModel = hiltViewModel(),
 ) {
     // The list itself (rows and their cache read) is collected only where it is shown: the open sheet or the pane.
     val toggle by model.saveToggle.collectAsStateWithLifecycle()
     val selected by model.selected.collectAsStateWithLifecycle()
-    val dashboardState by dashboard.uiState.collectAsStateWithLifecycle()
+    val offline by model.isOffline.collectAsStateWithLifecycle()
     val problem by model.problem.collectAsStateWithLifecycle()
-    val offline = dashboardState.isOffline()
     val expanded = currentWindowWidthClass() == WidthClass.EXPANDED
     val host = rememberPlacesHostState(onSearch)
     SideEffect { host.expanded = expanded }
@@ -351,11 +346,3 @@ private fun rememberUndo(
         }
     }
 }
-
-/** The dashboard found the device offline on its last attempt (SCREENS.md §3 "Offline" line). */
-private fun WeatherUiState.isOffline(): Boolean =
-    when (this) {
-        is WeatherUiState.Content -> bannerMessage?.kind == BannerKind.OFFLINE
-        is WeatherUiState.Error -> isOffline
-        else -> false
-    }

@@ -76,36 +76,52 @@ internal fun HourlySection(
     // toggle sits beside the heading.
     Column(modifier = modifier.fillMaxWidth().semantics { isTraversalGroup = true }) {
         HourlyHeader(hourly, showList, onToggleView, Modifier.padding(horizontal = horizontalPadding))
-        Spacer(Modifier.height(SkwirlTheme.spacing.space4))
-        AnimatedContent(
-            targetState = showList,
-            modifier =
-                Modifier.semantics {
-                    isTraversalGroup = true
-                    traversalIndex = HOURS_ORDER
-                },
-            transitionSpec = {
-                (fadeIn(motion.standard()) togetherWith fadeOut(motion.standard()))
-                    .using(if (motion.reduced) null else SizeTransform(clip = false))
-            },
-            label = "hourlyView",
-        ) { list ->
-            if (list) {
-                HourlyList(hourly.hours, daypartOf, Modifier.padding(horizontal = horizontalPadding))
-            } else {
-                HourlyCurveStrip(hourly.hours, daypartOf, contentPadding = horizontalPadding)
-            }
-        }
-        hourly.forecastEndsAt?.let { end ->
+        if (hourly.hours.isEmpty()) {
+            Spacer(Modifier.height(SkwirlTheme.spacing.space2))
+            val expiredMessage =
+                hourly.forecastEndsAt?.let { stringResource(R.string.weather_hourly_expired_ended, it.display()) }
+                    ?: stringResource(R.string.weather_hourly_empty)
             Text(
-                text = stringResource(R.string.weather_forecast_ends, end.display()),
+                text = expiredMessage,
                 style = SkwirlTheme.typography.bodyMedium,
                 color = SkwirlTheme.colorScheme.onSurfaceVariant,
                 modifier =
                     Modifier
-                        .padding(horizontal = horizontalPadding, vertical = SkwirlTheme.spacing.space2)
+                        .padding(horizontal = horizontalPadding)
                         .semantics { traversalIndex = HOURS_END_ORDER },
             )
+        } else {
+            Spacer(Modifier.height(SkwirlTheme.spacing.space4))
+            AnimatedContent(
+                targetState = showList,
+                modifier =
+                    Modifier.semantics {
+                        isTraversalGroup = true
+                        traversalIndex = HOURS_ORDER
+                    },
+                transitionSpec = {
+                    (fadeIn(motion.standard()) togetherWith fadeOut(motion.standard()))
+                        .using(if (motion.reduced) null else SizeTransform(clip = false))
+                },
+                label = "hourlyView",
+            ) { list ->
+                if (list) {
+                    HourlyList(hourly.hours, daypartOf, Modifier.padding(horizontal = horizontalPadding))
+                } else {
+                    HourlyCurveStrip(hourly.hours, daypartOf, contentPadding = horizontalPadding)
+                }
+            }
+            hourly.forecastEndsAt?.let { end ->
+                Text(
+                    text = stringResource(R.string.weather_forecast_ends, end.display()),
+                    style = SkwirlTheme.typography.bodyMedium,
+                    color = SkwirlTheme.colorScheme.onSurfaceVariant,
+                    modifier =
+                        Modifier
+                            .padding(horizontal = horizontalPadding, vertical = SkwirlTheme.spacing.space2)
+                            .semantics { traversalIndex = HOURS_END_ORDER },
+                )
+            }
         }
     }
 }
@@ -121,20 +137,25 @@ private fun HourlyHeader(
     Column(modifier) {
         SectionHeader(
             title = stringResource(R.string.weather_hourly_title),
-            action = {
-                TextButton(
-                    onClick = onToggleView,
-                    modifier =
-                        Modifier
-                            .skwirlFocusRing(SkwirlTheme.colorScheme.primary)
-                            .semantics { traversalIndex = TOGGLE_ORDER },
-                ) {
-                    Text(
-                        text = stringResource(if (showList) R.string.weather_view_as_chart else R.string.weather_view_as_list),
-                        style = SkwirlTheme.typography.labelLarge,
-                    )
-                }
-            },
+            action =
+                if (hourly.hours.isNotEmpty()) {
+                    {
+                        TextButton(
+                            onClick = onToggleView,
+                            modifier =
+                                Modifier
+                                    .skwirlFocusRing(SkwirlTheme.colorScheme.primary)
+                                    .semantics { traversalIndex = TOGGLE_ORDER },
+                        ) {
+                            Text(
+                                text = stringResource(if (showList) R.string.weather_view_as_chart else R.string.weather_view_as_list),
+                                style = SkwirlTheme.typography.labelLarge,
+                            )
+                        }
+                    }
+                } else {
+                    null
+                },
         )
         hourly.precipitationSummary?.let { summary ->
             Text(
@@ -150,8 +171,14 @@ private fun HourlyHeader(
 @Composable
 private fun PrecipitationSummaryUi.text(): String =
     when (this) {
-        PrecipitationSummaryUi.NoneExpected -> stringResource(R.string.weather_hourly_none)
-        is PrecipitationSummaryUi.Peak -> stringResource(R.string.weather_hourly_peak, probability.text, hour.time)
+        PrecipitationSummaryUi.NoneExpected -> {
+            stringResource(R.string.weather_hourly_none)
+        }
+
+        is PrecipitationSummaryUi.Peak -> {
+            val res = if (hour.isTomorrow) R.string.weather_hourly_peak_tomorrow else R.string.weather_hourly_peak
+            stringResource(res, probability.text, hour.time)
+        }
     }
 
 /** The list alternative: one row per hour, wrapping at large font instead of scrolling sideways. */

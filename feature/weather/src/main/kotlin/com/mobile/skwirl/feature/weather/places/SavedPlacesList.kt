@@ -115,7 +115,11 @@ internal fun SavedPlacesList(
         item(key = "search", contentType = "search") {
             SearchEntry(actions.search, margin, Modifier.focusRequester(searchFocus))
         }
-        if (offline) item(key = "offline", contentType = "offline") { OfflineLine(margin) }
+        if (offline) {
+            item(key = "offline", contentType = "offline") {
+                OfflineLine(margin, Modifier.rowMotion(this, SkwirlTheme.motion))
+            }
+        }
         when (state) {
             SavedPlacesUi.Loading -> {
                 item(key = "loading", contentType = "loading") { LoadingRows(margin) }
@@ -348,14 +352,17 @@ private fun SearchEntry(
 }
 
 @Composable
-private fun OfflineLine(margin: Dp) {
+private fun OfflineLine(
+    margin: Dp,
+    modifier: Modifier = Modifier,
+) {
     val scheme = SkwirlTheme.colorScheme
     Row(
         modifier =
-            Modifier
+            modifier
                 .padding(horizontal = margin, vertical = SkwirlTheme.spacing.space2)
                 .fillMaxWidth()
-                .semantics(mergeDescendants = true) {},
+                .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(

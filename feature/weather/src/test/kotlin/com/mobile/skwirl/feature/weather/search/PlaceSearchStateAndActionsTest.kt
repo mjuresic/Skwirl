@@ -458,4 +458,54 @@ class PlaceSearchStateAndActionsTest {
                     .isEmpty(),
             )
         }
+
+    @Test
+    fun `network monitor offline fast-fails search, keeps saved and recent selectable, and auto-retries on reconnect`() =
+        runTest(main.dispatcher) {
+            val harness =
+                PlaceSearchHarness(main.dispatcher, initialOnline = false) {
+                    DomainResult.Success(listOf(Split))
+                }
+            harness.recentSearches.saved.value = listOf(Zagreb)
+            harness.recentSearches.record(Rijeka)
+            val viewModel = harness.viewModel()
+            observe(viewModel)
+
+            // Idle screen immediately knows the device is offline.
+            assertTrue(viewModel.uiState.value.isOffline)
+
+            // Typing while offline settles to Offline without hitting the network repository.
+            viewModel.onQueryChanged("Split")
+            advanceTimeBy(PlaceSearchViewModel.DEBOUNCE_MILLIS)
+            runCurrent()
+            assertTrue(viewModel.uiState.value.content is PlaceSearchContent.Offline)
+            assertTrue(harness.repository.requests.isEmpty())
+            assertEquals(
+                listOf(Zagreb),
+                viewModel.uiState.value.savedPlaces
+                    .map { it.place },
+            )
+            assertEquals(
+                listOf(Rijeka),
+                viewModel.uiState.value.recentSearches
+                    .map { it.place },
+            )
+
+            // Flapping connectivity within debounce window does not storm the repository.
+            harness.network.online.value = true
+            advanceTimeBy(PlaceSearchViewModel.RECONNECT_DEBOUNCE_MILLIS - 100L)
+            runCurrent()
+            assertTrue(harness.repository.requests.isEmpty())
+
+            harness.network.online.value = false
+            runCurrent()
+            harness.network.online.value = true
+            advanceTimeBy(PlaceSearchViewModel.RECONNECT_DEBOUNCE_MILLIS)
+            runCurrent()
+
+            assertEquals(1, harness.repository.requests.size)
+            assertEquals(false, viewModel.uiState.value.isOffline)
+            val settled = viewModel.uiState.value.content as PlaceSearchContent.Results
+            assertEquals(listOf(Split), settled.items.map { it.place })
+        }
 }

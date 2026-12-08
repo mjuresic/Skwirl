@@ -3,6 +3,7 @@ package com.mobile.skwirl.feature.weather.search
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mobile.skwirl.core.domain.network.NetworkMonitor
 import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.place.PlaceSearchRepository
 import com.mobile.skwirl.core.domain.place.PlaceWriteFailure
@@ -13,8 +14,10 @@ import com.mobile.skwirl.feature.weather.dashboard.PresentationDispatcher
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -50,6 +53,8 @@ internal data class SearchRequest(
     val debounced: Boolean,
     /** Rows visible when this request was accepted; immutable, so no response can leak into a later request. */
     val previousResults: List<PlaceSearchItemUi> = emptyList(),
+    /** `true` when the user tapped Retry explicitly, allowing a network attempt even if the monitor reports offline. */
+    val explicitRetry: Boolean = false,
 ) {
     val isSearchable: Boolean
         get() = normalizedQuery.isSearchable()
@@ -92,6 +97,12 @@ internal sealed interface SearchPhase {
     ) : SearchPhase
 }
 
+private data class SearchContext(
+    val recent: List<PlaceSearchItemUi>,
+    val saved: List<PlaceSearchItemUi>,
+    val isOffline: Boolean,
+)
+
 private data class PipelineSnapshot(
     val query: String,
     val generation: Long,
@@ -117,12 +128,14 @@ class PlaceSearchViewModel
         private val savedState: SavedStateHandle,
         private val repository: PlaceSearchRepository,
         private val recentSearches: RecentSearches,
+        private val networkMonitor: NetworkMonitor,
         private val languageProvider: SearchLanguageProvider,
         @PresentationDispatcher private val presentationDispatcher: CoroutineDispatcher,
     ) : ViewModel() {
         private val initialQuery: String = savedState.get<String>(SEARCH_QUERY_KEY).orEmpty()
         private val generationCounter = AtomicLong(0L)
         private val rawQuery = MutableStateFlow(initialQuery)
+        private val online = MutableStateFlow(true)
         private val requests =
             MutableStateFlow(
                 SearchRequest(
@@ -226,6 +239,7 @@ class PlaceSearchViewModel
                     normalizedQuery = current.normalizedQuery,
                     generation = generationCounter.incrementAndGet(),
                     debounced = false,
+                    explicitRetry = true,
                 )
         }
 
@@ -257,33 +271,76 @@ class PlaceSearchViewModel
             }
         }
 
-        private suspend fun observeActiveSearch() {
-            combine(
-                rawQuery,
-                requests,
-                searchPhaseFlow(),
-                recentSearches.recentPlaces.map { it.toSearchItems() },
-                recentSearches.savedPlaces.map { it.toSearchItems() },
-            ) { currentQuery, currentRequest, phase, recentItems, savedItems ->
-                PipelineSnapshot(
-                    query = currentQuery,
-                    generation = currentRequest.generation,
-                    phase = phase,
-                    state = reduceSearchState(currentQuery, currentRequest, phase, recentItems).copy(savedPlaces = savedItems),
-                )
-            }.flowOn(presentationDispatcher).collect { snapshot ->
-                // Runs on Main: this check-and-publish cannot interleave with onQueryChanged/retry.
-                val current = requests.value
-                // Publish only a phase produced for the current request; an older phase paired with the current
-                // request (combine can see it before the new Loading phase) is never shown.
-                if (snapshot.generation == current.generation &&
-                    snapshot.phase.generation == current.generation &&
-                    snapshot.query == rawQuery.value
-                ) {
-                    publishedPhase = snapshot.phase
-                    _uiState.value = snapshot.state
+        private suspend fun observeActiveSearch() =
+            coroutineScope {
+                var sawOffline = false
+                var reconnectRetryJob: Job? = null
+                launch {
+                    networkMonitor.isOnline.distinctUntilChanged().collect { isOnline ->
+                        online.value = isOnline
+                        if (!isOnline) {
+                            sawOffline = true
+                            reconnectRetryJob?.cancel()
+                            reconnectRetryJob = null
+                        } else if (sawOffline) {
+                            sawOffline = false
+                            reconnectRetryJob?.cancel()
+                            reconnectRetryJob =
+                                launch {
+                                    delay(RECONNECT_DEBOUNCE_MILLIS)
+                                    if (online.value) retryOfflineAfterReconnect()
+                                }
+                        }
+                    }
+                }
+                val searchContext =
+                    combine(
+                        recentSearches.recentPlaces.map { it.toSearchItems() },
+                        recentSearches.savedPlaces.map { it.toSearchItems() },
+                        online,
+                    ) { recentItems, savedItems, isOnline ->
+                        SearchContext(recent = recentItems, saved = savedItems, isOffline = !isOnline)
+                    }
+                combine(
+                    rawQuery,
+                    requests,
+                    searchPhaseFlow(),
+                    searchContext,
+                ) { currentQuery, currentRequest, phase, context ->
+                    PipelineSnapshot(
+                        query = currentQuery,
+                        generation = currentRequest.generation,
+                        phase = phase,
+                        state =
+                            reduceSearchState(currentQuery, currentRequest, phase, context.recent)
+                                .copy(savedPlaces = context.saved, isOffline = context.isOffline),
+                    )
+                }.flowOn(presentationDispatcher).collect { snapshot ->
+                    // Runs on Main: this check-and-publish cannot interleave with onQueryChanged/retry.
+                    val current = requests.value
+                    // Publish only a phase produced for the current request; an older phase paired with the current
+                    // request (combine can see it before the new Loading phase) is never shown.
+                    if (snapshot.generation == current.generation &&
+                        snapshot.phase.generation == current.generation &&
+                        snapshot.query == rawQuery.value
+                    ) {
+                        publishedPhase = snapshot.phase
+                        _uiState.value = snapshot.state
+                    }
                 }
             }
+
+        private fun retryOfflineAfterReconnect() {
+            val current = requests.value
+            val phase = publishedPhase
+            if (!current.isSearchable || phase.generation != current.generation || phase !is SearchPhase.Offline) return
+            requests.value =
+                SearchRequest(
+                    normalizedQuery = current.normalizedQuery,
+                    generation = generationCounter.incrementAndGet(),
+                    debounced = false,
+                    explicitRetry = false,
+                )
         }
 
         private fun searchPhaseFlow(): Flow<SearchPhase> =
@@ -310,6 +367,13 @@ class PlaceSearchViewModel
             }
 
         private suspend fun executeSearch(request: SearchRequest): SearchPhase {
+            if (!online.value && !request.explicitRetry) {
+                return SearchPhase.Offline(
+                    generation = request.generation,
+                    query = request.normalizedQuery,
+                    error = WeatherError.Network(NetworkFailureKind.OFFLINE),
+                )
+            }
             val language = languageProvider.language()?.trim()?.takeIf { it.isNotEmpty() }
             return when (
                 val result =
@@ -341,6 +405,7 @@ class PlaceSearchViewModel
         companion object {
             const val DEBOUNCE_MILLIS: Long = 300L
             const val MIN_QUERY_LENGTH: Int = 2
+            const val RECONNECT_DEBOUNCE_MILLIS: Long = 1_500L
         }
     }
 

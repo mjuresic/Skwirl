@@ -9,6 +9,7 @@ import com.mobile.skwirl.core.domain.place.SavedForecastReader
 import com.mobile.skwirl.core.domain.place.SavedForecasts
 import com.mobile.skwirl.core.domain.place.libraryKey
 import com.mobile.skwirl.core.domain.weather.Forecast
+import com.mobile.skwirl.feature.weather.dashboard.FakeNetworkMonitor
 import com.mobile.skwirl.feature.weather.dashboard.MainDispatcherRule
 import com.mobile.skwirl.feature.weather.dashboard.Retrieved
 import com.mobile.skwirl.feature.weather.dashboard.Zagreb
@@ -114,6 +115,7 @@ class SavedPlacesViewModelTest {
 
     private val cache = MutableStateFlow<Map<String, Forecast>>(emptyMap())
     private val readable = MutableStateFlow(true)
+    private val network = FakeNetworkMonitor(initialOnline = true)
 
     /** Every cache observation started, with the places it covers. */
     private val observations = mutableListOf<List<String>>()
@@ -128,6 +130,7 @@ class SavedPlacesViewModelTest {
                         if (ok) SavedForecasts.Read(keys.toSet(), map.filterKeys { it in keys }) else SavedForecasts.Unavailable
                     }.onStart { observations += keys }
                 },
+            networkMonitor = network,
             clock = Clock.fixed(Retrieved.plus(Duration.ofHours(3)), ZoneOffset.UTC),
             locale = { Locale.UK },
             dispatcher = main.dispatcher,
@@ -330,5 +333,22 @@ class SavedPlacesViewModelTest {
             observe(model)
 
             assertEquals(SavedPlacesUi.ReadError, model.state.value)
+        }
+
+    @Test
+    fun offlineStateFollowsNetworkMonitorDirectly() =
+        runTest(main.dispatcher) {
+            val model = model(FakeLibrary(listOf(split), split))
+            backgroundScope.launch { model.isOffline.collect {} }
+            runCurrent()
+            assertEquals(false, model.isOffline.value)
+
+            network.online.value = false
+            runCurrent()
+            assertEquals(true, model.isOffline.value)
+
+            network.online.value = true
+            runCurrent()
+            assertEquals(false, model.isOffline.value)
         }
 }

@@ -53,4 +53,11 @@ interface WeatherRepository {
      * Implementations must propagate [kotlinx.coroutines.CancellationException].
      */
     suspend fun refresh(place: Place): DomainResult<Forecast, WeatherError>
+
+    /**
+     * Requests a fresh forecast for [place] on behalf of an automatic trigger (such as connectivity returning).
+     * Unlike [refresh], automatic triggers respect all rate-limit holds, including short cooldowns without a
+     * `Retry-After` header. Implementations must propagate [kotlinx.coroutines.CancellationException].
+     */
+    suspend fun refreshAutomatically(place: Place): DomainResult<Forecast, WeatherError> = refresh(place)
 }

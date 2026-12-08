@@ -128,11 +128,13 @@ internal object DashboardSamples {
             }
         return series.mapIndexed { index, sample ->
             val instant = first.plusSeconds(index * 3600L)
+            val isTomorrow = instant.atZone(zone).toLocalDate().isAfter(today)
             HourUi(
                 instant = instant,
                 time = hourFormat.format(instant.atZone(zone)),
                 isNow = index == 0,
                 startsTomorrow = index == firstTomorrow,
+                isTomorrow = isTomorrow,
                 temperature = sample.celsius?.let(::temperature),
                 condition = sample.condition,
                 precipitationProbability = sample.precipitation?.let(::percent),
@@ -252,6 +254,25 @@ internal object DashboardSamples {
     /** Offline with a cached forecast. */
     val offline: WeatherUiState.Content =
         stale.copy(bannerMessage = stale.bannerMessage?.copy(kind = BannerKind.OFFLINE))
+
+    /** Cached forecast whose hourly coverage has expired: past hours hidden and clearly stated. */
+    val expiredCoverage: WeatherUiState.Content =
+        stale.copy(
+            hero = stale.hero.copy(conditions = null),
+            hourly =
+                HourlyUi(
+                    hours = emptyList(),
+                    precipitationSummary = null,
+                    forecastEndsAt = timestamp(Instant.parse("2026-12-06T12:00:00Z")),
+                ),
+            staleness = StalenessUi(StalenessLevel.FORECAST_STALE, AgeUi(AgeUnit.DAYS, 2)),
+            bannerMessage =
+                BannerUi(
+                    kind = BannerKind.OUT_OF_DATE,
+                    retrievedAt = timestamp(Instant.parse("2026-12-05T13:10:00Z")),
+                    age = AgeUi(AgeUnit.DAYS, 2),
+                ),
+        )
 
     /** A refresh is running over stale content. */
     val refreshing: WeatherUiState.Content = stale.copy(isRefreshing = true)

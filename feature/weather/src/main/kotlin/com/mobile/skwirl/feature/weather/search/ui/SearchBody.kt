@@ -39,6 +39,7 @@ import com.mobile.skwirl.feature.weather.search.PlaceSearchUiState
 internal const val SEARCH_LIST_TAG = "searchList"
 
 private const val STATUS_KEY = "status"
+private const val OFFLINE_NOTICE_KEY = "offlineNotice"
 private const val LOCATION_KEY = "location"
 private const val MESSAGE_TYPE = "message"
 private const val PLACE_TYPE = "place"
@@ -98,6 +99,12 @@ internal fun SearchBody(
                 key = STATUS_KEY,
                 contentType = STATUS_KEY,
             ) { SearchStatusItem(status, margin, Modifier.itemMotion(this, SkwirlTheme.motion)) }
+        }
+        if (state.isOffline && (content is PlaceSearchContent.Idle || content is PlaceSearchContent.Recent)) {
+            item(
+                key = OFFLINE_NOTICE_KEY,
+                contentType = OFFLINE_NOTICE_KEY,
+            ) { SearchOfflineLine(margin, Modifier.itemMotion(this, SkwirlTheme.motion)) }
         }
         locationEntry(content, location, margin)
         stateItems(

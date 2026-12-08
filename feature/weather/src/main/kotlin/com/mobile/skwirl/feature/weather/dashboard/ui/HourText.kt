@@ -22,7 +22,7 @@ internal fun HourUi.spoken(): String {
     val time =
         when {
             isNow -> stringResource(R.string.weather_hour_now_spoken, time)
-            startsTomorrow -> stringResource(R.string.weather_hour_tomorrow_time, time)
+            isTomorrow -> stringResource(R.string.weather_hour_tomorrow_time, time)
             else -> time
         }
     return stringResource(

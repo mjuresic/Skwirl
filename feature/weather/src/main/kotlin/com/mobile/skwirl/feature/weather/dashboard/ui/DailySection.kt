@@ -66,9 +66,17 @@ internal fun DailySection(
         Column {
             SectionHeader(title = stringResource(R.string.weather_daily_title))
             Spacer(Modifier.height(DashboardDimens.HeaderGap - SkwirlTheme.spacing.space2))
-            daily.days.forEachIndexed { index, day ->
-                if (index > 0) Spacer(Modifier.fillMaxWidth().height(DashboardDimens.GridLine).background(SkwirlTheme.colors.chartGrid))
-                DayRow(day, daily.scale, current, layout, revealProgress = { reveal.progress(index) })
+            if (daily.days.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.weather_daily_empty),
+                    style = SkwirlTheme.typography.bodyMedium,
+                    color = SkwirlTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                daily.days.forEachIndexed { index, day ->
+                    if (index > 0) Spacer(Modifier.fillMaxWidth().height(DashboardDimens.GridLine).background(SkwirlTheme.colors.chartGrid))
+                    DayRow(day, daily.scale, current, layout, revealProgress = { reveal.progress(index) })
+                }
             }
         }
     }

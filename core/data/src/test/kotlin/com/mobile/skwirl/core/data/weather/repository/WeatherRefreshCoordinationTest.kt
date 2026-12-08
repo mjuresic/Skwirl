@@ -198,6 +198,23 @@ class WeatherRefreshCoordinationTest {
         }
 
     @Test
+    fun `refreshAutomatically respects 429 cooldown without retry-after until it elapses`() =
+        repositoryTest {
+            remote.fail(WeatherError.RateLimited())
+            repository.refresh(zagreb)
+            assertEquals(1, remote.requests.size)
+
+            val held = repository.refreshAutomatically(zagreb).errorOrNull() as WeatherError.RateLimited
+            assertEquals(Duration.ofMinutes(1), held.retryAfter)
+            assertEquals(1, remote.requests.size)
+
+            clock.advanceBy(Duration.ofMinutes(1))
+            succeed()
+            assertTrue(repository.refreshAutomatically(zagreb).isSuccess)
+            assertEquals(2, remote.requests.size)
+        }
+
+    @Test
     fun `absurd retry-after is capped at a day`() =
         repositoryTest {
             remote.fail(WeatherError.RateLimited(Duration.ofSeconds(Long.MAX_VALUE)))

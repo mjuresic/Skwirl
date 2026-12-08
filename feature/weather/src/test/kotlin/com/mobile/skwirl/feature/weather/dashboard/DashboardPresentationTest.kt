@@ -108,6 +108,42 @@ class DashboardPresentationTest {
 
         assertEquals(secondTwoOClock, peak.hour.instant)
         assertEquals("02:00 UTC+01:00", peak.hour.time)
+        assertTrue(peak.hour.isTomorrow)
+    }
+
+    @Test
+    fun `isTomorrow marks every hour after midnight across normal days, spring DST and autumn DST`() {
+        // Normal day: retrieved 14:00 -> 14:00..23:00 are today (10 hours), 00:00..13:00 are tomorrow (14 hours).
+        val normalHours = content(forecast()).hourly.hours
+        assertEquals(10, normalHours.count { !it.isTomorrow })
+        assertEquals(14, normalHours.count { it.isTomorrow })
+        assertEquals(1, normalHours.count { it.startsTomorrow })
+        assertTrue(normalHours[10].startsTomorrow && normalHours[10].isTomorrow)
+        assertTrue(!normalHours[11].startsTomorrow && normalHours[11].isTomorrow)
+
+        // Spring DST (23-hour day on 29 March): retrieved 12:00 on 28 March -> 12 hours today, 12 hours tomorrow (00, 01, 03..12).
+        val springBase = forecast(retrievedAt = Instant.parse("2026-03-28T11:00:00Z"))
+        val springPeakInstant = Instant.parse("2026-03-29T05:00:00Z") // 07:00 CEST tomorrow
+        val springHourly =
+            springBase.hourly.map {
+                if (it.time == springPeakInstant) hourlyEntry(it.time, precipitationProbability = 85) else it
+            }
+        val springContent = content(springBase.copy(hourly = springHourly))
+        assertEquals(12, springContent.hourly.hours.count { !it.isTomorrow })
+        assertEquals(12, springContent.hourly.hours.count { it.isTomorrow })
+        val springPeak = springContent.hourly.precipitationSummary as PrecipitationSummaryUi.Peak
+        assertEquals("07:00", springPeak.hour.time)
+        assertTrue(springPeak.hour.isTomorrow)
+
+        // Autumn DST (25-hour day on 25 October): retrieved 12:00 on 24 October -> 12 hours today, 12 hours tomorrow.
+        val autumnContent = content(forecast(retrievedAt = Instant.parse("2026-10-24T10:00:00Z")))
+        assertEquals(12, autumnContent.hourly.hours.count { !it.isTomorrow })
+        assertEquals(12, autumnContent.hourly.hours.count { it.isTomorrow })
+        assertTrue(
+            autumnContent.hourly.hours
+                .last()
+                .isTomorrow,
+        )
     }
 
     @Test

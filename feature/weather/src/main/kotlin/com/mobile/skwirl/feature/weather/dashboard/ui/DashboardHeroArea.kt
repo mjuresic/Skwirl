@@ -17,8 +17,10 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -68,6 +70,7 @@ internal fun HeroArea(
 ) {
     val content = state as? WeatherUiState.Content
     val daypart = content?.heroDaypart() ?: Daypart.DAY
+    val heroFocus = remember { FocusRequester() }
     Box(Modifier.fillMaxWidth()) {
         Column(
             modifier =
@@ -85,9 +88,21 @@ internal fun HeroArea(
                 // The banner's busy action already says "Refreshing…"; the line is only for when there is no banner.
                 if (content.isRefreshing && content.bannerMessage == null) RefreshingText()
                 Spacer(Modifier.height(SkwirlTheme.spacing.space2))
-                DashboardBanner(banner = content.bannerMessage, refreshing = content.isRefreshing, onRefresh = onRefresh)
+                DashboardBanner(
+                    banner = content.bannerMessage,
+                    refreshing = content.isRefreshing,
+                    onRefresh = onRefresh,
+                    onFocusedBannerDismiss = { heroFocus.requestFocus() },
+                )
                 EntranceGroup(entrance, index = 0) {
-                    HeroBlock(content.place, content.hero, content.attribution, daypart, wide = width != WidthClass.COMPACT)
+                    HeroBlock(
+                        place = content.place,
+                        hero = content.hero,
+                        attribution = content.attribution,
+                        daypart = daypart,
+                        wide = width != WidthClass.COMPACT,
+                        heroFocus = heroFocus,
+                    )
                 }
             } else if (state is WeatherUiState.Loading) {
                 Spacer(Modifier.height(SkwirlTheme.spacing.space2))

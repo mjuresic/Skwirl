@@ -65,4 +65,10 @@ class DashboardAccessibilityChecksTest {
 
     @Test
     fun missingValuesPass() = check(DashboardSamples.partial)
+
+    @Test
+    fun offlineContentPasses() = check(DashboardSamples.offline)
+
+    @Test
+    fun expiredCoveragePasses() = check(DashboardSamples.expiredCoverage)
 }
