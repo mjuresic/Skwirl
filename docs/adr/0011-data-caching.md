@@ -141,3 +141,31 @@ URL) is persisted on every snapshot so UI screens always render the required Ope
 - W-005 (`WeatherRepository`) builds on `ForecastCache` directly (rounded-key hits already re-label `forecast.place` to
   the requested `Place` for `ForecastSnapshot`) and decides whether partial remote payloads (non-empty
   `MappingWarning`s, ADR-0009) replace a more complete cached snapshot.
+
+## Repository policy (W-005)
+
+`OfflineFirstWeatherRepository` reads everything it shows from `ForecastCache`; a fetched forecast reaches the UI only
+after `replace`.
+
+- **When it fetches:** once when `observeForecast` is collected and the entry is missing, `STALE` or `EXPIRED_COVERAGE`,
+  and on every `refresh`. There is no timer and no automatic retry after a failure.
+- **Failures:** the cache is left alone; the snapshot carries `lastError` until the next attempt. An entry removed while
+  observed is reported as `NotFound`. Unexpected exceptions become `Unknown` with the class name only.
+- **One request per `PlaceKey`:** concurrent callers share it. It runs in the application scope, so a cancelled collector
+  or caller stops waiting without cancelling it, and the result is still cached. It ends on its own because the HTTP
+  calls have timeouts and a bounded number (ADR-0009).
+- **429 with `Retry-After`:** no request for that place until it elapses (capped at one day); `refresh` returns
+  `RateLimited` with the remaining wait. **Without it:** automatic fetches pause for one minute, `refresh` still goes out.
+  Holds live in memory and end with the process.
+- **Partial forecasts** (non-empty `MappingWarning`s) replace the cached one unless
+  - the cached one covers the current hour and the partial one does not, or
+  - the cached one is younger than 6 hours and has a series, last hour or last date that the partial one lacks (a partial
+    forecast covering the current hour still replaces a cache that does not).
+
+  A discarded response is reported as `Parse`. Series from different retrievals are never merged, and the age limit stops
+  a variable the provider no longer sends from freezing the cache.
+- **Retention:** `replace` already evicts in its transaction, so the repository does not call `evictBeyondRetention`.
+
+Rejected: merging old series into a new forecast (values would carry the wrong retrieval time); cancelling the request
+when the last waiter leaves (reference counting to save at most one small request); a limit across all places (the
+provider counts per IP address, so this can be revisited if per-place holds prove too weak).
