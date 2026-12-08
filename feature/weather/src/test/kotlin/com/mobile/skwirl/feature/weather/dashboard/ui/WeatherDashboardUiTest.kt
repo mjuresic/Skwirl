@@ -7,16 +7,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -206,8 +210,9 @@ class WeatherDashboardUiTest {
     fun refreshingDisablesBothRefreshActions() {
         show(DashboardSamples.refreshing)
 
-        // The status line and the banner action both say "Refreshing…" (StaleBanner labels its busy action since W-021).
-        assertTrue(rule.onAllNodesWithText("Refreshing…").fetchSemanticsNodes().isNotEmpty())
+        // With a banner, only its busy action says "Refreshing…": no second status line.
+        rule.onAllNodesWithText("Refreshing…").assertCountEquals(1)
+        rule.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertExists()
         val actions =
             rule
                 .onAllNodes(hasContentDescription("Refresh forecast") and hasClickAction())
@@ -250,7 +255,7 @@ class WeatherDashboardUiTest {
     fun loadingAnnouncesAndShowsAStaticSkeleton() {
         show(DashboardSamples.loading)
 
-        rule.onNodeWithText("Loading forecast").assert(isPoliteLiveRegion)
+        rule.onNodeWithTag(LOAD_STATUS_TAG).assert(isPoliteLiveRegion).assertContentDescriptionEquals("Loading forecast")
         rule.onNodeWithTag(SKELETON_TAG, useUnmergedTree = true).assertExists()
         rule.onNodeWithText("Split").assert(isHeading)
     }
@@ -309,5 +314,98 @@ class WeatherDashboardUiTest {
         show(DashboardSamples.refreshing)
 
         rule.onNode(hasText("Refreshing…") and hasClickAction()).assertIsNotEnabled()
+    }
+
+    @Test
+    fun refreshingWithoutABannerShowsTheStatusLineAndTheProgressLine() {
+        show(DashboardSamples.content.copy(isRefreshing = true))
+
+        rule.onAllNodesWithText("Refreshing…").assertCountEquals(1)
+        rule.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertExists()
+    }
+
+    @Test
+    fun forecastLoadedIsAnnouncedOnceAfterLoading() {
+        var state by mutableStateOf(DashboardSamples.loading)
+        rule.mainClock.autoAdvance = false
+        rule.setContent { SkwirlTheme(reduceMotion = true) { WeatherDashboard(state, onRefresh = {}, onRetry = {}) } }
+        rule.mainClock.advanceTimeByFrame()
+        rule.onNodeWithTag(LOAD_STATUS_TAG).assertContentDescriptionEquals("Loading forecast")
+
+        rule.runOnUiThread {
+            state = DashboardSamples.content
+            Snapshot.sendApplyNotifications()
+        }
+        rule.mainClock.advanceTimeByFrame()
+        rule.onNodeWithTag(LOAD_STATUS_TAG).assert(isPoliteLiveRegion).assertContentDescriptionEquals("Forecast loaded for Split")
+
+        // A later update of the same place (here a refresh) announces nothing new.
+        rule.runOnUiThread {
+            state = DashboardSamples.stale
+            Snapshot.sendApplyNotifications()
+        }
+        rule.mainClock.advanceTimeBy(LOADED_STATUS_TEST_MILLIS)
+        rule.onNodeWithTag(LOAD_STATUS_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun cachedContentWithoutLoadingIsNotAnnounced() {
+        show(DashboardSamples.content)
+
+        rule.onNodeWithTag(LOAD_STATUS_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun hourlyHeaderReadsHeadingSummaryToggleThenHours() {
+        show(DashboardSamples.content)
+
+        fun order(node: SemanticsNodeInteraction) = node.fetchSemanticsNode().config.getOrElse(SemanticsProperties.TraversalIndex) { 0f }
+        val heading = order(rule.onNodeWithText("Next 24 hours"))
+        val summary = order(rule.onNodeWithText("Highest chance of precipitation: 60% at 17:00."))
+        val toggle = order(rule.onNodeWithText("View as list"))
+        assertTrue("heading $heading < summary $summary < toggle $toggle", heading < summary && summary < toggle)
+        // The hours come after the toggle as one group, so their own order inside it cannot jump ahead.
+        rule
+            .onNode(
+                SemanticsMatcher.expectValue(SemanticsProperties.TraversalIndex, HOURS_ORDER) and
+                    SemanticsMatcher.expectValue(SemanticsProperties.IsTraversalGroup, true) and
+                    hasAnyDescendant(hasTestTag(HOURLY_CHART_TAG)),
+            ).assertExists()
+        assertTrue(toggle < HOURS_ORDER)
+    }
+
+    @Test
+    fun pinnedAppBarStaysAtTheTopWhileThePageScrolls() {
+        show(DashboardSamples.content)
+
+        rule.onNodeWithText("Details").performScrollTo()
+
+        val bar = rule.onNodeWithTag(TOP_BAR_TAG).fetchSemanticsNode().boundsInRoot
+        assertEquals(0f, bar.top)
+        rule.onNodeWithText("Split").assert(isHeading)
+    }
+
+    @Test
+    fun sheetIsAtItsFinalSizeOnTheFirstFrameWithReducedMotion() {
+        var state by mutableStateOf(DashboardSamples.loading)
+        rule.setContent { SkwirlTheme(reduceMotion = true) { WeatherDashboard(state, onRefresh = {}, onRetry = {}) } }
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+
+        rule.runOnUiThread {
+            state = DashboardSamples.content
+            Snapshot.sendApplyNotifications()
+        }
+        rule.mainClock.advanceTimeByFrame()
+        val firstFrame = rule.onNodeWithText("Details", useUnmergedTree = true).fetchSemanticsNode().positionInRoot
+        rule.mainClock.advanceTimeBy(SETTLED_MILLIS)
+        val settled = rule.onNodeWithText("Details", useUnmergedTree = true).fetchSemanticsNode().positionInRoot
+
+        assertEquals(settled, firstFrame)
+    }
+
+    private companion object {
+        const val LOADED_STATUS_TEST_MILLIS = 6_000L
+        const val SETTLED_MILLIS = 2_000L
     }
 }

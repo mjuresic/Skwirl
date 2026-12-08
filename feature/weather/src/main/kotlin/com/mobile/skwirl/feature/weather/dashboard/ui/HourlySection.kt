@@ -27,6 +27,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import com.mobile.skwirl.core.designsystem.component.SectionHeader
@@ -41,6 +44,12 @@ import com.mobile.skwirl.feature.weather.R
 import com.mobile.skwirl.feature.weather.dashboard.HourUi
 import com.mobile.skwirl.feature.weather.dashboard.HourlyUi
 import com.mobile.skwirl.feature.weather.dashboard.PrecipitationSummaryUi
+
+// Traversal indices inside the hourly section; the heading keeps the default 0.
+internal const val SUMMARY_ORDER = 1f
+internal const val TOGGLE_ORDER = 2f
+internal const val HOURS_ORDER = 3f
+private const val HOURS_END_ORDER = 4f
 
 /** Test tags of the two hourly views. */
 internal const val HOURLY_CHART_TAG = "hourlyChart"
@@ -63,33 +72,18 @@ internal fun HourlySection(
     horizontalPadding: Dp = SkwirlTheme.spacing.space4,
 ) {
     val motion = SkwirlTheme.motion
-    Column(modifier = modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = horizontalPadding)) {
-            SectionHeader(
-                title = stringResource(R.string.weather_hourly_title),
-                action = {
-                    TextButton(
-                        onClick = onToggleView,
-                        modifier = Modifier.skwirlFocusRing(SkwirlTheme.colorScheme.primary),
-                    ) {
-                        Text(
-                            text = stringResource(if (showList) R.string.weather_view_as_chart else R.string.weather_view_as_list),
-                            style = SkwirlTheme.typography.labelLarge,
-                        )
-                    }
-                },
-            )
-            hourly.precipitationSummary?.let { summary ->
-                Text(
-                    text = summary.text(),
-                    style = SkwirlTheme.typography.bodyMedium,
-                    color = SkwirlTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
+    // TalkBack and keyboard order: heading, summary, toggle, then the hours (SCREENS.md §1.5 item 5), although the
+    // toggle sits beside the heading.
+    Column(modifier = modifier.fillMaxWidth().semantics { isTraversalGroup = true }) {
+        HourlyHeader(hourly, showList, onToggleView, Modifier.padding(horizontal = horizontalPadding))
         Spacer(Modifier.height(SkwirlTheme.spacing.space4))
         AnimatedContent(
             targetState = showList,
+            modifier =
+                Modifier.semantics {
+                    isTraversalGroup = true
+                    traversalIndex = HOURS_ORDER
+                },
             transitionSpec = {
                 (fadeIn(motion.standard()) togetherWith fadeOut(motion.standard()))
                     .using(if (motion.reduced) null else SizeTransform(clip = false))
@@ -107,7 +101,47 @@ internal fun HourlySection(
                 text = stringResource(R.string.weather_forecast_ends, end.display()),
                 style = SkwirlTheme.typography.bodyMedium,
                 color = SkwirlTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = horizontalPadding, vertical = SkwirlTheme.spacing.space2),
+                modifier =
+                    Modifier
+                        .padding(horizontal = horizontalPadding, vertical = SkwirlTheme.spacing.space2)
+                        .semantics { traversalIndex = HOURS_END_ORDER },
+            )
+        }
+    }
+}
+
+/** Heading with the view toggle, then the precipitation summary. */
+@Composable
+private fun HourlyHeader(
+    hourly: HourlyUi,
+    showList: Boolean,
+    onToggleView: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier) {
+        SectionHeader(
+            title = stringResource(R.string.weather_hourly_title),
+            action = {
+                TextButton(
+                    onClick = onToggleView,
+                    modifier =
+                        Modifier
+                            .skwirlFocusRing(SkwirlTheme.colorScheme.primary)
+                            .semantics { traversalIndex = TOGGLE_ORDER },
+                ) {
+                    Text(
+                        text = stringResource(if (showList) R.string.weather_view_as_chart else R.string.weather_view_as_list),
+                        style = SkwirlTheme.typography.labelLarge,
+                    )
+                }
+            },
+        )
+        hourly.precipitationSummary?.let { summary ->
+            Text(
+                text = summary.text(),
+                style = SkwirlTheme.typography.bodyMedium,
+                color = SkwirlTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.semantics { traversalIndex = SUMMARY_ORDER },
             )
         }
     }
@@ -119,33 +153,6 @@ private fun PrecipitationSummaryUi.text(): String =
         PrecipitationSummaryUi.NoneExpected -> stringResource(R.string.weather_hourly_none)
         is PrecipitationSummaryUi.Peak -> stringResource(R.string.weather_hourly_peak, probability.text, hour.time)
     }
-
-/** The visible hour label: "Now", "Tomorrow" over "00:00" for the first hour after midnight, otherwise the time. */
-@Composable
-internal fun HourUi.label(): String =
-    when {
-        isNow -> stringResource(R.string.weather_hour_now)
-        startsTomorrow -> stringResource(R.string.weather_hour_tomorrow) + "\n" + time
-        else -> time
-    }
-
-/** SCREENS.md §1.5 item 5: "16:00, overcast, 17 degrees Celsius, 40 percent chance of precipitation." */
-@Composable
-internal fun HourUi.spoken(): String {
-    val time =
-        when {
-            isNow -> stringResource(R.string.weather_hour_now_spoken, time)
-            startsTomorrow -> stringResource(R.string.weather_hour_tomorrow_time, time)
-            else -> time
-        }
-    return stringResource(
-        R.string.weather_spoken_hour,
-        time,
-        stringResource(condition.labelRes()).lowercase(),
-        temperature.spoken(stringResource(R.string.weather_spoken_temperature_missing)),
-        precipitationProbability.spokenPrecipitation(),
-    )
-}
 
 /** The list alternative: one row per hour, wrapping at large font instead of scrolling sideways. */
 @Composable

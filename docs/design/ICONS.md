@@ -62,3 +62,9 @@ them. Add new icons here with their origin; if one is ever taken from a library,
 `app/src/main/res/drawable/ic_nav_weather.xml`, `ic_nav_weather_selected.xml`, `ic_nav_journey.xml`,
 `ic_nav_journey_selected.xml`: original vector artwork created for Skwirl (AI-assisted), no third-party source. Decorative:
 the navigation label is always visible.
+
+## Dashboard icons (W-009)
+
+`feature/weather/src/main/res/drawable/weather_ic_wind.xml`, `weather_ic_visibility.xml`, `weather_ic_sunrise.xml`,
+`weather_ic_refresh.xml`, `weather_ic_acorn.xml`: original 24 dp vectors, 1.75 dp stroke, drawn for Skwirl with AI
+assistance (Claude) in W-009; no third-party source. Decorative where a text label is present.

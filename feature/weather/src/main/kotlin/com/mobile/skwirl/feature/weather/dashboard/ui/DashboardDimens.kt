@@ -13,6 +13,10 @@ internal object DashboardDimens {
     val AtmosphereUnderSheet = 48.dp
 
     val TopBar = 64.dp
+    val RefreshLine = 2.dp
+
+    /** The invisible live-region node that announces the load; drawn nowhere, big enough to be kept in the tree. */
+    val StatusNode = 1.dp
     val SheetCorner = 28.dp
 
     /** Space between the provenance line and the sheet. */
@@ -29,14 +33,14 @@ internal object DashboardDimens {
     val HourColumnMin = 56.dp
     val HourColumnPadding = 8.dp
     val HourIconGap = 8.dp
-    val CurveBand = 64.dp
-    val CurveBandInset = 10.dp
+    val CurveBand = 52.dp
+    val CurveBandInset = 8.dp
     val CurveStroke = 2.5.dp
-    val PrecipGap = 8.dp
-    val PrecipBand = 28.dp
-    val PrecipBarWidth = 12.dp
+    val PrecipGap = 4.dp
+    val PrecipBand = 36.dp
+    val PrecipBarWidth = 14.dp
     val PrecipBarRadius = 4.dp
-    val PrecipBarMin = 2.dp
+    val PrecipBarMin = 3.dp
     val PrecipLabelGap = 4.dp
     val GridLine = 1.dp
     val HourFocusRadius = 12.dp

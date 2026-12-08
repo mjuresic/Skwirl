@@ -20,6 +20,7 @@
     <string name="weather_provenance_no_current">Retrieved %1$s · %2$s</string>
     <string name="weather_date_time">%1$s, %2$s</string>
     <string name="weather_loading">Loading forecast</string>
+    <string name="weather_forecast_loaded">Forecast loaded for %1$s</string>
 
     <!-- Spoken hero and provenance (SCREENS.md §1.5) -->
     <plurals name="weather_spoken_degrees_celsius">

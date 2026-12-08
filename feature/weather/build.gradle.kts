@@ -33,6 +33,11 @@ dependencies {
     testImplementation(libs.turbine)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.compose.ui.test.junit4)
+    // Accessibility checks need a real accessibility node tree, so they run on a device (API 34+).
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4.accessibility)
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.test.runner)
     // The empty host activity for createComposeRule().
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

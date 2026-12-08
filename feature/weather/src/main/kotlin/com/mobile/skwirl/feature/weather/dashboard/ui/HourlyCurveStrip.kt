@@ -168,7 +168,9 @@ private fun HourColumn(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = hour.label(),
+            // With a two-line "Tomorrow / 00:00" label in the strip, one-line labels sit on the lower line, so the
+            // times share a baseline and the icons below line up.
+            text = hour.label().let { if (twoLineLabels && '\n' !in it) "\n$it" else it },
             style = styles.chartAxis,
             color = if (hour.isNow) scheme.primary else scheme.onSurfaceVariant,
             fontWeight = if (hour.isNow) FontWeight.SemiBold else null,

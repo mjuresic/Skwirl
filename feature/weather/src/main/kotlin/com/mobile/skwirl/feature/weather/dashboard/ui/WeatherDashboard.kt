@@ -1,6 +1,7 @@
 package com.mobile.skwirl.feature.weather.dashboard.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -29,18 +30,24 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.zIndex
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.core.designsystem.theme.isLargeFont
 import com.mobile.skwirl.feature.weather.dashboard.WeatherUiState
@@ -71,6 +78,7 @@ internal fun WeatherDashboard(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     scrollState: ScrollState = rememberScrollState(),
+    width: WidthClass = currentWindowWidthClass(),
 ) {
     val content = state as? WeatherUiState.Content
     val refreshing = content?.isRefreshing == true
@@ -78,22 +86,34 @@ internal fun WeatherDashboard(
     val showList = chosenView ?: isLargeFont()
     val pullState = rememberPullToRefreshState()
     val entrance = rememberDashboardEntrance(state)
+    val status = rememberLoadStatus(state)
+    val scrolled by remember(scrollState) { derivedStateOf { scrollState.value > 0 } }
+    val density = LocalDensity.current
+    var barHeight by remember { mutableIntStateOf(0) }
+    val topSpace = with(density) { barHeight.toDp() }
     BoxWithConstraints(modifier = modifier.fillMaxSize().background(SkwirlTheme.colorScheme.background)) {
-        val sizes = SkwirlTheme.sizes
-        val width = widthClass(maxWidth, sizes.mediumWidthBreakpoint, sizes.expandedWidthBreakpoint)
         val viewport = maxHeight
+        // First in the tree, so TalkBack and keyboard reach it first; drawn above the page.
+        DashboardTopBar(
+            placeName = placeOf(state)?.name,
+            content = content,
+            scrolled = scrolled,
+            width = width,
+            onRefresh = onRefresh,
+            modifier = Modifier.zIndex(1f).onSizeChanged { barHeight = it.height },
+        )
         PullToRefreshBox(
             isRefreshing = refreshing,
             onRefresh = onRefresh,
             state = pullState,
             modifier = Modifier.fillMaxSize(),
-            indicator = { AcornIndicator(pullState, refreshing, Modifier.align(Alignment.TopCenter)) },
+            indicator = { AcornIndicator(pullState, refreshing, Modifier.align(Alignment.TopCenter).padding(top = topSpace)) },
         ) {
             Column(Modifier.fillMaxSize().verticalScroll(scrollState).testTag(DASHBOARD_SCROLL_TAG)) {
                 AtmosphereAndSheet(
                     viewportHeight = viewport,
                     sky = { DashboardSky(state) },
-                    hero = { HeroArea(state, width, entrance, onRefresh) },
+                    hero = { HeroArea(state, width, entrance, HeroTop(topSpace, status), onRefresh) },
                     sheet = {
                         DashboardSheet(
                             state = state,
@@ -163,20 +183,21 @@ private fun DashboardSheet(
                     // Reaches the bottom of the viewport when the content is short.
                     .heightIn(min = minHeight)
                     .background(colors.sheet, shape)
-                    .drawBehind {
-                        drawLine(
-                            edge,
-                            Offset(DashboardDimens.SheetCorner.toPx(), 0f),
-                            Offset(size.width - DashboardDimens.SheetCorner.toPx(), 0f),
-                            edgeWidth.toPx(),
-                        )
+                    .drawWithCache {
+                        // The lit top edge follows the rounded corners (dark theme; transparent-free in light).
+                        val stroke = edgeWidth.toPx()
+                        val path = sheetEdgePath(size.width, DashboardDimens.SheetCorner.toPx(), stroke / 2)
+                        onDrawBehind { drawPath(path, edge, style = Stroke(stroke)) }
                     }.padding(top = DashboardDimens.SheetTopPadding),
         ) {
             val motion = SkwirlTheme.motion
             AnimatedContent(
                 targetState = state,
                 contentKey = { sheetKey(it) },
-                transitionSpec = { fadeIn(motion.standard()) togetherWith fadeOut(motion.fast()) },
+                transitionSpec = {
+                    (fadeIn(motion.standard()) togetherWith fadeOut(motion.fast()))
+                        .using(if (motion.reduced) null else SizeTransform(clip = false))
+                },
                 label = "sheetContent",
             ) { target ->
                 when (target) {

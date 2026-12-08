@@ -2,37 +2,32 @@ package com.mobile.skwirl.feature.weather.dashboard.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Dp
 import com.mobile.skwirl.core.designsystem.component.AtmosphereBackground
-import com.mobile.skwirl.core.designsystem.component.skwirlFocusRing
 import com.mobile.skwirl.core.designsystem.theme.Atmosphere
 import com.mobile.skwirl.core.designsystem.theme.Daypart
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
@@ -60,31 +55,35 @@ internal fun DashboardSky(state: WeatherUiState) {
     ) {}
 }
 
-/** App bar, refresh progress, banner and hero, on the atmosphere: only `hero*` colours and solid banners. */
+/**
+ * Banner and hero on the atmosphere, under the pinned app bar: only `hero*` colours and solid banners.
+ */
 @Composable
 internal fun HeroArea(
     state: WeatherUiState,
     width: WidthClass,
     entrance: DashboardEntrance,
+    top: HeroTop,
     onRefresh: () -> Unit,
 ) {
     val content = state as? WeatherUiState.Content
     val daypart = content?.heroDaypart() ?: Daypart.DAY
-    val place = placeOf(state)
     Box(Modifier.fillMaxWidth()) {
         Column(
             modifier =
                 Modifier
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                     .align(Alignment.TopCenter)
                     .widthIn(max = contentMaxWidth(width))
                     .fillMaxWidth()
                     .padding(horizontal = margin(width))
                     .padding(bottom = DashboardDimens.HeroBottom + DashboardDimens.AtmosphereUnderSheet),
         ) {
-            TopBar(placeName = place?.name, content = content, onRefresh = onRefresh)
+            Spacer(Modifier.height(top.space))
+            LoadStatus(top.status)
             if (content != null) {
-                RefreshingLine(content.isRefreshing)
+                // The banner's busy action already says "Refreshing…"; the line is only for when there is no banner.
+                if (content.isRefreshing && content.bannerMessage == null) RefreshingText()
                 Spacer(Modifier.height(SkwirlTheme.spacing.space2))
                 DashboardBanner(banner = content.bannerMessage, refreshing = content.isRefreshing, onRefresh = onRefresh)
                 EntranceGroup(entrance, index = 0) {
@@ -96,68 +95,51 @@ internal fun HeroArea(
                     text = stringResource(R.string.weather_loading),
                     style = SkwirlTheme.textStyles.heroCondition,
                     color = SkwirlTheme.colors.heroOnVariant,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    modifier = Modifier.clearAndSetSemantics {},
                 )
             }
         }
     }
 }
 
-/** App bar row on the atmosphere: the place as a heading and the Refresh action (disabled while refreshing). */
+/**
+ * What sits above the hero: [space] for the pinned app bar, and [status], the polite announcement of the load
+ * ("Loading forecast", then "Forecast loaded for Split" once).
+ */
+@Immutable
+internal data class HeroTop(
+    val space: Dp,
+    val status: String?,
+)
+
+/** Test tag of the load announcement. */
+internal const val LOAD_STATUS_TAG = "loadStatus"
+
+/**
+ * A polite live region that speaks [status] when it changes; nothing is drawn (the visible state says the same). Absent
+ * when there is nothing to announce, so it is not a stray stop for TalkBack.
+ */
 @Composable
-private fun TopBar(
-    placeName: String?,
-    content: WeatherUiState.Content?,
-    onRefresh: () -> Unit,
-) {
-    val colors = SkwirlTheme.colors
-    Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = DashboardDimens.TopBar),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = placeName ?: stringResource(R.string.weather_home_title),
-            style = SkwirlTheme.typography.headlineSmall,
-            color = colors.heroOn,
-            modifier = Modifier.weight(1f).semantics { heading() },
-        )
-        if (content != null) {
-            val refreshing = stringResource(R.string.weather_refreshing)
-            IconButton(
-                onClick = onRefresh,
-                enabled = !content.isRefreshing,
-                colors = IconButtonDefaults.iconButtonColors(contentColor = colors.heroOn, disabledContentColor = colors.heroOnVariant),
-                modifier =
-                    Modifier
-                        .skwirlFocusRing(colors.heroAccent)
-                        .semantics { if (content.isRefreshing) stateDescription = refreshing },
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.weather_ic_refresh),
-                    contentDescription = stringResource(R.string.weather_refresh),
-                )
-            }
-        }
-    }
+private fun LoadStatus(status: String?) {
+    if (status == null) return
+    Box(
+        Modifier
+            .testTag(LOAD_STATUS_TAG)
+            .size(DashboardDimens.StatusNode)
+            .semantics {
+                liveRegion = LiveRegionMode.Polite
+                contentDescription = status
+            },
+    )
 }
 
-/** "Refreshing…" with a thin acorn progress line under the app bar (SCREENS.md §1.4); the text carries the state. */
 @Composable
-private fun RefreshingLine(refreshing: Boolean) {
-    if (!refreshing) return
-    Column(Modifier.fillMaxWidth()) {
-        LinearProgressIndicator(
-            modifier = Modifier.fillMaxWidth(),
-            color = SkwirlTheme.colors.heroAccent,
-            trackColor = Color.Transparent,
-        )
-        Spacer(Modifier.height(SkwirlTheme.spacing.space1))
-        Text(
-            text = stringResource(R.string.weather_refreshing),
-            style = SkwirlTheme.typography.bodySmall,
-            color = SkwirlTheme.colors.heroOnVariant,
-        )
-    }
+private fun RefreshingText() {
+    Text(
+        text = stringResource(R.string.weather_refreshing),
+        style = SkwirlTheme.typography.bodySmall,
+        color = SkwirlTheme.colors.heroOnVariant,
+    )
 }
 
 /** Day or night for an hour's icon, from today's sunrise and sunset. */

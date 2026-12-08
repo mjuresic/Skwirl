@@ -2,7 +2,9 @@ package com.mobile.skwirl.core.designsystem.component
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -185,12 +187,14 @@ private fun MissingRangePlaceholder(
 ) {
     val sizes = SkwirlTheme.sizes
     Box(
-        modifier = modifier.size(width = sizes.rangeMinWidth, height = sizes.rangeMarkerRing),
+        // Minimums, not a fixed size: the dash grows with the font instead of being clipped at 200 %.
+        modifier = modifier.widthIn(min = sizes.rangeMinWidth).heightIn(min = sizes.rangeMarkerRing),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = MISSING_RANGE_PLACEHOLDER,
-            style = SkwirlTheme.typography.bodyMedium,
+            // The same style as the "—" of the missing low and high beside it.
+            style = SkwirlTheme.typography.bodyLarge,
             color = SkwirlTheme.colorScheme.onSurfaceVariant,
             modifier =
                 if (contentDescription != null) {

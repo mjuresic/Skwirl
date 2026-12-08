@@ -3,8 +3,10 @@ package com.mobile.skwirl.feature.weather.dashboard.ui
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -52,6 +54,7 @@ class DashboardCaptureTest {
         val width: Dp = 393.dp,
         val screenHeight: Dp = 852.dp,
         val fullHeight: Dp = 2700.dp,
+        val scroll: Dp = 0.dp,
     )
 
     @Before
@@ -84,6 +87,10 @@ class DashboardCaptureTest {
                 Shot("error-light", s.error),
                 Shot("error-offline-dark", s.offlineError, dark = true),
                 Shot("empty-light", s.empty),
+                Shot("scrolled-light", s.content, fullHeight = 852.dp, scroll = 420.dp),
+                Shot("scrolled-dark", s.content, dark = true, fullHeight = 852.dp, scroll = 420.dp),
+                Shot("scrolled-font200-light", s.content, fontScale = 2f, width = 360.dp, fullHeight = 852.dp, scroll = 900.dp),
+                Shot("refreshing-nobanner-light", s.content.copy(isRefreshing = true)),
             ),
         )
     }
@@ -96,7 +103,15 @@ class DashboardCaptureTest {
             CompositionLocalProvider(LocalDensity provides Density(density, shot.fontScale)) {
                 SkwirlTheme(darkTheme = shot.dark, reduceMotion = true) {
                     Box(Modifier.testTag(TAG).size(shot.width, shot.fullHeight)) {
-                        WeatherDashboard(state = shot.state, onRefresh = {}, onRetry = {})
+                        val scroll = with(LocalDensity.current) { shot.scroll.roundToPx() }
+                        WeatherDashboard(
+                            state = shot.state,
+                            onRefresh = {},
+                            onRetry = {},
+                            scrollState = key(shot.name) { rememberScrollState(scroll) },
+                            // The capture window is wider than every shot; each shot is its own window.
+                            width = widthClass(shot.width, 600.dp, 840.dp),
+                        )
                     }
                 }
             }
@@ -108,7 +123,7 @@ class DashboardCaptureTest {
             val bitmap = rule.onNodeWithTag(TAG).captureToImage().asAndroidBitmap()
             val density = rule.density.density
             val contentBottom =
-                if (shot.state is WeatherUiState.Content) {
+                if (shot.state is WeatherUiState.Content && shot.scroll == 0.dp) {
                     val root =
                         rule
                             .onNodeWithTag(TAG)
@@ -119,7 +134,6 @@ class DashboardCaptureTest {
                             .onNodeWithText("Weather data by", substring = true)
                             .fetchSemanticsNode()
                             .boundsInRoot.bottom
-                    println("capture ${shot.name}: root=$root link=$link bitmap=${bitmap.height}")
                     (link - root + BOTTOM_PADDING.value * density).roundToInt()
                 } else {
                     (shot.screenHeight.value * density).roundToInt()

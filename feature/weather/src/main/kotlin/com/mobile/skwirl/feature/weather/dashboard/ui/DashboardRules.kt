@@ -2,7 +2,13 @@
 
 package com.mobile.skwirl.feature.weather.dashboard.ui
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
+import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 
 /** Window width classes of TOKENS.md §6, decided on the width this screen actually gets (inside the rail). */
 internal enum class WidthClass { COMPACT, MEDIUM, EXPANDED }
@@ -55,4 +61,34 @@ internal fun rowRevealProgress(
 ): Float {
     if (enterMillis <= 0) return 1f
     return ((elapsedMillis - index * RANGE_ROW_STAGGER_MILLIS) / enterMillis).coerceIn(0f, 1f)
+}
+
+/**
+ * The sheet's top outline: up the start corner arc, along the top, down the end corner arc, inset by [inset] so the
+ * stroke stays inside the sheet.
+ */
+internal fun sheetEdgePath(
+    width: Float,
+    corner: Float,
+    inset: Float,
+): Path =
+    Path().apply {
+        val r = corner - inset
+        moveTo(inset, corner)
+        arcTo(Rect(inset, inset, inset + 2 * r, inset + 2 * r), START_ARC_DEGREES, QUARTER_TURN_DEGREES, false)
+        lineTo(width - corner, inset)
+        arcTo(Rect(width - inset - 2 * r, inset, width - inset, inset + 2 * r), TOP_DEGREES, QUARTER_TURN_DEGREES, false)
+    }
+
+private const val START_ARC_DEGREES = 180f
+private const val TOP_DEGREES = 270f
+private const val QUARTER_TURN_DEGREES = 90f
+
+/** The window width class (TOKENS.md §6), measured on the whole window, not the width left beside the rail. */
+@Composable
+internal fun currentWindowWidthClass(): WidthClass {
+    val sizes = SkwirlTheme.sizes
+    val window = LocalWindowInfo.current.containerSize
+    val width = with(LocalDensity.current) { window.width.toDp() }
+    return widthClass(width, sizes.mediumWidthBreakpoint, sizes.expandedWidthBreakpoint)
 }

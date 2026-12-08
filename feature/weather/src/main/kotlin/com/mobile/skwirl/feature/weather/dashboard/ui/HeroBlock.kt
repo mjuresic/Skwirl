@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -45,8 +46,17 @@ import com.mobile.skwirl.feature.weather.dashboard.HeroUi
 import com.mobile.skwirl.feature.weather.dashboard.PlaceUi
 
 private const val NBSP = ' '
-private const val DEGREE_SCALE = 0.72f
-private const val DEGREE_RAISE = 0.32f
+private const val DEGREE_SCALE = 0.62f
+private const val DEGREE_RAISE = 0.14f
+
+// Tracking on the figure before "°", so the glyph tucks into its shoulder; "4" and "7" have open shoulders.
+private const val DEGREE_TUCK = -0.04f
+private const val DEGREE_TUCK_OPEN = -0.10f
+private const val OPEN_SHOULDERS = "47"
+
+/** Test tag of the medium and expanded hero layout. */
+internal const val HERO_WIDE_TAG = "heroWide"
+internal const val HERO_COMPACT_TAG = "heroCompact"
 
 /**
  * The hero on the atmosphere (VISUAL_DIRECTION.md §4): local time, the Fraunces numeral with an acorn degree glyph, the
@@ -67,7 +77,7 @@ internal fun HeroBlock(
     modifier: Modifier = Modifier,
 ) {
     val summary = heroSummary(hero)
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(modifier = modifier.fillMaxWidth().testTag(if (wide) HERO_WIDE_TAG else HERO_COMPACT_TAG)) {
         Column(Modifier.clearAndSetSemantics { contentDescription = summary }) {
             Text(
                 text = stringResource(R.string.weather_local_time, hero.localTime.time, hero.localDateText),
@@ -203,7 +213,12 @@ private fun NumeralText(
             if (degree < 0) {
                 append(text)
             } else {
-                append(text.substring(0, degree))
+                val figures = text.substring(0, degree)
+                append(figures.dropLast(1))
+                figures.lastOrNull()?.let { last ->
+                    val tuck = if (last in OPEN_SHOULDERS) DEGREE_TUCK_OPEN else DEGREE_TUCK
+                    withStyle(SpanStyle(letterSpacing = tuck.em)) { append(last) }
+                }
                 // Fraunces draws a full-size ring at display sizes; a smaller, raised glyph reads as a degree, not an "o".
                 withStyle(SpanStyle(color = accent, fontSize = DEGREE_SCALE.em, baselineShift = BaselineShift(DEGREE_RAISE))) {
                     append('°')
