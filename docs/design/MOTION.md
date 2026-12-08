@@ -6,6 +6,10 @@ targets.
 
 ## 0. Identity: "weather arrives, then holds still"
 
+> **Lead decision 2026-12-08 (M-1–M-3):** approved and reconciled with `VISUAL_DIRECTION.md`: the "sky window" is the
+> animated layer of the hero **atmosphere gradient** (VISUAL_DIRECTION §3), not a separate box; no text is drawn on the
+> animated layer; `motionSettle` is in TOKENS §8; this slice is W-009 P0 polish, the rest of X-004 stays P2.
+
 Motion plays once to show what changed, comes to rest and stops. The signature is a small **sky window** in the hero,
 where the sun or moon climbs to its place and the weather settles over two hills. Everything else is short and
 directional.

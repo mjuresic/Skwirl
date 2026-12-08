@@ -348,8 +348,9 @@ space and headings, never by individual cards.
 | `motionStandard` | 200 | `0.2, 0, 0, 1` | Strip ↔ list, banner enter/exit, content crossfade, atmosphere crossfade on place/condition change, app bar hero ↔ scrolled colours |
 | `motionEnter` | 300 | `0.05, 0.7, 0.1, 1` | Sheet, search, pane in |
 | `motionExit` | 200 | `0.3, 0, 0.8, 0.15` | Sheet, search, pane out |
+| `motionSettle` | 4000 | linear | Hero atmosphere settle (MOTION.md §1): runs once per arrival, then static |
 
-Predictive back and sheet drag follow platform behaviour. No looping decorative motion in P0.
+Predictive back and sheet drag follow platform behaviour. No looping decorative motion in P0; `motionSettle` is finite (< 5 s, WCAG 2.2.2) and runs once.
 
 **Reduced motion** applies when `Settings.Global.ANIMATOR_DURATION_SCALE` is 0 or the in-app "Reduce motion" setting is on:
 all durations 0; no slides, scales, parallax, shimmer or animated mascot/weather art; scroll-to is immediate. Any progress
