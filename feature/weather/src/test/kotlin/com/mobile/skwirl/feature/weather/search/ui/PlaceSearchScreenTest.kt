@@ -46,6 +46,7 @@ import com.mobile.skwirl.core.domain.weather.WeatherError
 import com.mobile.skwirl.feature.weather.search.PlaceSearchHarness
 import com.mobile.skwirl.feature.weather.search.PlaceSearchViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertEquals
@@ -390,5 +391,26 @@ class PlaceSearchScreenTest {
                 .config
                 .contains(SemanticsProperties.EditableText),
         )
+    }
+
+    @Test
+    fun aStaleRowTappedInTheFrameOfAnEditSelectsNothingAndRecordsNoRecent() {
+        show()
+        type("Krk")
+        val click = checkNotNull(row(KRKA).fetchSemanticsNode().config[SemanticsActions.OnClick].action)
+
+        // The edit and the tap land before the view model or the screen has seen the new text.
+        rule.runOnUiThread {
+            rule.onNodeWithTag(SEARCH_FIELD_TAG).fetchSemanticsNode().config[SemanticsActions.SetText].action?.invoke(
+                androidx.compose.ui.text
+                    .AnnotatedString("Krka"),
+            )
+            click()
+        }
+        rule.settle(presentation)
+
+        assertTrue("no navigation", chosen.isEmpty())
+        val recents = runBlocking { harness.recentSearches.recentPlaces.first() }
+        assertTrue("no recent recorded: $recents", recents.isEmpty())
     }
 }

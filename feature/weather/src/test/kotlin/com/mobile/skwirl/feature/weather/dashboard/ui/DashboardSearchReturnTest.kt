@@ -90,4 +90,22 @@ class DashboardSearchReturnTest {
         rule.runOnIdle { state = WeatherUiState.NoPlace }
         rule.onNode(hasText("Search for a place") and hasClickAction()).assertIsFocused()
     }
+
+    @Test
+    fun afterProcessRecreationFocusLandsOnTheSelectorOnceTheDefaultPlaceResolves() {
+        val restoration = StateRestorationTester(rule)
+        setHost(restoration)
+        rule.onNode(selector).performSemanticsAction(SemanticsActions.OnClick)
+
+        // Recreated while search is open; the new dashboard first has no place (default not resolved yet).
+        rule.runOnIdle { state = WeatherUiState.Loading(place = null) }
+        restoration.emulateSavedInstanceStateRestore()
+        rule.runOnIdle { inputMode.requestInputMode(InputMode.Keyboard) }
+        rule.onNodeWithText("Close search").performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+
+        // The default place resolves: the selector appears and takes the focus that was waiting for it.
+        rule.runOnIdle { state = DashboardSamples.content }
+        rule.onNode(selector).assertIsFocused()
+    }
 }
