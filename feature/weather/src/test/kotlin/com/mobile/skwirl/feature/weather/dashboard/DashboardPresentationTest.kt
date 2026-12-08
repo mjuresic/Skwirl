@@ -89,13 +89,25 @@ class DashboardPresentationTest {
             content.daily.days.map { it.date },
         )
         assertEquals(24, content.hourly.hours.size)
-        // 02:00 happens twice on 25 October.
+        // 02:00 happens twice on 25 October; the offset tells the two apart.
         assertEquals(
-            listOf("01:00", "02:00", "02:00", "03:00"),
+            listOf("01:00", "02:00 UTC+02:00", "02:00 UTC+01:00", "03:00"),
             content.hourly.hours
                 .map { it.time }
                 .subList(13, 17),
         )
+    }
+
+    @Test
+    fun `the precipitation peak in the repeated hour names its offset`() {
+        val base = forecast(retrievedAt = Instant.parse("2026-10-24T10:00:00Z"))
+        val secondTwoOClock = Instant.parse("2026-10-25T01:00:00Z")
+        val hourly = base.hourly.map { if (it.time == secondTwoOClock) hourlyEntry(it.time, precipitationProbability = 90) else it }
+
+        val peak = content(base.copy(hourly = hourly)).hourly.precipitationSummary as PrecipitationSummaryUi.Peak
+
+        assertEquals(secondTwoOClock, peak.hour.instant)
+        assertEquals("02:00 UTC+01:00", peak.hour.time)
     }
 
     @Test
@@ -133,7 +145,11 @@ class DashboardPresentationTest {
 
         assertEquals("850 m", formatter.visibility(Metres(850.2))?.text)
         assertEquals("999 m", formatter.visibility(Metres(999.4))?.text)
-        assertEquals("1 km", formatter.visibility(Metres(999.6))?.text)
+        // The unit follows the measured value, not the rounded one.
+        assertEquals("1,000 m", formatter.visibility(Metres(999.6))?.text)
+        assertEquals(DistanceUnit.METRES, formatter.visibility(Metres(999.6))?.unit)
+        assertEquals("1 km", formatter.visibility(Metres(1_000.0))?.text)
+        assertEquals(DistanceUnit.KILOMETRES, formatter.visibility(Metres(1_000.0))?.unit)
         assertEquals("10 km", formatter.visibility(Metres(10_000.0))?.text)
         assertEquals("0°C", formatter.temperature(Celsius(-0.4))?.text)
         assertNull(formatter.visibility(null))

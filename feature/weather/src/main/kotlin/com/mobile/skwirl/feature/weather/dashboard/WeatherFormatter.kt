@@ -10,6 +10,7 @@ import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.DecimalStyle
 import java.time.format.FormatStyle
@@ -29,9 +30,9 @@ internal class WeatherFormatter(
     private val zone: ZoneId,
     private val today: LocalDate,
 ) {
-    private val timeFormat = localised(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
-    private val shortDateFormat = localised(DateTimeFormatter.ofPattern("d MMM", locale))
-    private val dayDateFormat = localised(DateTimeFormatter.ofPattern("EEE d MMM", locale))
+    private val timeFormat = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).localisedFor(locale)
+    private val shortDateFormat = DateTimeFormatter.ofPattern("d MMM", locale).localisedFor(locale)
+    private val dayDateFormat = DateTimeFormatter.ofPattern("EEE d MMM", locale).localisedFor(locale)
     private val integers = NumberFormat.getIntegerInstance(locale)
     private val percents = NumberFormat.getPercentInstance(locale)
     private val oneDecimal =
@@ -57,8 +58,8 @@ internal class WeatherFormatter(
 
     fun visibility(value: Metres?): VisibilityUi? =
         value?.let {
-            val wholeMetres = it.value.roundToInt()
-            if (wholeMetres < METRES_PER_KILOMETRE) {
+            if (it.value < METRES_PER_KILOMETRE) {
+                val wholeMetres = it.value.roundToInt()
                 val text = "${integers.format(wholeMetres)} m"
                 VisibilityUi(it.value, wholeMetres.toDouble(), DistanceUnit.METRES, text)
             } else {
@@ -68,6 +69,14 @@ internal class WeatherFormatter(
         }
 
     fun time(instant: Instant): String = timeFormat.format(instant.atZone(zone))
+
+    /** [time], with the UTC offset when the clock shows this local time twice (autumn DST change). */
+    fun hourTime(instant: Instant): String {
+        val local = instant.atZone(zone)
+        if (zone.rules.getValidOffsets(local.toLocalDateTime()).size < 2) return time(instant)
+        val offset = if (local.offset == ZoneOffset.UTC) "+00:00" else local.offset.id
+        return "${time(instant)} UTC$offset"
+    }
 
     fun timestamp(instant: Instant): TimestampUi {
         val date = instant.toLocalDateIn(zone)
@@ -83,7 +92,6 @@ internal class WeatherFormatter(
     fun weekdayShort(date: LocalDate): String = date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
 
     fun weekdayName(date: LocalDate): String = date.dayOfWeek.getDisplayName(TextStyle.FULL, locale)
-
-    private fun localised(formatter: DateTimeFormatter): DateTimeFormatter =
-        formatter.withLocale(locale).withDecimalStyle(DecimalStyle.of(locale))
 }
+
+private fun DateTimeFormatter.localisedFor(locale: Locale): DateTimeFormatter = withLocale(locale).withDecimalStyle(DecimalStyle.of(locale))

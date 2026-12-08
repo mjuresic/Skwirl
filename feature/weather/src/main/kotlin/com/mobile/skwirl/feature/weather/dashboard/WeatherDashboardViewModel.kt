@@ -17,9 +17,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -32,6 +34,12 @@ private const val STOP_TIMEOUT_MILLIS = 5_000L
 /** [place] is `null` when there is nothing to show; the whole value is `null` while the default is being looked up. */
 private data class Selection(
     val place: Place?,
+)
+
+/** A refresh outcome and the [selection] it was asked for, so that it is not reported for another one. */
+private class Outcome(
+    val selection: Selection,
+    val message: WeatherMessage,
 )
 
 /**
@@ -77,14 +85,20 @@ class WeatherDashboardViewModel
                 )
 
         // Only the latest matters: an outcome nobody saw is not replayed after newer ones.
-        private val messageChannel = Channel<WeatherMessage>(capacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+        private val outcomes = Channel<Outcome>(capacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
         /**
-         * Outcomes of [refresh] and [retry], each delivered to one collector once. Collect inside
+         * Outcomes of [refresh] and [retry], each delivered to one collector at most once, and not at all if another
+         * place was selected in the meantime. Collect inside
          * `repeatOnLifecycle(Lifecycle.State.STARTED)` so none is consumed while the screen is not visible. The banner
          * already announces failures (SCREENS.md §1.4), so do not announce those twice.
          */
-        val messages: Flow<WeatherMessage> = messageChannel.receiveAsFlow()
+        val messages: Flow<WeatherMessage> =
+            outcomes
+                .receiveAsFlow()
+                // By identity: coming back to the same place later is a new selection.
+                .filter { it.selection === selection.value }
+                .map { it.message }
 
         init {
             if (selection.value == null) {
@@ -109,8 +123,9 @@ class WeatherDashboardViewModel
 
         /** Fetches the selected place again. Does nothing while a refresh asked for here is running. */
         fun refresh() {
-            val place = selection.value?.place ?: return
-            if (refreshJob?.isActive == true) return
+            val selected = selection.value ?: return
+            val place = selected.place
+            if (place == null || refreshJob?.isActive == true) return
             refreshJob =
                 viewModelScope.launch {
                     val running = RefreshAttempt(place, isRunning = true)
@@ -118,9 +133,8 @@ class WeatherDashboardViewModel
                     var failure: WeatherError? = null
                     try {
                         failure = repository.refresh(place).errorOrNull()
-                        messageChannel.trySend(
-                            failure?.let(WeatherMessage::RefreshFailed) ?: WeatherMessage.ForecastUpdated,
-                        )
+                        val message = failure?.let(WeatherMessage::RefreshFailed) ?: WeatherMessage.ForecastUpdated
+                        outcomes.trySend(Outcome(selected, message))
                     } finally {
                         // Also on cancellation, so the screen is never left refreshing.
                         attempt.compareAndSet(running, RefreshAttempt(place, false, failure, clock.instant()))

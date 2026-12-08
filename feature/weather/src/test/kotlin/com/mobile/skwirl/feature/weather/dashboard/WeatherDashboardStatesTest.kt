@@ -14,6 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.time.Duration
+import java.time.Instant
 
 private val Offline = WeatherError.Network(NetworkFailureKind.OFFLINE)
 
@@ -198,6 +199,50 @@ class WeatherDashboardStatesTest {
 
             pass(harness, Duration.ofMinutes(30))
             assertEquals(BannerKind.OUT_OF_DATE, viewModel.content.bannerMessage?.kind)
+        }
+
+    @Test
+    fun `after the clock is set back an hour a later current block is not shown`() =
+        runTest(main.dispatcher) {
+            // Zagreb is UTC+2: retrieved 09:50, current block valid 11:00, clock at 11:10.
+            val retrieved = Instant.parse("2026-06-15T07:50:00Z")
+            val base = forecast(retrievedAt = retrieved, current = currentBlock(Instant.parse("2026-06-15T09:00:00Z")))
+            val hourly =
+                base.hourly.map {
+                    if (it.time == Instant.parse("2026-06-15T08:00:00Z")) hourlyEntry(it.time, temperature = 15.0) else it
+                }
+            harness.clock.setInstant(Instant.parse("2026-06-15T09:10:00Z"))
+            val viewModel = harness.viewModel()
+            observe(viewModel)
+            harness.fake.emitSnapshot(snapshot(base.copy(hourly = hourly)))
+            runCurrent()
+            assertEquals(
+                18,
+                viewModel.content.hero.conditions
+                    ?.temperature
+                    ?.degrees,
+            )
+            assertEquals(
+                "11:00",
+                viewModel.content.hero.conditions
+                    ?.validAt
+                    ?.time,
+            )
+
+            harness.clock.setInstant(Instant.parse("2026-06-15T08:09:00Z"))
+            pass(harness, Duration.ofMinutes(1))
+
+            val conditions = viewModel.content.hero.conditions
+            assertEquals(15, conditions?.temperature?.degrees)
+            assertEquals("10:00", conditions?.validAt?.time)
+            assertNull(conditions?.feelsLike)
+            // 20 minutes old: past the current block's threshold, within the one for the hourly series on screen.
+            assertEquals(AgeUi(AgeUnit.MINUTES, 20), viewModel.content.staleness.age)
+            assertEquals(StalenessLevel.NONE, viewModel.content.staleness.level)
+            assertNull(viewModel.content.bannerMessage)
+
+            pass(harness, Duration.ofMinutes(40))
+            assertEquals(StalenessLevel.FORECAST_STALE, viewModel.content.staleness.level)
         }
 
     @Test

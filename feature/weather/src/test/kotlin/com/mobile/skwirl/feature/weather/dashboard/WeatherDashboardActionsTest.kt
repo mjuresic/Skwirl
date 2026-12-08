@@ -92,7 +92,7 @@ class WeatherDashboardActionsTest {
         }
 
     @Test
-    fun `a visible banner stays while refreshing and no new one appears`() =
+    fun `a visible banner stays until the refresh settles, also over a newer forecast`() =
         runTest(main.dispatcher) {
             val viewModel = harness.viewModel()
             observe(viewModel)
@@ -104,18 +104,76 @@ class WeatherDashboardActionsTest {
             runCurrent()
             assertEquals(BannerKind.OFFLINE, viewModel.content.bannerMessage?.kind)
 
-            // A newer forecast removes it.
-            val newer = forecast(retrievedAt = Retrieved.plusSeconds(30))
-            harness.clock.advanceBy(Duration.ofSeconds(30))
+            // The cache publishes the new forecast before the refresh is over.
+            pass(harness, Duration.ofMinutes(1))
+            val newer = forecast(retrievedAt = harness.clock.instant())
             harness.fake.emitSnapshot(snapshot(newer, isRefreshing = true))
             runCurrent()
+            assertTrue(viewModel.content.isRefreshing)
+            assertEquals(BannerKind.OFFLINE, viewModel.content.bannerMessage?.kind)
+            assertEquals(
+                newer.retrievedAt,
+                viewModel.content.bannerMessage
+                    ?.retrievedAt
+                    ?.instant,
+            )
+
+            harness.fake.emitSnapshot(snapshot(newer))
+            runCurrent()
             assertNull(viewModel.content.bannerMessage)
+        }
+
+    @Test
+    fun `a banner stays while a requested refresh is still running`() =
+        runTest(main.dispatcher) {
+            val viewModel = harness.viewModel()
+            observe(viewModel)
+            harness.fake.emitSnapshot(snapshot(forecast(), lastError = Offline))
+            runCurrent()
+            viewModel.refresh()
+            runCurrent()
+
+            pass(harness, Duration.ofMinutes(1))
+            val newer = forecast(retrievedAt = harness.clock.instant())
+            harness.fake.emitSnapshot(snapshot(newer))
+            runCurrent()
+            assertEquals(BannerKind.OFFLINE, viewModel.content.bannerMessage?.kind)
+
+            response.complete(DomainResult.Success(newer))
+            runCurrent()
+            assertNull(viewModel.content.bannerMessage)
+        }
+
+    @Test
+    fun `no banner first appears while refreshing`() =
+        runTest(main.dispatcher) {
+            val viewModel = harness.viewModel()
+            observe(viewModel)
+            harness.fake.emitSnapshot(snapshot(forecast(), isRefreshing = true))
+            runCurrent()
 
             pass(harness, Duration.ofMinutes(20))
             assertNull(viewModel.content.bannerMessage)
-            harness.fake.emitSnapshot(snapshot(newer))
+
+            harness.fake.emitSnapshot(snapshot(forecast()))
             runCurrent()
             assertEquals(BannerKind.OUT_OF_DATE, viewModel.content.bannerMessage?.kind)
+        }
+
+    @Test
+    fun `a banner that left the screen does not come back during a refresh`() =
+        runTest(main.dispatcher) {
+            val viewModel = harness.viewModel()
+            observe(viewModel)
+            harness.fake.emitSnapshot(snapshot(forecast(), lastError = Offline))
+            runCurrent()
+
+            harness.fake.emitSnapshot(emptySnapshot(isRefreshing = true))
+            runCurrent()
+            harness.fake.emitSnapshot(snapshot(forecast(), isRefreshing = true))
+            runCurrent()
+
+            assertNull(viewModel.content.bannerMessage)
         }
 
     @Test
@@ -212,6 +270,62 @@ class WeatherDashboardActionsTest {
             runCurrent()
             assertEquals("Kathmandu", viewModel.content.place.name)
             assertEquals(false, viewModel.content.isRefreshing)
+        }
+
+    @Test
+    fun `an unseen outcome is not delivered after another place is selected`() =
+        runTest(main.dispatcher) {
+            val viewModel = harness.viewModel()
+            observe(viewModel)
+            viewModel.refresh()
+            runCurrent()
+            fail(ServerError)
+            runCurrent()
+
+            viewModel.selectPlace(Kathmandu)
+            runCurrent()
+
+            viewModel.messages.test {
+                runCurrent()
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun `returning to a place does not revive its old outcome`() =
+        runTest(main.dispatcher) {
+            val viewModel = harness.viewModel()
+            observe(viewModel)
+            viewModel.refresh()
+            runCurrent()
+            fail(ServerError)
+            runCurrent()
+
+            viewModel.selectPlace(Kathmandu)
+            viewModel.selectPlace(Zagreb)
+            runCurrent()
+
+            viewModel.messages.test {
+                runCurrent()
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun `an unseen outcome reaches a later collector while its place is still selected`() =
+        runTest(main.dispatcher) {
+            val viewModel = harness.viewModel()
+            observe(viewModel)
+            viewModel.refresh()
+            runCurrent()
+            fail(ServerError)
+            runCurrent()
+
+            viewModel.selectPlace(Zagreb)
+
+            viewModel.messages.test {
+                assertEquals(WeatherMessage.RefreshFailed(ServerError), awaitItem())
+            }
         }
 
     @Test

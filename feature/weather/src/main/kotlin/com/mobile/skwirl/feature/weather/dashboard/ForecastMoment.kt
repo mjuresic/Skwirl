@@ -28,8 +28,9 @@ internal data class CurrentReading(
  * A [forecast] seen at one instant, so that every section agrees on the current hour, today and freshness even when the
  * real clock moves while they are built.
  *
- * The cached current block is shown only if it is not older than the current hour; otherwise the current hour's hourly
- * entry stands in, and values it lacks stay missing. Beyond coverage nothing is presented as current.
+ * The cached current block is shown only if it is valid within the current hour; one from an earlier or a later hour
+ * (a clock that was set back) gives way to the current hour's hourly entry, and values that lacks stay missing. Beyond
+ * coverage nothing is presented as current.
  */
 internal class ForecastMoment(
     val forecast: Forecast,
@@ -45,7 +46,7 @@ internal class ForecastMoment(
     val currentHour: HourlyForecast? = forecast.currentHourForecast(clock)
 
     private val shownBlock: CurrentConditions? =
-        forecast.current?.takeIf { !freshness.isBeyondCoverage && !it.validAt.isBefore(hourStart) }
+        forecast.current?.takeIf { !freshness.isBeyondCoverage && it.validAt.hourBucketStart(zone) == hourStart }
 
     val showsCurrentBlock: Boolean = shownBlock != null
 

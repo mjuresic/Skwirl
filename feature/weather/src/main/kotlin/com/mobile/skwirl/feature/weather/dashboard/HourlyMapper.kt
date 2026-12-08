@@ -15,7 +15,7 @@ internal fun ForecastMoment.hourly(formatter: WeatherFormatter): HourlyUi {
         slots.mapIndexed { index, (time, entry) ->
             HourUi(
                 instant = time,
-                time = formatter.time(time),
+                time = formatter.hourTime(time),
                 isNow = time == hourStart,
                 startsTomorrow = index == firstTomorrow,
                 temperature = formatter.temperature(entry?.temperature),

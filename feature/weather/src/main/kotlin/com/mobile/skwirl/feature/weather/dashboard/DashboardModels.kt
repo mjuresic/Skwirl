@@ -43,7 +43,7 @@ enum class DistanceUnit {
     KILOMETRES,
 }
 
-/** [amount] is in [unit], rounded as shown: metres below 1 km, otherwise kilometres with at most one decimal. */
+/** [amount] is in [unit], rounded as shown: metres if [metres] is below 1000, else kilometres, at most one decimal. */
 @Immutable
 data class VisibilityUi(
     val metres: Double,
@@ -113,7 +113,10 @@ data class HourlyUi(
     val forecastEndsAt: TimestampUi?,
 )
 
-/** [isNow] labels the current hour "Now"; [startsTomorrow] marks the first entry after midnight. */
+/**
+ * [isNow] labels the current hour "Now"; [startsTomorrow] marks the first entry after midnight. [time] is the label to
+ * show and to speak: it carries the UTC offset when the local time occurs twice, so the two entries differ.
+ */
 @Immutable
 data class HourUi(
     val instant: Instant,

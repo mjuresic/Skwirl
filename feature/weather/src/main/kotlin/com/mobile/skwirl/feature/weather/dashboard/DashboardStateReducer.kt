@@ -28,7 +28,6 @@ internal class DashboardStateReducer {
 
     private data class ShownBanner(
         val place: Place,
-        val retrievedAt: Instant,
         val kind: BannerKind,
     )
 
@@ -42,6 +41,8 @@ internal class DashboardStateReducer {
         val isRefreshing = snapshot.isRefreshing || own?.isRunning == true
         val error = snapshot.lastError ?: own?.failureStillApplying(snapshot.forecast)
         val forecast = snapshot.forecast
+        // Without content no banner is visible, so there is none to keep.
+        if (forecast == null) shownBanner = null
         return when {
             forecast != null -> {
                 content(ForecastMoment(forecast, now), isRefreshing, error, locale)
@@ -100,11 +101,10 @@ internal class DashboardStateReducer {
         level: StalenessLevel,
     ): BannerKind? {
         val place = moment.forecast.place
-        val retrievedAt = moment.forecast.retrievedAt
         val kind =
             when {
-                // Keep what was visible for this same forecast; show nothing new until the refresh ends.
-                isRefreshing -> shownBanner?.takeIf { it.place == place && it.retrievedAt == retrievedAt }?.kind
+                // Keep what was visible, even once a newer forecast is in; show nothing new until the refresh ends.
+                isRefreshing -> shownBanner?.takeIf { it.place == place }?.kind
 
                 error?.isOffline == true -> BannerKind.OFFLINE
 
@@ -114,7 +114,7 @@ internal class DashboardStateReducer {
 
                 else -> null
             }
-        shownBanner = kind?.let { ShownBanner(place, retrievedAt, it) }
+        shownBanner = kind?.let { ShownBanner(place, it) }
         return kind
     }
 
