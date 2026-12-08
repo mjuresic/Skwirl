@@ -13,7 +13,7 @@ Single source of truth for status. Update in the same commit as each task. Statu
 
 ## Next eligible tasks (dependencies done)
 
-Now: **W-005** (repository) + T-014 (KSP flake) in progress. Then W-008 → W-009. Then: T-008 (Hilt etc., exclusive build), W-002, per `docs/PLAN.md`. Critical path to the first weather screen: T-007 → T-008, W-001 → W-002 → W-004 → W-005, D-003 → W-006 → W-007 → W-008 → W-009.
+Now: **W-005** (repository) in review; next **W-008** (dashboard state) → **W-009** (dashboard UI). Then W-008 → W-009. Then: T-008 (Hilt etc., exclusive build), W-002, per `docs/PLAN.md`. Critical path to the first weather screen: T-007 → T-008, W-001 → W-002 → W-004 → W-005, D-003 → W-006 → W-007 → W-008 → W-009.
 
 ## Environment facts (verified 2026-12-07)
 
@@ -34,7 +34,7 @@ Now: **W-005** (repository) + T-014 (KSP flake) in progress. Then W-008 → W-00
 | T-002 | claude (claude-opus-5-5, headless) | codex (gpt-6.2-astra, high) | approve, 2 doc nits fixed | writer's piped curl denied → lead re-verified versions |
 | T-012 | antigravity (gemini-4-neon-high) | codex (gpt-6.1-sol, medium) | approve, 1 nit fixed | first agy writer task |
 | T-013 | todo (backlog, when Detekt 2.x stable) | |
-| T-014 | todo | KSP incremental flake (seen twice); workaround `./gradlew clean` |
+| T-014 | done (2026-12-08) | T3: writer claude-sonnet-5-5 high (worktree): reproduced deterministically — KSP 2.3.15 leaves an empty `build/generated/ksp/<variant>/classes` dir (on KSP's own classpath under AGP built-in Kotlin) → next incremental run "Number of loaded files in snapshots differs" (google/ksp#3334, open); control KSP 2.3.14 passes. Fix: `deleteEmptyKspClassOutput()` in build-logic via `skwirl.hilt` (deletes only if empty); incremental KSP kept; ADR-0002 records removal condition. Review codex gpt-6.2-astra → approve (1 minor evidence request) → lead: gate → change :core:domain class → gate → change → gate → remove, no clean: all exit 0, 0 snapshot errors, 0 empty dirs. Fast-forwarded 0e0857c. |
 | T-004 | antigravity (gemini-4-neon high) via T3 `delegate_task` worktree | codex (gpt-6.2-astra, medium) via T3 `delegate_task` | approve, 0 findings | first native T3 pilot |
 | T-003 | antigravity (gemini-4-neon-medium) | claude (claude-opus-5-5, read-only) | approve, 2 minor + 3 nits fixed | lead split tooling/style commits |
 
@@ -141,7 +141,8 @@ Expand a range row into individual rows when its first task starts.
 
 - 2026-12-07 — Owner accepts Open-Meteo's free non-commercial tier for the interview showcase (ADR-0009); any commercial use needs a
   new owner decision + ADR. UI must show "Weather data by Open-Meteo.com" (CC BY 4.0) wherever forecast data appears.
-- 2026-12-08 — Incremental `:app` KSP snapshot failure recurred (2 worktrees) → task T-014; workaround `./gradlew clean`.
+- 2026-12-08 — KSP incremental flake fixed (T-014). Existing checkouts/worktrees created before 0e0857c may fail once more:
+  run `find . -path '*/build/generated/ksp/*/classes' -type d -empty -delete` (or `./gradlew clean`) once.
 
 - 2026-12-07/08 — Provider limits: Codex usage limit and Claude 5-hour limit both hit ~22:40–00:30, reset 01:00. Reviews were
   re-routed to the remaining provider (W-007 → Antigravity); interrupted W-004 review and W-003 writer re-dispatched after reset.
