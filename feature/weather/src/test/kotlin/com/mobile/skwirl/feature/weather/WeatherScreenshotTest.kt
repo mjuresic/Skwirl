@@ -1,0 +1,188 @@
+package com.mobile.skwirl.feature.weather
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
+import com.mobile.skwirl.feature.weather.dashboard.Retrieved
+import com.mobile.skwirl.feature.weather.dashboard.Zagreb
+import com.mobile.skwirl.feature.weather.dashboard.forecast
+import com.mobile.skwirl.feature.weather.dashboard.ui.DashboardSamples
+import com.mobile.skwirl.feature.weather.dashboard.ui.WeatherDashboard
+import com.mobile.skwirl.feature.weather.dashboard.ui.widthClass
+import com.mobile.skwirl.feature.weather.location.CurrentLocationControls
+import com.mobile.skwirl.feature.weather.location.CurrentLocationState
+import com.mobile.skwirl.feature.weather.places.SavedPlacesActions
+import com.mobile.skwirl.feature.weather.places.SavedPlacesUi
+import com.mobile.skwirl.feature.weather.places.savedRows
+import com.mobile.skwirl.feature.weather.search.ui.PlaceSearch
+import com.mobile.skwirl.feature.weather.search.ui.PlaceSearchActions
+import com.mobile.skwirl.feature.weather.search.ui.SearchSamples
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.After
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+import java.time.Clock
+import java.time.ZoneOffset
+import java.util.Locale
+import java.util.TimeZone
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "en-rUS-w1040dp-h900dp-mdpi")
+class WeatherScreenshotTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    private val directory get() = File(System.getProperty("roborazzi.output.dir")).absoluteFile
+    private val originalZone = TimeZone.getDefault()
+    private val originalLocale = Locale.getDefault()
+
+    @Before
+    fun pinEnvironment() {
+        assumeTrue(System.getProperty("roborazzi.output.dir") != null)
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+        Locale.setDefault(Locale.US)
+    }
+
+    @After
+    fun restoreEnvironment() {
+        Locale.setDefault(originalLocale)
+        TimeZone.setDefault(originalZone)
+    }
+
+    @Test
+    fun dashboard() {
+        val samples = DashboardSamples
+        val states =
+            mapOf(
+                "dashboard-content" to samples.content,
+                "dashboard-loading" to samples.loading,
+                "dashboard-error" to samples.error,
+                "dashboard-offline" to samples.offline,
+                "dashboard-expired" to samples.expiredCoverage,
+            )
+        capture(states.keys, "dashboard-content") { name, width ->
+            WeatherDashboard(states.getValue(name), {}, {}, {}, width = widthClass(width, 600.dp, 840.dp))
+        }
+    }
+
+    @Test
+    fun search() {
+        val samples = SearchSamples
+        val states =
+            mapOf(
+                "search-results" to samples.results,
+                "search-empty" to samples.empty,
+                "search-offline" to samples.offline,
+                "location-rationale" to samples.recent,
+                "location-denied" to samples.recent,
+            )
+        capture(states.keys, "search-results") { name, width ->
+            val state = states.getValue(name)
+            val location =
+                when (name) {
+                    "location-rationale" -> CurrentLocationState.RATIONALE
+                    "location-denied" -> CurrentLocationState.DENIED
+                    else -> CurrentLocationState.IDLE
+                }
+            PlaceSearch(
+                state = state,
+                query = rememberTextFieldState(state.query),
+                actions = PlaceSearchActions({}, {}, {}, {}),
+                width = widthClass(width, 600.dp, 840.dp),
+                focusField = false,
+                location = CurrentLocationControls(location, {}, {}, {}, {}, {}),
+            )
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w393dp-h852dp-mdpi")
+    fun savedPlacesSheet() {
+        val clock = Clock.fixed(Retrieved, ZoneOffset.UTC)
+        val rows = savedRows(listOf(Zagreb, SearchSamples.split), Zagreb, listOf(forecast(Zagreb), null), clock.instant(), Locale.US)
+        var dark by mutableStateOf(false)
+        rule.setContent {
+            SkwirlTheme(darkTheme = dark, reduceMotion = true) {
+                PlacesSheet(
+                    remember { MutableStateFlow(SavedPlacesUi.Content(rows)) },
+                    false,
+                    rememberPlacesHostState {},
+                    SavedPlacesActions({}, {}, { _, _ -> true }, {}, {}, {}),
+                )
+            }
+        }
+        for (theme in listOf("light", "dark")) {
+            dark = theme == "dark"
+            rule.waitForIdle()
+            rule.onNode(isDialog()).captureRoboImage(File(directory, "saved-places-sheet-$theme.png"))
+        }
+    }
+
+    private data class Frame(
+        val name: String,
+        val size: String,
+        val width: Dp,
+        val scale: Float,
+        val dark: Boolean,
+    ) {
+        val filename get() = "$name-$size-${if (dark) "dark" else "light"}.png"
+    }
+
+    private fun capture(
+        names: Set<String>,
+        largeText: String,
+        content: @Composable (String, Dp) -> Unit,
+    ) {
+        val frames =
+            buildList {
+                for (name in names) {
+                    for (dark in listOf(false, true)) {
+                        add(Frame(name, "compact", 393.dp, 1f, dark))
+                        add(Frame(name, "expanded", 1040.dp, 1f, dark))
+                        if (name == largeText) add(Frame(name, "font200", 393.dp, 2f, dark))
+                    }
+                }
+            }
+        var frame by mutableStateOf(frames.first())
+        rule.setContent {
+            key(frame) {
+                CompositionLocalProvider(LocalDensity provides Density(1f, frame.scale)) {
+                    SkwirlTheme(darkTheme = frame.dark, reduceMotion = true) {
+                        Box(Modifier.size(frame.width, 852.dp).testTag("frame")) {
+                            content(frame.name, frame.width)
+                        }
+                    }
+                }
+            }
+        }
+        for (next in frames) {
+            frame = next
+            rule.waitForIdle()
+            rule.onNodeWithTag("frame").captureRoboImage(File(directory, next.filename))
+        }
+    }
+}

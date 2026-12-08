@@ -7,6 +7,7 @@ group = "com.mobile.skwirl.buildlogic"
 dependencies {
     // compileOnly: the root build script puts these plugins on the build classpath (`apply false`), so the
     // convention plugins only compile against their APIs and never bring a second copy or version.
+    implementation(libs.roborazzi.gradle)
     compileOnly(libs.android.gradlePlugin)
     compileOnly(libs.kotlin.gradlePlugin)
     compileOnly(libs.compose.gradlePlugin)
@@ -16,6 +17,10 @@ dependencies {
 
 gradlePlugin {
     plugins {
+        register("screenshot") {
+            id = "skwirl.screenshot"
+            implementationClass = "com.mobile.skwirl.buildlogic.ScreenshotConventionPlugin"
+        }
         register("androidApplication") {
             id =
                 libs.plugins.skwirl.android.application

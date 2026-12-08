@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.skwirl.android.library)
     alias(libs.plugins.skwirl.android.compose)
     alias(libs.plugins.skwirl.hilt)
+    id("skwirl.screenshot")
 }
 
 android {

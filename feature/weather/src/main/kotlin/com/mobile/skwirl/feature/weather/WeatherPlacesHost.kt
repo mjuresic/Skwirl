@@ -126,7 +126,7 @@ fun WeatherPlacesHost(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Stable
-private class PlacesHostState(
+internal class PlacesHostState(
     val scope: CoroutineScope,
     val sheetState: SheetState,
     sheetOpen: MutableState<Boolean>,
@@ -167,7 +167,7 @@ private class PlacesHostState(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun rememberPlacesHostState(onSearch: () -> Unit): PlacesHostState {
+internal fun rememberPlacesHostState(onSearch: () -> Unit): PlacesHostState {
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val sheetOpen = rememberSaveable { mutableStateOf(false) }
@@ -258,7 +258,7 @@ private fun PlacesPane(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PlacesSheet(
+internal fun PlacesSheet(
     state: StateFlow<SavedPlacesUi>,
     offline: Boolean,
     host: PlacesHostState,

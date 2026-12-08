@@ -77,7 +77,7 @@ was completed in T-012 (verified against `services.gradle.org`, wrapper upgraded
 | UI Automator | 2.4.1 | | — |
 | Robolectric | 4.18.1 | JVM Compose tests in `:core:designsystem` (also Roborazzi later) and Room in-memory tests in `:core:data`. Runs SDK 33: the test JVM is the JDK 17 toolchain and SDK 36+ needs Java 21. Downloads its `android-all` jar from Maven Central on first run | W-006 ✅ (JVM Compose tests, native graphics); W-004 ✅ (`:core:data` Room in-memory tests) |
 | Compose UI test (`ui-test-junit4`, `ui-test-junit4-accessibility`, `ui-test-manifest`), `foundation` | BOM (1.13.1) | `enableAccessibilityChecks()` needs API 34+ **and a device**: under Robolectric ATF stops at `AndroidComposeView` and reports every check NOT_RUN | W-006 ✅ (JVM semantics tests; ATF checks 4/4 on Pixel_7_Pro AVD, Android 17) |
-| Roborazzi | 1.81.0 | screenshot tests, ADR-0004 | — |
+| Roborazzi | 1.79.0 | JVM screenshot tests and Gradle plugin, ADR-0004 | W-016 |
 | Compose Preview Screenshot Testing plugin | none stable (0.0.1-alpha16) | rejected, ADR-0004 | — |
 | ATF accessibility-test-framework | 4.1.1 (transitive) | used by `enableAccessibilityChecks()`; version comes from `ui-test-junit4-accessibility` 1.13.1, not pinned by us | W-006 ✅ (instrumented) |
 | Benchmark macro / baselineprofile plugin | 1.5.0 / 1.5.0 | | — |
@@ -198,6 +198,10 @@ The fonts must appear in the in-app open-source notices (W-018).
 - `com/google/firebase/firebase-crashlytics-gradle/maven-metadata.xml` → `3.0.8` (plugin marker `com.google.firebase.crashlytics.gradle.plugin-3.0.8.pom`, Apache-2.0).
 - `com/google/firebase/perf-plugin/maven-metadata.xml` → `2.0.2` (plugin marker `com.google.firebase.firebase-perf.gradle.plugin-2.0.2.pom`, Apache-2.0).
 - Firebase docs read (2026-12-08): `https://firebase.google.com/docs/perf-mon/disable-sdk?platform=android` (`firebase_performance_collection_enabled` vs `firebase_performance_collection_deactivated`, `instrumentationEnabled`) and `https://firebase.google.com/docs/crashlytics/android/customize-crash-reports` (`firebase_crashlytics_collection_enabled`, `setCrashlyticsCollectionEnabled`).
+
+## Roborazzi release evidence · 2026-12-08
+
+The official release history lists 1.81.0 on December 2 and 1.80.0 on November 30. The newest stable release at least 14 days old was 1.79.0, published November 12. Maven Central lists the matching plugin under Apache-2.0. [GitHub releases](https://github.com/takahirom/roborazzi/releases) · [1.79.0 release](https://github.com/takahirom/roborazzi/releases/tag/1.79.0) · [Plugin POM](https://repo.maven.apache.org/maven2/io/github/takahirom/roborazzi/roborazzi-gradle-plugin/1.79.0/roborazzi-gradle-plugin-1.79.0.pom)
 
 ## Re-verification command
 

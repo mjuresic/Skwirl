@@ -1,6 +1,6 @@
 # ADR-0004 — Screenshot testing with Roborazzi
 
-**Status:** Proposed, finalised by W-016. **Date:** 2026-12-07
+**Status:** Accepted. **Date:** 2026-12-08
 
 ## Context
 SPEC §10/§10.1 require screenshot regression via *compatible stable* tooling. Google's Compose Preview Screenshot
@@ -8,7 +8,7 @@ Testing plugin has only alpha releases (0.0.1-alpha16 on 2026-12-07). Candidates
 JVM, stable), Paparazzi 1.3.5 (layoutlib, stable).
 
 ## Decision
-Use **Roborazzi** with Robolectric Native Graphics on the JVM: runs in credential-free CI without an emulator, works
+Use **Roborazzi 1.79.0** with Robolectric Native Graphics on the JVM: runs in credential-free CI without an emulator, works
 with Compose semantics and Hilt-free composables, can capture previews. Pin fonts, locale, time zone, theme, font
 scale and disable animations in fixtures.
 
@@ -18,3 +18,19 @@ interop). Revisit if the Google plugin reaches stable.
 
 ## Consequences
 Robolectric rendering differs slightly from devices; screenshots are regression evidence, not device fidelity proof.
+
+## Recording and verification
+
+Run `./gradlew recordRoborazziDebug` after an intentional visual change. Review the PNG diff under
+`feature/weather/src/test/screenshots/`. Run `./gradlew verifyRoborazziDebug` to compare against those files.
+The root `qualityCheck` includes the Debug verification task.
+
+The 46 images use bundled fonts, API 33 Native Graphics, mdpi, US English and UTC. Dashboard and search use
+fixed presentation samples. The saved-places sheet derives row times from a fixed clock. Compact and expanded
+dashboard and search frames measure 393 × 852 and 1040 × 852 pixels. The compact dashboard content and search
+results also run at font scale 2.0. All cases use the reduced-motion theme and wait for Compose to settle.
+
+Determinism evidence (2026-12-08, lead run): after one `recordRoborazziDebug`, `verifyRoborazziDebug` passed twice in a
+row and once more with `--rerun-tasks`; replacing one golden with another image made verification fail (exit 1), so
+the gate catches regressions. The first recording attempt hit a transient `java.io.EOFException` from the unit-test
+JVM and passed on retry.
