@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.text.Normalizer
+import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 
 internal const val SEARCH_QUERY_KEY = "weather.search.query"
@@ -48,29 +49,34 @@ private sealed interface SearchTrigger {
 }
 
 private sealed interface SearchPhase {
-    data object Idle : SearchPhase
+    /** Normalized query that owns this phase, or `null` for [Idle]. */
+    val query: String?
+
+    data object Idle : SearchPhase {
+        override val query: String? = null
+    }
 
     data class Loading(
-        val query: String,
+        override val query: String,
         val previousResults: List<PlaceSearchItemUi>,
     ) : SearchPhase
 
     data class Results(
-        val query: String,
+        override val query: String,
         val items: List<PlaceSearchItemUi>,
     ) : SearchPhase
 
     data class Empty(
-        val query: String,
+        override val query: String,
     ) : SearchPhase
 
     data class Offline(
-        val query: String,
+        override val query: String,
         val error: WeatherError.Network,
     ) : SearchPhase
 
     data class Error(
-        val query: String,
+        override val query: String,
         val error: WeatherError,
     ) : SearchPhase
 }
@@ -97,8 +103,15 @@ class PlaceSearchViewModel
         @PresentationDispatcher presentationDispatcher: CoroutineDispatcher,
     ) : ViewModel() {
         private val initialQuery: String = savedState.get<String>(SEARCH_QUERY_KEY).orEmpty()
+        private val initialTriggerValue: SearchTrigger = initialTrigger(initialQuery)
         private val rawQuery = MutableStateFlow(initialQuery)
-        private val searchTrigger = MutableStateFlow(initialTrigger(initialQuery))
+        private val searchTrigger = MutableStateFlow(initialTriggerValue)
+
+        /**
+         * Synchronously tracks the accepted pending or in-flight search trigger so repeated [retry] calls cannot
+         * cancel and restart an attempt before [uiState] publishes [PlaceSearchContent.Loading].
+         */
+        private val inFlightTrigger = AtomicReference(initialTriggerValue as? SearchTrigger.Search)
 
         // Written only sequentially inside the presentation-dispatcher flatMapLatest pipeline.
         private var lastSettled: SearchPhase = SearchPhase.Idle
@@ -133,17 +146,16 @@ class PlaceSearchViewModel
             savedState[SEARCH_QUERY_KEY] = query
             rawQuery.value = query
             val normalized = normalizeQuery(query)
-            searchTrigger.value =
-                if (normalized.isSearchable()) {
-                    val current = searchTrigger.value
-                    if (current is SearchTrigger.Search && current.normalizedQuery == normalized) {
-                        current
-                    } else {
-                        SearchTrigger.Search(normalizedQuery = normalized, attempt = 0, debounced = true)
-                    }
-                } else {
-                    SearchTrigger.BelowMinLength
-                }
+            if (normalized.isSearchable()) {
+                val current = searchTrigger.value
+                if (current is SearchTrigger.Search && current.normalizedQuery == normalized) return
+                val next = SearchTrigger.Search(normalizedQuery = normalized, attempt = 0, debounced = true)
+                inFlightTrigger.set(next)
+                searchTrigger.value = next
+            } else {
+                inFlightTrigger.set(null)
+                searchTrigger.value = SearchTrigger.BelowMinLength
+            }
         }
 
         /** Clears the search field and cancels any pending or in-flight search immediately. */
@@ -151,23 +163,23 @@ class PlaceSearchViewModel
             onQueryChanged("")
         }
 
-        /** Re-runs the current searchable query immediately. No-op when below minimum length or already loading. */
+        /** Re-runs the current searchable query immediately. No-op when below minimum length or already in flight. */
         fun retry() {
             val normalized = normalizeQuery(rawQuery.value)
             if (!normalized.isSearchable()) return
-            val currentContent = uiState.value.content
-            if (currentContent is PlaceSearchContent.Loading && currentContent.query == normalized) return
             val nextAttempt =
                 when (val current = searchTrigger.value) {
                     is SearchTrigger.Search -> current.attempt + 1
                     is SearchTrigger.BelowMinLength -> 1
                 }
-            searchTrigger.value =
+            val next =
                 SearchTrigger.Search(
                     normalizedQuery = normalized,
                     attempt = nextAttempt,
                     debounced = false,
                 )
+            if (!inFlightTrigger.compareAndSet(null, next)) return
+            searchTrigger.value = next
         }
 
         /** Records [place] in recent searches and emits [PlaceSearchEvent.PlaceSelected] on [events]. */
@@ -196,6 +208,7 @@ class PlaceSearchViewModel
 
                     is SearchTrigger.Search -> {
                         if (trigger == settledTrigger) {
+                            inFlightTrigger.compareAndSet(trigger, null)
                             flowOf(lastSettled)
                         } else {
                             searchFor(trigger)
@@ -206,10 +219,6 @@ class PlaceSearchViewModel
 
         private fun searchFor(trigger: SearchTrigger.Search): Flow<SearchPhase> =
             flow {
-                if (trigger.debounced) {
-                    emit(lastSettled)
-                    delay(DEBOUNCE_MILLIS)
-                }
                 val previousResults = (lastSettled as? SearchPhase.Results)?.items.orEmpty()
                 emit(
                     SearchPhase.Loading(
@@ -217,10 +226,14 @@ class PlaceSearchViewModel
                         previousResults = previousResults,
                     ),
                 )
+                if (trigger.debounced) {
+                    delay(DEBOUNCE_MILLIS)
+                }
                 val settled = executeSearch(trigger.normalizedQuery)
                 currentCoroutineContext().ensureActive()
                 lastSettled = settled
                 settledTrigger = trigger
+                inFlightTrigger.compareAndSet(trigger, null)
                 emit(settled)
             }
 
@@ -264,18 +277,20 @@ private fun reduceSearchState(
     phase: SearchPhase,
     recentItems: List<PlaceSearchItemUi>,
 ): PlaceSearchUiState {
+    val normalized = normalizeQuery(query)
     val content =
-        if (!normalizeQuery(query).isSearchable()) {
+        if (!normalized.isSearchable()) {
             idleOrRecent(recentItems)
+        } else if (phase.query == normalized) {
+            phase.toContent(recentItems)
         } else {
-            when (phase) {
-                is SearchPhase.Idle -> idleOrRecent(recentItems)
-                is SearchPhase.Loading -> PlaceSearchContent.Loading(phase.query, phase.previousResults)
-                is SearchPhase.Results -> PlaceSearchContent.Results(phase.query, phase.items)
-                is SearchPhase.Empty -> PlaceSearchContent.Empty(phase.query)
-                is SearchPhase.Offline -> PlaceSearchContent.Offline(phase.query, phase.error)
-                is SearchPhase.Error -> PlaceSearchContent.Error(phase.query, phase.error)
-            }
+            val previousResults =
+                when (phase) {
+                    is SearchPhase.Results -> phase.items
+                    is SearchPhase.Loading -> phase.previousResults
+                    else -> emptyList()
+                }
+            PlaceSearchContent.Loading(query = normalized, previousResults = previousResults)
         }
     return PlaceSearchUiState(
         query = query,
@@ -283,6 +298,16 @@ private fun reduceSearchState(
         recentSearches = recentItems,
     )
 }
+
+private fun SearchPhase.toContent(recentItems: List<PlaceSearchItemUi>): PlaceSearchContent =
+    when (this) {
+        is SearchPhase.Idle -> idleOrRecent(recentItems)
+        is SearchPhase.Loading -> PlaceSearchContent.Loading(query, previousResults)
+        is SearchPhase.Results -> PlaceSearchContent.Results(query, items)
+        is SearchPhase.Empty -> PlaceSearchContent.Empty(query)
+        is SearchPhase.Offline -> PlaceSearchContent.Offline(query, error)
+        is SearchPhase.Error -> PlaceSearchContent.Error(query, error)
+    }
 
 private fun idleOrRecent(recentItems: List<PlaceSearchItemUi>): PlaceSearchContent =
     if (recentItems.isEmpty()) PlaceSearchContent.Idle else PlaceSearchContent.Recent(recentItems)

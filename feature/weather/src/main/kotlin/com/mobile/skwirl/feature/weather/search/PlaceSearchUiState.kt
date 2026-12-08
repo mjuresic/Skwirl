@@ -5,6 +5,10 @@ import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.weather.WeatherError
 
 private const val LABEL_SEPARATOR = " · "
+private const val KEY_FIELD_SEPARATOR = ';'
+private const val KEY_LENGTH_SEPARATOR = ':'
+private const val KEY_NULL_TOKEN = "-"
+private const val KEY_DUPLICATE_SEPARATOR = '#'
 
 /**
  * Snapshot of the city search screen (docs/design/SCREENS.md §2).
@@ -38,7 +42,7 @@ sealed interface PlaceSearchContent {
     ) : PlaceSearchContent
 
     /**
-     * A search for [query] (trimmed, NFC-normalized) is in flight.
+     * A search for [query] (trimmed, NFC-normalized) is pending debounce or in flight.
      *
      * [previousResults] carries the last settled results for the current search session so the UI can keep them on
      * screen beneath a progress indicator until replaced (SCREENS.md §2).
@@ -88,7 +92,8 @@ sealed interface PlaceSearchContent {
 /**
  * Presentation row for a place in search results or recent searches.
  *
- * [id] is unique within its list even when two results carry identical [name], [region], and [country] labels.
+ * [id] is a stable, collision-free key derived from place identity (name, region, country, time zone, and coordinates)
+ * so reordering results preserves row identity even when two items share identical labels.
  * [disambiguationLabel] joins non-blank [region] and [country] with `" · "`, or is `null` when neither is present.
  */
 @Immutable
@@ -113,28 +118,55 @@ sealed interface PlaceSearchEvent {
     ) : PlaceSearchEvent
 }
 
-private data class PlaceLabelKey(
-    val name: String,
-    val region: String?,
-    val country: String?,
-    val timeZoneId: String,
-)
-
 internal fun List<Place>.toSearchItems(): List<PlaceSearchItemUi> {
-    val occurrences = HashMap<PlaceLabelKey, Int>(size)
+    val occurrences = HashMap<String, Int>(size)
     return map { place ->
         val region = place.region?.trim()?.takeIf { it.isNotEmpty() }
         val country = place.country?.trim()?.takeIf { it.isNotEmpty() }
-        val key = PlaceLabelKey(place.name, region, country, place.timeZone.id)
-        val index = occurrences.getOrDefault(key, 0)
-        occurrences[key] = index + 1
+        val baseKey = encodePlaceKey(place, region, country)
+        val duplicateIndex = occurrences.getOrDefault(baseKey, 0)
+        occurrences[baseKey] = duplicateIndex + 1
+        val id = if (duplicateIndex == 0) baseKey else "$baseKey$KEY_DUPLICATE_SEPARATOR$duplicateIndex"
         PlaceSearchItemUi(
-            id = "${place.name}|${region.orEmpty()}|${country.orEmpty()}|${place.timeZone.id}|$index",
+            id = id,
             place = place,
             name = place.name,
             region = region,
             country = country,
             disambiguationLabel = listOfNotNull(region, country).joinToString(LABEL_SEPARATOR).takeIf { it.isNotEmpty() },
         )
+    }
+}
+
+/**
+ * Length-prefixed encoding of place identity fields + canonical IEEE-754 coordinate bit patterns (Coordinates already
+ * normalizes `-0.0` to `+0.0`). Injective for arbitrary strings containing any delimiter characters.
+ */
+private fun encodePlaceKey(
+    place: Place,
+    region: String?,
+    country: String?,
+): String =
+    buildString {
+        appendEncodedField(place.name)
+        append(KEY_FIELD_SEPARATOR)
+        appendEncodedField(region)
+        append(KEY_FIELD_SEPARATOR)
+        appendEncodedField(country)
+        append(KEY_FIELD_SEPARATOR)
+        appendEncodedField(place.timeZone.id)
+        append(KEY_FIELD_SEPARATOR)
+        append(place.coordinates.latitude.toRawBits())
+        append(KEY_FIELD_SEPARATOR)
+        append(place.coordinates.longitude.toRawBits())
+    }
+
+private fun StringBuilder.appendEncodedField(value: String?) {
+    if (value == null) {
+        append(KEY_NULL_TOKEN)
+    } else {
+        append(value.length)
+        append(KEY_LENGTH_SEPARATOR)
+        append(value)
     }
 }

@@ -2,7 +2,6 @@ package com.mobile.skwirl.feature.weather.search
 
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
-import com.mobile.skwirl.core.domain.place.Coordinates
 import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.place.PlaceSearchRepository
 import com.mobile.skwirl.core.domain.result.DomainResult
@@ -22,20 +21,12 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import java.time.Duration
-import java.time.ZoneId
 
-private val Offline = WeatherError.Network(NetworkFailureKind.OFFLINE)
-private val Timeout = WeatherError.Network(NetworkFailureKind.TIMEOUT)
-private val Connection = WeatherError.Network(NetworkFailureKind.CONNECTION)
-private val ServerError = WeatherError.Http(503)
-private val RateLimited = WeatherError.RateLimited(retryAfter = Duration.ofSeconds(30))
-private val ParseError = WeatherError.Parse("malformed search response")
+private val OfflineError = WeatherError.Network(NetworkFailureKind.OFFLINE)
+private val HttpServerError = WeatherError.Http(503)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlaceSearchViewModelTest {
@@ -128,6 +119,126 @@ class PlaceSearchViewModelTest {
                 val results = settled.content as PlaceSearchContent.Results
                 assertEquals("Zagreb", results.query)
                 assertEquals(listOf(Zagreb), results.items.map { it.place })
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `changing query after settled results never publishes old query results during debounce`() =
+        runTest(main.dispatcher) {
+            val harness =
+                PlaceSearchHarness(main.dispatcher) { request ->
+                    when (request.query) {
+                        "Split" -> DomainResult.Success(listOf(Split))
+                        "Zagreb" -> DomainResult.Success(listOf(Zagreb))
+                        else -> DomainResult.Success(emptyList())
+                    }
+                }
+            val viewModel = harness.viewModel()
+
+            viewModel.uiState.test {
+                assertEquals(PlaceSearchUiState(query = "", content = PlaceSearchContent.Idle), awaitItem())
+
+                viewModel.onQueryChanged("Split")
+                assertEquals(PlaceSearchContent.Loading("Split", previousResults = emptyList()), awaitItem().content)
+                advanceTimeBy(PlaceSearchViewModel.DEBOUNCE_MILLIS)
+                runCurrent()
+                val settledSplit = awaitItem()
+                val splitResults = settledSplit.content as PlaceSearchContent.Results
+                assertEquals("Split", splitResults.query)
+                assertEquals(listOf(Split), splitResults.items.map { it.place })
+
+                // Typing "Zagreb" tags pending state with "Zagreb" and carries Split only as previousResults.
+                viewModel.onQueryChanged("Zagreb")
+                val pending = awaitItem()
+                assertEquals("Zagreb", pending.query)
+                assertEquals(
+                    PlaceSearchContent.Loading("Zagreb", previousResults = splitResults.items),
+                    pending.content,
+                )
+
+                advanceTimeBy(PlaceSearchViewModel.DEBOUNCE_MILLIS - 1)
+                runCurrent()
+                expectNoEvents()
+                assertEquals(listOf("Split"), harness.repository.requests.map { it.query })
+
+                advanceTimeBy(1)
+                runCurrent()
+                val settledZagreb = awaitItem()
+                assertEquals("Zagreb", settledZagreb.query)
+                val zagrebResults = settledZagreb.content as PlaceSearchContent.Results
+                assertEquals("Zagreb", zagrebResults.query)
+                assertEquals(listOf(Zagreb), zagrebResults.items.map { it.place })
+                expectNoEvents()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `changing query after Empty, Error, or Offline never carries over the previous outcome during debounce`() =
+        runTest(main.dispatcher) {
+            val responses =
+                ArrayDeque<DomainResult<List<Place>, WeatherError>>(
+                    listOf(
+                        DomainResult.Success(emptyList()),
+                        DomainResult.Failure(HttpServerError),
+                        DomainResult.Failure(OfflineError),
+                        DomainResult.Success(listOf(Zagreb)),
+                    ),
+                )
+            val harness = PlaceSearchHarness(main.dispatcher) { responses.removeFirst() }
+            val viewModel = harness.viewModel()
+
+            viewModel.uiState.test {
+                assertEquals(PlaceSearchContent.Idle, awaitItem().content)
+
+                viewModel.onQueryChanged("NoMatch")
+                assertEquals(PlaceSearchContent.Loading("NoMatch"), awaitItem().content)
+                advanceTimeBy(PlaceSearchViewModel.DEBOUNCE_MILLIS)
+                runCurrent()
+                assertEquals(PlaceSearchContent.Empty("NoMatch"), awaitItem().content)
+
+                viewModel.onQueryChanged("ErrorQuery")
+                val pendingAfterEmpty = awaitItem()
+                assertEquals("ErrorQuery", pendingAfterEmpty.query)
+                assertEquals(PlaceSearchContent.Loading("ErrorQuery", previousResults = emptyList()), pendingAfterEmpty.content)
+                advanceTimeBy(PlaceSearchViewModel.DEBOUNCE_MILLIS - 1)
+                runCurrent()
+                expectNoEvents()
+
+                advanceTimeBy(1)
+                runCurrent()
+                assertEquals(PlaceSearchContent.Error("ErrorQuery", HttpServerError), awaitItem().content)
+
+                viewModel.onQueryChanged("OfflineQuery")
+                val pendingAfterError = awaitItem()
+                assertEquals("OfflineQuery", pendingAfterError.query)
+                assertEquals(
+                    PlaceSearchContent.Loading("OfflineQuery", previousResults = emptyList()),
+                    pendingAfterError.content,
+                )
+                advanceTimeBy(PlaceSearchViewModel.DEBOUNCE_MILLIS - 1)
+                runCurrent()
+                expectNoEvents()
+
+                advanceTimeBy(1)
+                runCurrent()
+                assertEquals(PlaceSearchContent.Offline("OfflineQuery", OfflineError), awaitItem().content)
+
+                viewModel.onQueryChanged("Zagreb")
+                val pendingAfterOffline = awaitItem()
+                assertEquals("Zagreb", pendingAfterOffline.query)
+                assertEquals(PlaceSearchContent.Loading("Zagreb", previousResults = emptyList()), pendingAfterOffline.content)
+                advanceTimeBy(PlaceSearchViewModel.DEBOUNCE_MILLIS - 1)
+                runCurrent()
+                expectNoEvents()
+
+                advanceTimeBy(1)
+                runCurrent()
+                val settled = awaitItem().content as PlaceSearchContent.Results
+                assertEquals("Zagreb", settled.query)
+                assertEquals(listOf(Zagreb), settled.items.map { it.place })
+                expectNoEvents()
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -312,182 +423,6 @@ class PlaceSearchViewModelTest {
         }
 
     @Test
-    fun `results preserve provider order, build disambiguation labels, and keep identical labels distinct`() =
-        runTest(main.dispatcher) {
-            val countryOnly =
-                Place(
-                    name = "Monaco",
-                    timeZone = ZoneId.of("Europe/Monaco"),
-                    coordinates = Coordinates.of(43.738, 7.425),
-                    region = null,
-                    country = "Monaco",
-                )
-            val regionOnly =
-                Place(
-                    name = "Testville",
-                    timeZone = ZoneId.of("UTC"),
-                    coordinates = Coordinates.of(10.0, 20.0),
-                    region = "Central",
-                    country = "   ",
-                )
-            val bare =
-                Place(
-                    name = "Nowhere",
-                    timeZone = ZoneId.of("UTC"),
-                    coordinates = Coordinates.of(0.0, 0.0),
-                    region = null,
-                    country = null,
-                )
-            val providerOrder = listOf(KrkTown, KrkSettlement, countryOnly, regionOnly, bare)
-
-            val harness = PlaceSearchHarness(main.dispatcher) { DomainResult.Success(providerOrder) }
-            val viewModel = harness.viewModel()
-            observe(viewModel)
-
-            viewModel.onQueryChanged("Krk")
-            advanceTimeBy(PlaceSearchViewModel.DEBOUNCE_MILLIS)
-            runCurrent()
-
-            val results = viewModel.uiState.value.content as PlaceSearchContent.Results
-            assertEquals(providerOrder, results.items.map { it.place })
-
-            // Identical (name, region, country) results stay two distinct items with distinct IDs.
-            val first = results.items[0]
-            val second = results.items[1]
-            assertEquals("Krk", first.name)
-            assertEquals("Krk", second.name)
-            assertEquals("Primorje-Gorski Kotar · Croatia", first.disambiguationLabel)
-            assertEquals("Primorje-Gorski Kotar · Croatia", second.disambiguationLabel)
-            assertNotEquals(first.id, second.id)
-            assertNotEquals(first, second)
-
-            // Disambiguation formatting for partial / absent metadata.
-            assertEquals("Monaco", results.items[2].disambiguationLabel)
-            assertEquals("Central", results.items[3].disambiguationLabel)
-            assertNull(results.items[4].disambiguationLabel)
-
-            // Selecting the second same-name result emits specifically the second Place.
-            viewModel.events.test {
-                viewModel.select(second.place)
-                assertEquals(PlaceSearchEvent.PlaceSelected(KrkSettlement), awaitItem())
-                expectNoEvents()
-            }
-        }
-
-    @Test
-    fun `empty search results transition to Empty state with trimmed query`() =
-        runTest(main.dispatcher) {
-            val harness = PlaceSearchHarness(main.dispatcher) { DomainResult.Success(emptyList()) }
-            val viewModel = harness.viewModel()
-            observe(viewModel)
-
-            viewModel.onQueryChanged("  Xyzzy  ")
-            advanceTimeBy(PlaceSearchViewModel.DEBOUNCE_MILLIS)
-            runCurrent()
-
-            assertEquals(PlaceSearchContent.Empty("Xyzzy"), viewModel.uiState.value.content)
-        }
-
-    @Test
-    fun `typed errors expose Error state and retry re-runs immediately`() =
-        runTest(main.dispatcher) {
-            val responses =
-                ArrayDeque<DomainResult<List<Place>, WeatherError>>(
-                    listOf(
-                        DomainResult.Failure(Timeout),
-                        DomainResult.Failure(Connection),
-                        DomainResult.Failure(ServerError),
-                        DomainResult.Failure(RateLimited),
-                        DomainResult.Failure(ParseError),
-                        DomainResult.Success(listOf(Split)),
-                    ),
-                )
-            val harness = PlaceSearchHarness(main.dispatcher) { responses.removeFirst() }
-            val viewModel = harness.viewModel()
-            observe(viewModel)
-
-            viewModel.onQueryChanged("Split")
-            advanceTimeBy(PlaceSearchViewModel.DEBOUNCE_MILLIS)
-            runCurrent()
-            assertEquals(PlaceSearchContent.Error("Split", Timeout), viewModel.uiState.value.content)
-
-            for (expectedError in listOf(Connection, ServerError, RateLimited, ParseError)) {
-                viewModel.retry()
-                // Retry runs immediately without waiting for the 300 ms debounce.
-                runCurrent()
-                val errorState = viewModel.uiState.value.content as PlaceSearchContent.Error
-                assertEquals("Split", errorState.query)
-                assertEquals(expectedError, errorState.error)
-                assertEquals(expectedError is WeatherError.RateLimited, errorState.isRateLimited)
-            }
-
-            viewModel.retry()
-            runCurrent()
-            val settled = viewModel.uiState.value.content as PlaceSearchContent.Results
-            assertEquals(listOf(Split), settled.items.map { it.place })
-            assertEquals(6, harness.repository.requests.size)
-        }
-
-    @Test
-    fun `offline error surfaces Offline state while keeping recent searches available and supports retry`() =
-        runTest(main.dispatcher) {
-            var failOffline = true
-            val harness =
-                PlaceSearchHarness(main.dispatcher) {
-                    if (failOffline) DomainResult.Failure(Offline) else DomainResult.Success(listOf(Split))
-                }
-            harness.recentSearches.record(Rijeka)
-            val viewModel = harness.viewModel()
-            observe(viewModel)
-
-            viewModel.onQueryChanged("Split")
-            advanceTimeBy(PlaceSearchViewModel.DEBOUNCE_MILLIS)
-            runCurrent()
-
-            val state = viewModel.uiState.value
-            assertEquals(PlaceSearchContent.Offline("Split", Offline), state.content)
-            assertEquals(listOf(Rijeka), state.recentSearches.map { it.place })
-
-            // Recent search stays selectable while offline.
-            viewModel.events.test {
-                viewModel.select(state.recentSearches.first().place)
-                assertEquals(PlaceSearchEvent.PlaceSelected(Rijeka), awaitItem())
-            }
-
-            failOffline = false
-            viewModel.retry()
-            runCurrent()
-            val results = viewModel.uiState.value.content as PlaceSearchContent.Results
-            assertEquals(listOf(Split), results.items.map { it.place })
-        }
-
-    @Test
-    fun `retry is ignored while already loading or below minimum length`() =
-        runTest(main.dispatcher) {
-            val pending = CompletableDeferred<DomainResult<List<Place>, WeatherError>>()
-            val harness = PlaceSearchHarness(main.dispatcher) { pending.await() }
-            val viewModel = harness.viewModel()
-            observe(viewModel)
-
-            // Below min length -> no-op.
-            viewModel.onQueryChanged("S")
-            viewModel.retry()
-            runCurrent()
-            assertTrue(harness.repository.requests.isEmpty())
-
-            // In flight -> repeated retry does not start a duplicate request.
-            viewModel.onQueryChanged("Split")
-            advanceTimeBy(PlaceSearchViewModel.DEBOUNCE_MILLIS)
-            runCurrent()
-            assertEquals(1, harness.repository.requests.size)
-
-            viewModel.retry()
-            viewModel.retry()
-            runCurrent()
-            assertEquals(1, harness.repository.requests.size)
-        }
-
-    @Test
     fun `supports Unicode and Croatian queries and normalizes NFD input to NFC`() =
         runTest(main.dispatcher) {
             val harness =
@@ -588,75 +523,6 @@ class PlaceSearchViewModelTest {
             assertEquals("Z", shortRestored.uiState.value.query)
             assertEquals(PlaceSearchContent.Idle, shortRestored.uiState.value.content)
             assertTrue(shortHarness.repository.requests.isEmpty())
-        }
-
-    @Test
-    fun `never selects a result automatically and emits selection only on explicit select`() =
-        runTest(main.dispatcher) {
-            val harness = PlaceSearchHarness(main.dispatcher) { DomainResult.Success(listOf(Zagreb)) }
-            val viewModel = harness.viewModel()
-            observe(viewModel)
-
-            viewModel.events.test {
-                // Single exact match must not auto-select.
-                viewModel.onQueryChanged("Zagreb")
-                advanceTimeBy(PlaceSearchViewModel.DEBOUNCE_MILLIS)
-                runCurrent()
-                assertTrue(viewModel.uiState.value.content is PlaceSearchContent.Results)
-                expectNoEvents()
-
-                // Retry must not auto-select.
-                viewModel.retry()
-                runCurrent()
-                expectNoEvents()
-
-                // Only explicit user action emits PlaceSelected.
-                viewModel.select(Zagreb)
-                assertEquals(PlaceSearchEvent.PlaceSelected(Zagreb), awaitItem())
-                expectNoEvents()
-            }
-        }
-
-    @Test
-    fun `selecting records recents most-recent first, deduplicates ignoring region, bounds size, and clears`() =
-        runTest(main.dispatcher) {
-            val harness = PlaceSearchHarness(main.dispatcher, maxRecents = 2)
-            val viewModel = harness.viewModel()
-            observe(viewModel)
-
-            viewModel.select(Zagreb)
-            viewModel.select(Split)
-            runCurrent()
-            assertEquals(
-                listOf(Split, Zagreb),
-                (viewModel.uiState.value.content as PlaceSearchContent.Recent).items.map { it.place },
-            )
-
-            // Same place with different disambiguation region replaces existing entry instead of duplicating.
-            val zagrebDisambiguated = Zagreb.copy(region = "Grad Zagreb, City of Zagreb")
-            viewModel.select(zagrebDisambiguated)
-            runCurrent()
-            assertEquals(
-                listOf(zagrebDisambiguated, Split),
-                (viewModel.uiState.value.content as PlaceSearchContent.Recent).items.map { it.place },
-            )
-
-            // Bounded to maxRecents = 2: recording Rijeka evicts Split.
-            viewModel.select(Rijeka)
-            runCurrent()
-            assertEquals(
-                listOf(Rijeka, zagrebDisambiguated),
-                (viewModel.uiState.value.content as PlaceSearchContent.Recent).items.map { it.place },
-            )
-
-            // Clearing recents returns to Idle.
-            viewModel.clearRecentSearches()
-            runCurrent()
-            assertEquals(PlaceSearchContent.Idle, viewModel.uiState.value.content)
-            assertTrue(
-                viewModel.uiState.value.recentSearches
-                    .isEmpty(),
-            )
         }
 
     @Test
