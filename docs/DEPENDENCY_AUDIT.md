@@ -170,6 +170,19 @@ documents the implicit loopback cleartext allowance on API 37+.
 Runtime check: `minifiedSmoke` build type (README, "Build variants"), passed on an API 37 emulator. With Retrofit's
 rules ignored, the same check crashed with `ClassCastException`.
 
+## Bundled fonts (W-021, not Gradle dependencies)
+
+Two font assets, no catalog entry. Full provenance, SHA-256 and the reproducible subset command:
+`core/designsystem/fonts/README.md` (script `core/designsystem/fonts/subset-fonts.sh`).
+
+| Asset | Source (`google/fonts` commit `1179807583d55291a13604e30b6affd988d08bb4`, `main` on 2026-12-08) | Licence | Shipped | Verified in |
+|---|---|---|---|---|
+| `skwirl_fraunces.ttf` | `ofl/fraunces/Fraunces[SOFT,WONK,opsz,wght].ttf`, 360,440 B; instanced to wght 300–600, opsz 20–144, SOFT 50–100, WONK 0; subset latin + latin-ext | SIL OFL 1.1 (`OFL.txt`, no Reserved Font Name; `METADATA.pb` license "OFL") | 231,908 B | W-021 ✅ (variation axes render in Robolectric native graphics, API 33; not yet seen on a device) |
+| `skwirl_inter.ttf` | `ofl/inter/Inter[opsz,wght].ttf`, 876,576 B; instanced to wght 400–600, opsz 14; subset latin + latin-ext, all layout features (`tnum`) | SIL OFL 1.1 (as above) | 154,864 B | W-021 ✅ (as above) |
+
+Build tool used only to make the files (not shipped, not in Gradle): fontTools 4.56.0 from PyPI in a throwaway venv.
+The fonts must appear in the in-app open-source notices (W-018).
+
 ## Firebase (P0 observability, ADR-0006)
 
 | Artifact | Latest stable | Verified in |
