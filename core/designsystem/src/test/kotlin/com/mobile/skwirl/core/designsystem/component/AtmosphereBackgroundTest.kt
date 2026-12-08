@@ -158,6 +158,30 @@ class AtmosphereBackgroundTest {
     }
 
     @Test
+    fun anArrivalWithoutAGlowStillCountsSoReturningSettlesAgain() {
+        var place by mutableStateOf<Any?>("split")
+        var sky by mutableStateOf(colors(Atmosphere.CLEAR))
+        val state = AtmosphereMotionState(sky)
+        rule.mainClock.autoAdvance = false
+        setAtmosphere(state, reduceMotion = false, colors = { sky }, arrivalKey = { place })
+        rule.mainClock.advanceTimeBy(4_500)
+        assertEquals(1f, state.settle.value)
+
+        // A cloudy place has no glow, but it is still an arrival.
+        place = "zagreb"
+        sky = colors(Atmosphere.CLOUDY)
+        Snapshot.sendApplyNotifications()
+        rule.mainClock.advanceTimeBy(1_000)
+
+        // Back to the clear place: a new arrival again, so its glow settles from the start.
+        place = "split"
+        sky = colors(Atmosphere.CLEAR)
+        Snapshot.sendApplyNotifications()
+        rule.mainClock.advanceTimeBy(1_000)
+        assertTrue("settle ${state.settle.value}", state.settle.value in 0.1f..0.4f)
+    }
+
+    @Test
     fun anInterruptedSettleOfTheSameArrivalContinuesWhereItWas() {
         var sky by mutableStateOf(colors(Atmosphere.CLEAR))
         val state = AtmosphereMotionState(sky)

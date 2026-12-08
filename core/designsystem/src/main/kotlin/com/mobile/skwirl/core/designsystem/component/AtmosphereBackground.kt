@@ -115,16 +115,24 @@ internal class AtmosphereMotionState(
         arrivalKey: Any?,
         motion: SkwirlMotion,
     ) {
-        if (arrivalKey != arrival) {
-            arrival = arrivalKey
-            settle.snapTo(0f)
-        }
+        noteArrival(arrivalKey)
         if (motion.reduced) {
             settle.snapTo(1f)
             return
         }
         val remaining = ((1f - settle.value) * motion.settleMillis).roundToInt()
         if (remaining > 0) settle.animateTo(1f, tween(durationMillis = remaining, easing = LinearEasing))
+    }
+
+    /**
+     * Records [arrivalKey] whether or not a glow is visible, so an arrival without a glow (cloudy, off screen) still counts:
+     * returning to an earlier place afterwards settles its glow again.
+     */
+    suspend fun noteArrival(arrivalKey: Any?) {
+        if (arrivalKey != arrival) {
+            arrival = arrivalKey
+            settle.snapTo(0f)
+        }
     }
 
     private object NoPalette
@@ -179,6 +187,8 @@ internal fun AtmosphereBackground(
     LaunchedEffect(colors, motion.reduced) { state.crossfadeTo(colors, motion) }
     // The settle waits for a glow: a loading or unknown sky first does not use up the arrival.
     val hasGlow = colors.glow != null
+    // Every arrival is recorded, even without a glow or while off screen; only playback waits for a visible glow.
+    LaunchedEffect(arrivalKey) { state.noteArrival(arrivalKey) }
     LaunchedEffect(arrivalKey, hasGlow, visible, motion.reduced) {
         if (hasGlow && visible) state.runSettle(arrivalKey, motion)
     }
