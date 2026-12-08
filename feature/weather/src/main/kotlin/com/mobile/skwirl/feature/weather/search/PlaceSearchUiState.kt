@@ -92,9 +92,10 @@ sealed interface PlaceSearchContent {
 /**
  * Presentation row for a place in search results or recent searches.
  *
- * [id] is a stable, collision-free key derived from place identity (name, region, country, time zone, and coordinates)
- * so reordering results preserves row identity even when two items share identical labels.
- * [disambiguationLabel] joins non-blank [region] and [country] with `" · "`, or is `null` when neither is present.
+ * [id] is a stable, collision-free key derived from raw place identity (name, region, country, time zone, and
+ * coordinates) so reordering results preserves row identity even when two items share identical display labels.
+ * [disambiguationLabel] joins trimmed non-blank [region] and [country] with `" · "`, or is `null` when neither is
+ * present.
  */
 @Immutable
 data class PlaceSearchItemUi(
@@ -121,38 +122,38 @@ sealed interface PlaceSearchEvent {
 internal fun List<Place>.toSearchItems(): List<PlaceSearchItemUi> {
     val occurrences = HashMap<String, Int>(size)
     return map { place ->
-        val region = place.region?.trim()?.takeIf { it.isNotEmpty() }
-        val country = place.country?.trim()?.takeIf { it.isNotEmpty() }
-        val baseKey = encodePlaceKey(place, region, country)
+        val baseKey = encodePlaceKey(place)
         val duplicateIndex = occurrences.getOrDefault(baseKey, 0)
         occurrences[baseKey] = duplicateIndex + 1
         val id = if (duplicateIndex == 0) baseKey else "$baseKey$KEY_DUPLICATE_SEPARATOR$duplicateIndex"
+        val displayRegion = place.region?.trim()?.takeIf { it.isNotEmpty() }
+        val displayCountry = place.country?.trim()?.takeIf { it.isNotEmpty() }
         PlaceSearchItemUi(
             id = id,
             place = place,
             name = place.name,
-            region = region,
-            country = country,
-            disambiguationLabel = listOfNotNull(region, country).joinToString(LABEL_SEPARATOR).takeIf { it.isNotEmpty() },
+            region = displayRegion,
+            country = displayCountry,
+            disambiguationLabel =
+                listOfNotNull(displayRegion, displayCountry)
+                    .joinToString(LABEL_SEPARATOR)
+                    .takeIf { it.isNotEmpty() },
         )
     }
 }
 
 /**
- * Length-prefixed encoding of place identity fields + canonical IEEE-754 coordinate bit patterns (Coordinates already
- * normalizes `-0.0` to `+0.0`). Injective for arbitrary strings containing any delimiter characters.
+ * Length-prefixed encoding of raw place identity fields (`null` vs `""` vs padded strings stay distinct) plus
+ * canonical IEEE-754 coordinate bit patterns (Coordinates already normalizes `-0.0` to `+0.0`). Injective for
+ * arbitrary strings containing any delimiter characters.
  */
-private fun encodePlaceKey(
-    place: Place,
-    region: String?,
-    country: String?,
-): String =
+private fun encodePlaceKey(place: Place): String =
     buildString {
         appendEncodedField(place.name)
         append(KEY_FIELD_SEPARATOR)
-        appendEncodedField(region)
+        appendEncodedField(place.region)
         append(KEY_FIELD_SEPARATOR)
-        appendEncodedField(country)
+        appendEncodedField(place.country)
         append(KEY_FIELD_SEPARATOR)
         appendEncodedField(place.timeZone.id)
         append(KEY_FIELD_SEPARATOR)

@@ -100,7 +100,7 @@ class PlaceSearchStateAndActionsTest {
         }
 
     @Test
-    fun `same-label places keep their stable ids across reordering and labels with separators never collide`() =
+    fun `same-label places keep their stable ids across reordering`() =
         runTest(main.dispatcher) {
             var reversed = false
             val harness =
@@ -120,33 +120,61 @@ class PlaceSearchStateAndActionsTest {
             assertNotEquals(townIdBefore, settlementIdBefore)
 
             reversed = true
-            viewModel.retry()
+            viewModel.clearQuery()
+            viewModel.onQueryChanged("Krk")
+            advanceTimeBy(PlaceSearchViewModel.DEBOUNCE_MILLIS)
             runCurrent()
             val backward = (viewModel.uiState.value.content as PlaceSearchContent.Results).items
             assertEquals(listOf(KrkSettlement, KrkTown), backward.map { it.place })
             assertEquals(townIdBefore, backward.first { it.place == KrkTown }.id)
             assertEquals(settlementIdBefore, backward.first { it.place == KrkSettlement }.id)
-
-            // Labels containing separator/encoding characters must produce distinct keys even at identical coordinates.
-            val sharedCoordinates = Coordinates.of(latitude = 45.0, longitude = 15.0)
-            val zone = ZoneId.of("UTC")
-            val trickyPlaces =
-                listOf(
-                    Place(name = "A|B", timeZone = zone, coordinates = sharedCoordinates, region = "C", country = "D"),
-                    Place(name = "A", timeZone = zone, coordinates = sharedCoordinates, region = "B|C", country = "D"),
-                    Place(name = "A;1:B", timeZone = zone, coordinates = sharedCoordinates, region = null, country = "D"),
-                    Place(name = "A", timeZone = zone, coordinates = sharedCoordinates, region = "B", country = "D"),
-                    Place(name = "A", timeZone = zone, coordinates = sharedCoordinates, region = null, country = "D"),
-                    Place(name = "A", timeZone = zone, coordinates = sharedCoordinates, region = "-", country = "D"),
-                    Place(name = "A#1", timeZone = zone, coordinates = sharedCoordinates, region = null, country = "D"),
-                )
-            val ids = trickyPlaces.toSearchItems().map { it.id }
-            assertEquals(trickyPlaces.size, ids.toSet().size)
-
-            // Exact duplicate Place objects in one list still get distinct keys for LazyColumn safety.
-            val duplicateIds = listOf(KrkTown, KrkTown).toSearchItems().map { it.id }
-            assertEquals(2, duplicateIds.toSet().size)
         }
+
+    @Test
+    fun `raw region and country variants, separator characters, and exact duplicates produce stable distinct ids`() {
+        val sharedCoordinates = Coordinates.of(latitude = 45.0, longitude = 15.0)
+        val zone = ZoneId.of("UTC")
+        val rawVariants =
+            listOf(
+                Place(name = "Split", timeZone = zone, coordinates = sharedCoordinates, region = null, country = null),
+                Place(name = "Split", timeZone = zone, coordinates = sharedCoordinates, region = "", country = ""),
+                Place(name = "Split", timeZone = zone, coordinates = sharedCoordinates, region = "  ", country = "  "),
+                Place(name = "Split", timeZone = zone, coordinates = sharedCoordinates, region = "Dalmatia", country = "Croatia"),
+                Place(
+                    name = "Split",
+                    timeZone = zone,
+                    coordinates = sharedCoordinates,
+                    region = " Dalmatia ",
+                    country = " Croatia ",
+                ),
+            )
+        val forwardVariants = rawVariants.toSearchItems()
+        val reversedVariants = rawVariants.reversed().toSearchItems()
+        assertEquals(rawVariants.size, forwardVariants.map { it.id }.toSet().size)
+        for (place in rawVariants) {
+            assertEquals(
+                forwardVariants.first { it.place == place }.id,
+                reversedVariants.first { it.place == place }.id,
+            )
+        }
+
+        val trickyPlaces =
+            listOf(
+                Place(name = "A|B", timeZone = zone, coordinates = sharedCoordinates, region = "C", country = "D"),
+                Place(name = "A", timeZone = zone, coordinates = sharedCoordinates, region = "B|C", country = "D"),
+                Place(name = "A;1:B", timeZone = zone, coordinates = sharedCoordinates, region = null, country = "D"),
+                Place(name = "A", timeZone = zone, coordinates = sharedCoordinates, region = "B", country = "D"),
+                Place(name = "A", timeZone = zone, coordinates = sharedCoordinates, region = null, country = "D"),
+                Place(name = "A", timeZone = zone, coordinates = sharedCoordinates, region = "-", country = "D"),
+                Place(name = "A#1", timeZone = zone, coordinates = sharedCoordinates, region = null, country = "D"),
+            )
+        val ids = trickyPlaces.toSearchItems().map { it.id }
+        assertEquals(trickyPlaces.size, ids.toSet().size)
+
+        // Exact duplicate Place objects in one list still get distinct keys for LazyColumn safety.
+        val duplicateIds = listOf(KrkTown, KrkTown).toSearchItems().map { it.id }
+        assertEquals(2, duplicateIds.toSet().size)
+    }
 
     @Test
     fun `empty search results transition to Empty state with trimmed query`() =
@@ -236,10 +264,17 @@ class PlaceSearchStateAndActionsTest {
         }
 
     @Test
-    fun `retry is ignored while already loading or below minimum length`() =
+    fun `retry is ignored unless current generation is Error or Offline`() =
         runTest(main.dispatcher) {
             val pending = CompletableDeferred<DomainResult<List<Place>, WeatherError>>()
-            val harness = PlaceSearchHarness(main.dispatcher) { pending.await() }
+            val harness =
+                PlaceSearchHarness(main.dispatcher) { request ->
+                    when (request.query) {
+                        "Split" -> pending.await()
+                        "Zagreb" -> DomainResult.Success(listOf(Zagreb))
+                        else -> DomainResult.Success(emptyList())
+                    }
+                }
             val viewModel = harness.viewModel()
             observe(viewModel)
 
@@ -259,6 +294,24 @@ class PlaceSearchStateAndActionsTest {
             viewModel.retry()
             runCurrent()
             assertEquals(1, harness.repository.requests.size)
+
+            // Settled Results -> retry is a no-op.
+            viewModel.onQueryChanged("Zagreb")
+            advanceTimeBy(PlaceSearchViewModel.DEBOUNCE_MILLIS)
+            runCurrent()
+            assertEquals(2, harness.repository.requests.size)
+            viewModel.retry()
+            runCurrent()
+            assertEquals(2, harness.repository.requests.size)
+
+            // Settled Empty -> retry is a no-op.
+            viewModel.onQueryChanged("Xyzzy")
+            advanceTimeBy(PlaceSearchViewModel.DEBOUNCE_MILLIS)
+            runCurrent()
+            assertEquals(3, harness.repository.requests.size)
+            viewModel.retry()
+            runCurrent()
+            assertEquals(3, harness.repository.requests.size)
         }
 
     @Test
@@ -331,21 +384,30 @@ class PlaceSearchStateAndActionsTest {
     @Test
     fun `never selects a result automatically and emits selection only on explicit select`() =
         runTest(main.dispatcher) {
-            val harness = PlaceSearchHarness(main.dispatcher) { DomainResult.Success(listOf(Zagreb)) }
+            var failFirst = true
+            val harness =
+                PlaceSearchHarness(main.dispatcher) {
+                    if (failFirst) {
+                        failFirst = false
+                        DomainResult.Failure(ServerError)
+                    } else {
+                        DomainResult.Success(listOf(Zagreb))
+                    }
+                }
             val viewModel = harness.viewModel()
             observe(viewModel)
 
             viewModel.events.test {
-                // Single exact match must not auto-select.
+                // Failed search + retry producing a single exact match must not auto-select.
                 viewModel.onQueryChanged("Zagreb")
                 advanceTimeBy(PlaceSearchViewModel.DEBOUNCE_MILLIS)
                 runCurrent()
-                assertTrue(viewModel.uiState.value.content is PlaceSearchContent.Results)
+                assertTrue(viewModel.uiState.value.content is PlaceSearchContent.Error)
                 expectNoEvents()
 
-                // Retry must not auto-select.
                 viewModel.retry()
                 runCurrent()
+                assertTrue(viewModel.uiState.value.content is PlaceSearchContent.Results)
                 expectNoEvents()
 
                 // Only explicit user action emits PlaceSelected.

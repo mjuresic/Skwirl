@@ -577,7 +577,7 @@ class PlaceSearchViewModelTest {
         }
 
     @Test
-    fun `stops observing five seconds after the screen stops collecting and keeps settled results on return`() =
+    fun `stops observing five seconds after the screen stops collecting and re-subscribes cleanly on return`() =
         runTest(main.dispatcher) {
             val harness = PlaceSearchHarness(main.dispatcher) { DomainResult.Success(listOf(Zagreb)) }
             val viewModel = harness.viewModel()
@@ -597,15 +597,15 @@ class PlaceSearchViewModelTest {
             runCurrent()
             assertEquals(0, harness.recentSearches.observers)
 
-            // Returning after timeout keeps the settled results without flashing idle or re-fetching.
-            viewModel.uiState.test {
-                val item = awaitItem()
-                assertEquals("Zagreb", item.query)
-                assertTrue(item.content is PlaceSearchContent.Results)
-                runCurrent()
-                expectNoEvents()
-                cancelAndIgnoreRemainingEvents()
-            }
-            assertEquals(1, harness.repository.requests.size)
+            // Returning after timeout re-subscribes and runs a fresh search without settled-phase reuse.
+            val resumed = observe(viewModel)
+            assertEquals(1, harness.recentSearches.observers)
+            advanceTimeBy(PlaceSearchViewModel.DEBOUNCE_MILLIS)
+            runCurrent()
+            val results = viewModel.uiState.value.content as PlaceSearchContent.Results
+            assertEquals("Zagreb", results.query)
+            assertEquals(listOf(Zagreb), results.items.map { it.place })
+            assertEquals(2, harness.repository.requests.size)
+            resumed.cancel()
         }
 }
