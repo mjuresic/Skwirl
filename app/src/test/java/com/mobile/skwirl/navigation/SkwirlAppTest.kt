@@ -1,6 +1,7 @@
 package com.mobile.skwirl.navigation
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -11,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.input.key.Key
@@ -19,6 +21,8 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -60,7 +64,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-private const val WEATHER_TEXT = "Your forecast will appear here."
+private const val WEATHER_TEXT = "Weather stand-in"
 private const val JOURNEY_TEXT = "Journey planning is coming soon."
 
 private val BothDestinations = enabledDestinations(journeyEnabled = true)
@@ -77,7 +81,7 @@ class SkwirlAppTest {
     private fun item(label: String) = rule.onNode(hasText(label) and isSelectable())
 
     private fun setApp(destinations: List<TopLevelDestination> = BothDestinations) =
-        rule.setContent { SkwirlTheme { SkwirlApp(destinations) } }
+        rule.setContent { SkwirlTheme { SkwirlApp(destinations, entryProvider = shellEntries) } }
 
     private fun pressBack() {
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
@@ -146,7 +150,7 @@ class SkwirlAppTest {
     @Test
     fun selectedDestinationAndBackStackAreRestored() {
         val restoration = StateRestorationTester(rule)
-        restoration.setContent { SkwirlTheme { SkwirlApp(BothDestinations) } }
+        restoration.setContent { SkwirlTheme { SkwirlApp(BothDestinations, entryProvider = shellEntries) } }
         item("Journey").performClick()
 
         restoration.emulateSavedInstanceStateRestore()
@@ -161,7 +165,7 @@ class SkwirlAppTest {
     fun restoredSelectionOfADisabledDestinationFallsBackToWeather() {
         var destinations by mutableStateOf(BothDestinations)
         val restoration = StateRestorationTester(rule)
-        restoration.setContent { SkwirlTheme { SkwirlApp(destinations) } }
+        restoration.setContent { SkwirlTheme { SkwirlApp(destinations, entryProvider = shellEntries) } }
         item("Journey").performClick()
         rule.runOnIdle { destinations = enabledDestinations(journeyEnabled = false) }
 
@@ -246,7 +250,7 @@ class SkwirlAppTest {
         rule.setContent {
             val density = LocalDensity.current.density
             CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 2f)) {
-                SkwirlTheme { SkwirlApp(BothDestinations) }
+                SkwirlTheme { SkwirlApp(BothDestinations, entryProvider = shellEntries) }
             }
         }
 
@@ -274,7 +278,7 @@ class SkwirlAppTest {
         lateinit var inputMode: InputModeManager
         rule.setContent {
             inputMode = LocalInputModeManager.current
-            SkwirlTheme { SkwirlApp(BothDestinations) }
+            SkwirlTheme { SkwirlApp(BothDestinations, entryProvider = shellEntries) }
         }
         rule.runOnIdle { inputMode.requestInputMode(InputMode.Keyboard) }
         item("Weather").performSemanticsAction(SemanticsActions.RequestFocus)
@@ -289,6 +293,24 @@ class SkwirlAppTest {
         item("Weather").assertIsFocused()
         rule.onRoot().performKeyInput { pressKey(Key.Tab) }
         item("Journey").assertIsFocused()
+    }
+}
+
+/**
+ * The shell with a stand-in Weather screen: the real dashboard needs its Hilt view model, which these JVM tests (plain
+ * `Application`, no Hilt graph) do not have. The dashboard itself is tested in :feature:weather.
+ */
+private val shellEntries: (NavKey) -> NavEntry<NavKey> =
+    entryProvider {
+        entry<WeatherKey> { WeatherStandIn() }
+        entry<JourneyKey> { JourneyPlaceholderScreen() }
+    }
+
+@Composable
+private fun WeatherStandIn() {
+    Column {
+        Text("Weather", modifier = Modifier.semantics { heading() })
+        Text(WEATHER_TEXT)
     }
 }
 

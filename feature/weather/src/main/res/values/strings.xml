@@ -1,5 +1,171 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Screen and app bar (SCREENS.md §1.3) -->
     <string name="weather_home_title">Weather</string>
-    <string name="weather_home_placeholder">Your forecast will appear here.</string>
+    <string name="weather_refresh">Refresh forecast</string>
+    <string name="weather_refresh_short">Refresh</string>
+    <string name="weather_refreshing">Refreshing…</string>
+    <string name="weather_forecast_updated">Forecast updated</string>
+    <string name="weather_value_missing">—</string>
+    <string name="weather_not_available">not available</string>
+    <string name="weather_separator">·</string>
+
+    <!-- Hero -->
+    <string name="weather_local_time">%1$s · %2$s</string>
+    <string name="weather_feels_like">Feels like %1$s</string>
+    <string name="weather_high">H %1$s</string>
+    <string name="weather_low">L %1$s</string>
+    <string name="weather_no_current_forecast">No forecast for the current time</string>
+    <string name="weather_provenance">Forecast for %1$s · Retrieved %2$s · %3$s</string>
+    <string name="weather_provenance_no_current">Retrieved %1$s · %2$s</string>
+    <string name="weather_date_time">%1$s, %2$s</string>
+    <string name="weather_loading">Loading forecast</string>
+
+    <!-- Spoken hero and provenance (SCREENS.md §1.5) -->
+    <plurals name="weather_spoken_degrees_celsius">
+        <item quantity="one">%1$d degree Celsius</item>
+        <item quantity="other">%1$d degrees Celsius</item>
+    </plurals>
+    <string name="weather_spoken_hero">Forecast: %1$s, %2$s, feels like %3$s. High %4$s, low %5$s. Local time %6$s, %7$s.</string>
+    <string name="weather_spoken_hero_no_current">No forecast for the current time. High %1$s, low %2$s. Local time %3$s, %4$s.</string>
+    <string name="weather_spoken_provenance">Forecast for %1$s. Retrieved %2$s. Source %3$s. Times are local to %4$s.</string>
+    <string name="weather_spoken_provenance_no_current">Retrieved %1$s. Source %2$s. Times are local to %3$s.</string>
+
+    <!-- Hourly (SCREENS.md §1.3) -->
+    <string name="weather_hourly_title">Next 24 hours</string>
+    <string name="weather_view_as_list">View as list</string>
+    <string name="weather_view_as_chart">View as chart</string>
+    <string name="weather_hourly_peak">Highest chance of precipitation: %1$s at %2$s.</string>
+    <string name="weather_hourly_none" formatted="false">0% chance of precipitation in the next 24 hours.</string>
+    <string name="weather_hour_now">Now</string>
+    <string name="weather_hour_tomorrow">Tomorrow</string>
+    <string name="weather_hour_tomorrow_time">Tomorrow %1$s</string>
+    <string name="weather_hour_now_spoken">Now, %1$s</string>
+    <string name="weather_forecast_ends">Forecast ends %1$s</string>
+    <plurals name="weather_spoken_precipitation">
+        <item quantity="one">%1$d percent chance of precipitation</item>
+        <item quantity="other">%1$d percent chance of precipitation</item>
+    </plurals>
+    <string name="weather_spoken_precipitation_missing">chance of precipitation not available</string>
+    <string name="weather_spoken_temperature_missing">temperature not available</string>
+    <string name="weather_spoken_hour">%1$s, %2$s, %3$s, %4$s.</string>
+
+    <!-- 7 days -->
+    <string name="weather_daily_title">7 days</string>
+    <string name="weather_today">Today</string>
+    <plurals name="weather_spoken_low">
+        <item quantity="one">low %1$d</item>
+        <item quantity="other">low %1$d</item>
+    </plurals>
+    <plurals name="weather_spoken_high">
+        <item quantity="one">high %1$d degree Celsius</item>
+        <item quantity="other">high %1$d degrees Celsius</item>
+    </plurals>
+    <string name="weather_spoken_low_missing">low not available</string>
+    <string name="weather_spoken_high_missing">high not available</string>
+    <plurals name="weather_spoken_currently">
+        <item quantity="one">Currently forecast %1$d degree.</item>
+        <item quantity="other">Currently forecast %1$d degrees.</item>
+    </plurals>
+    <string name="weather_spoken_day">%1$s, %2$s, %3$s, %4$s, %5$s.</string>
+
+    <!-- Details -->
+    <string name="weather_details_title">Details</string>
+    <string name="weather_humidity">Humidity</string>
+    <string name="weather_wind">Wind</string>
+    <string name="weather_gusts">Gusts %1$s</string>
+    <string name="weather_visibility">Visibility</string>
+    <string name="weather_visibility_at">At %1$s</string>
+    <string name="weather_sunrise">Sunrise</string>
+    <string name="weather_sunset">Sunset %1$s</string>
+    <string name="weather_spoken_humidity">Humidity %1$s.</string>
+    <string name="weather_spoken_wind">Wind %1$s, gusts %2$s.</string>
+    <plurals name="weather_spoken_kmh">
+        <item quantity="one">%1$d kilometre per hour</item>
+        <item quantity="other">%1$d kilometres per hour</item>
+    </plurals>
+    <string name="weather_spoken_visibility">Visibility %1$s at %2$s.</string>
+    <string name="weather_spoken_visibility_missing">Visibility not available.</string>
+    <string name="weather_spoken_km">%1$s kilometres</string>
+    <plurals name="weather_spoken_metres">
+        <item quantity="one">%1$d metre</item>
+        <item quantity="other">%1$d metres</item>
+    </plurals>
+    <string name="weather_spoken_sun">Sunrise %1$s, sunset %2$s.</string>
+    <plurals name="weather_spoken_percent">
+        <item quantity="one">%1$d percent</item>
+        <item quantity="other">%1$d percent</item>
+    </plurals>
+
+    <!-- Attribution -->
+    <string name="weather_attribution">Weather data by %1$s</string>
+    <string name="weather_attribution_action">Open %1$s website</string>
+
+    <!-- Banners (SCREENS.md §1.4) -->
+    <string name="weather_banner_offline_title">Offline</string>
+    <string name="weather_banner_offline_detail">Showing forecast retrieved %1$s (%2$s)</string>
+    <string name="weather_banner_failed_title">Couldn’t refresh</string>
+    <string name="weather_banner_failed_detail">Showing forecast from %1$s.</string>
+    <string name="weather_action_retry">Retry</string>
+    <string name="weather_action_retry_description">Retry refreshing forecast</string>
+    <string name="weather_age_just_now">just now</string>
+    <plurals name="weather_age_minutes">
+        <item quantity="one">%1$d min ago</item>
+        <item quantity="other">%1$d min ago</item>
+    </plurals>
+    <plurals name="weather_age_hours">
+        <item quantity="one">%1$d h ago</item>
+        <item quantity="other">%1$d h ago</item>
+    </plurals>
+    <plurals name="weather_age_days">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+
+    <!-- Error and empty states -->
+    <string name="weather_error_title">Couldn’t load the forecast</string>
+    <string name="weather_error_offline_title">You’re offline</string>
+    <string name="weather_error_offline_message">No saved forecast for %1$s.</string>
+    <string name="weather_error_timeout">The weather service took too long to answer.</string>
+    <string name="weather_error_connection">Couldn’t reach the weather service.</string>
+    <string name="weather_error_server">The weather service is having problems. Try again in a few minutes.</string>
+    <string name="weather_error_rate_limited">Too many requests right now. Try again in a moment.</string>
+    <string name="weather_error_not_found">No forecast is available for this place.</string>
+    <string name="weather_error_generic">Something went wrong while loading the forecast.</string>
+    <string name="weather_error_retry_description">Retry loading forecast</string>
+    <string name="weather_welcome_title">Know the weather where you go</string>
+    <string name="weather_welcome_message">Choose a place to see its forecast for the next 24 hours and 7 days.</string>
+
+    <!-- Conditions (WMO code groups, SPEC §5.1). Forecast wording, never "observed". -->
+    <string name="weather_condition_clear">Clear sky</string>
+    <string name="weather_condition_mainly_clear">Mainly clear</string>
+    <string name="weather_condition_partly_cloudy">Partly cloudy</string>
+    <string name="weather_condition_overcast">Overcast</string>
+    <string name="weather_condition_fog">Fog</string>
+    <string name="weather_condition_rime_fog">Freezing fog</string>
+    <string name="weather_condition_light_drizzle">Light drizzle</string>
+    <string name="weather_condition_drizzle">Drizzle</string>
+    <string name="weather_condition_dense_drizzle">Dense drizzle</string>
+    <string name="weather_condition_light_freezing_drizzle">Light freezing drizzle</string>
+    <string name="weather_condition_dense_freezing_drizzle">Dense freezing drizzle</string>
+    <string name="weather_condition_light_rain">Light rain</string>
+    <string name="weather_condition_rain">Rain</string>
+    <string name="weather_condition_heavy_rain">Heavy rain</string>
+    <string name="weather_condition_light_freezing_rain">Light freezing rain</string>
+    <string name="weather_condition_heavy_freezing_rain">Heavy freezing rain</string>
+    <string name="weather_condition_light_snow">Light snow</string>
+    <string name="weather_condition_snow">Snow</string>
+    <string name="weather_condition_heavy_snow">Heavy snow</string>
+    <string name="weather_condition_snow_grains">Snow grains</string>
+    <string name="weather_condition_light_showers">Light rain showers</string>
+    <string name="weather_condition_showers">Rain showers</string>
+    <string name="weather_condition_violent_showers">Violent rain showers</string>
+    <string name="weather_condition_light_snow_showers">Light snow showers</string>
+    <string name="weather_condition_heavy_snow_showers">Heavy snow showers</string>
+    <string name="weather_condition_thunderstorm">Thunderstorm</string>
+    <string name="weather_condition_thunderstorm_slight_hail">Thunderstorm with hail</string>
+    <string name="weather_condition_heavy_thunderstorm">Heavy thunderstorm</string>
+    <string name="weather_condition_thunderstorm_heavy_hail">Thunderstorm with heavy hail</string>
+    <string name="weather_condition_unknown">Condition unknown</string>
+    <string name="weather_condition_missing">Condition not available</string>
 </resources>

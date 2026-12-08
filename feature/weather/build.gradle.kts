@@ -8,6 +8,9 @@ plugins {
 
 android {
     namespace = "com.mobile.skwirl.feature.weather"
+
+    // Compose UI tests of the dashboard run on the JVM under Robolectric and need the merged resources and manifest.
+    testOptions.unitTests.isIncludeAndroidResources = true
 }
 
 dependencies {
@@ -28,4 +31,15 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    // The empty host activity for createComposeRule().
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+}
+
+// Opt-in PNG capture of the dashboard for visual review (DashboardCaptureTest): -Pskwirl.captureDir=<absolute dir>.
+val dashboardCaptureDir = providers.gradleProperty("skwirl.captureDir")
+
+tasks.withType<Test>().configureEach {
+    dashboardCaptureDir.orNull?.let { systemProperty("skwirl.captureDir", it) }
 }
