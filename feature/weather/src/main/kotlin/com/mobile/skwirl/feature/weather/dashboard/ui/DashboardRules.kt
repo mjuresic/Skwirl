@@ -10,7 +10,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 
-/** Window width classes of TOKENS.md §6, decided on the width this screen actually gets (inside the rail). */
+/** Window width classes of TOKENS.md §6, decided on the whole app window width (not the width left beside the rail). */
 internal enum class WidthClass { COMPACT, MEDIUM, EXPANDED }
 
 internal fun widthClass(
