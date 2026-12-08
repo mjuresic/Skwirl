@@ -178,3 +178,6 @@ after `replace`.
 Rejected: merging old series into a new forecast (values would carry the wrong retrieval time); cancelling the request
 when the last waiter leaves (reference counting to save at most one small request); a limit across all places (the
 provider counts per IP address, so this can be revisited if per-place holds prove too weak).
+
+**Owner decision 2026-12-08:** the repository policy defaults (1-minute pause after a 429 without Retry-After, 1-day cap on
+rate-limit holds, 6-hour partial-forecast protection) are approved.
