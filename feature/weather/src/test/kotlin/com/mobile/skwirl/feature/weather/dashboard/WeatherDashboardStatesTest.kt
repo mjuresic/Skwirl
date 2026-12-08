@@ -289,8 +289,11 @@ class WeatherDashboardStatesTest {
 
             assertEquals(WeatherUiState.Loading(place = null), viewModel.uiState.value)
 
-            elsewhere.runCurrent()
-            runCurrent()
+            // Connectivity bookkeeping hops to main and back, so let both schedulers take turns until idle.
+            repeat(3) {
+                elsewhere.runCurrent()
+                runCurrent()
+            }
             assertTrue(viewModel.uiState.value is WeatherUiState.Content)
         }
 

@@ -35,10 +35,13 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Clock
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
+import kotlin.coroutines.ContinuationInterceptor
+import kotlin.coroutines.CoroutineContext
 
 private const val STOP_TIMEOUT_MILLIS = 5_000L
 
@@ -97,6 +100,10 @@ class WeatherDashboardViewModel
         private val activeSnapshot = MutableStateFlow<ForecastSnapshot?>(null)
         private val activeOnline = MutableStateFlow(true)
         private val connectivityGeneration = AtomicLong(0L)
+
+        /** The dispatcher of [viewModelScope] (main); connectivity bookkeeping and refresh decisions both run on it. */
+        private val mainDispatcher: CoroutineContext
+            get() = checkNotNull(viewModelScope.coroutineContext[ContinuationInterceptor])
         private var refreshJob: Job? = null
         private val reducer = DashboardStateReducer()
 
@@ -286,15 +293,19 @@ class WeatherDashboardViewModel
             var sawOffline = false
             var debounceJob: Job? = null
             return networkMonitor.isOnline.distinctUntilChanged().onEach { isOnline ->
-                val generation = connectivityGeneration.incrementAndGet()
-                activeOnline.value = isOnline
+                // Advance the generation on the main thread, the same thread that decides to launch an automatic
+                // refresh, so no connectivity change can slip between that decision and startRefresh.
+                val generation =
+                    withContext(mainDispatcher) {
+                        val next = connectivityGeneration.incrementAndGet()
+                        activeOnline.value = isOnline
+                        if (!isOnline && pendingReconnect?.isSuperseded(selected, next) == true) pendingReconnect = null
+                        next
+                    }
                 if (!isOnline) {
                     sawOffline = true
                     debounceJob?.cancel()
                     debounceJob = null
-                    viewModelScope.launch {
-                        if (pendingReconnect?.isSuperseded(selected, generation) == true) pendingReconnect = null
-                    }
                 } else if (sawOffline) {
                     sawOffline = false
                     onReconnect()
