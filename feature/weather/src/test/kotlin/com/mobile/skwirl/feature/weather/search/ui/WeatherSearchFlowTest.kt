@@ -14,12 +14,16 @@ import androidx.lifecycle.SavedStateHandle
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.feature.weather.WeatherHomeScreen
 import com.mobile.skwirl.feature.weather.dashboard.DashboardHarness
+import com.mobile.skwirl.feature.weather.dashboard.DefaultPlaceProvider
 import com.mobile.skwirl.feature.weather.dashboard.WeatherDashboardViewModel
 import com.mobile.skwirl.feature.weather.dashboard.WeatherUiState
+import com.mobile.skwirl.feature.weather.dashboard.Zagreb
 import com.mobile.skwirl.feature.weather.dashboard.savedPlace
 import com.mobile.skwirl.feature.weather.search.PlaceSearchHarness
 import com.mobile.skwirl.feature.weather.search.PlaceSearchViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -30,7 +34,7 @@ import org.robolectric.RobolectricTestRunner
 /**
  * The whole place change with fakes and the real view models: Weather home → place selector → search → type → pick →
  * the dashboard shows exactly that place. The host stands in for navigation the way `:app` wires it: search delivers
- * the place to the [PlaceSelectionHandoff] and closes.
+ * the committed selection through the observed source and closes.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -46,22 +50,30 @@ class WeatherSearchFlowTest {
     private val dashboardState = SavedStateHandle()
 
     private fun show(): Pair<WeatherDashboardViewModel, PlaceSearchViewModel> {
-        val dashboardViewModel = dashboard.viewModel(savedState = dashboardState)
+        val source =
+            object : DefaultPlaceProvider {
+                override val selections =
+                    search.recentSearches.recentPlaces.map {
+                        it.firstOrNull()
+                            ?: Zagreb
+                    }
+
+                override suspend fun defaultPlace() = selections.first()
+            }
+        val dashboardViewModel = dashboard.viewModel(savedState = dashboardState, defaultPlace = source)
         val searchViewModel = search.viewModel()
-        val handoff = PlaceSelectionHandoff()
         rule.setContent {
             SkwirlTheme(reduceMotion = true) {
                 if (searching) {
                     PlaceSearchScreen(
-                        onSelectPlace = { place ->
-                            handoff.deliver(place)
+                        onSelectPlace = {
                             searching = false
                         },
                         onBack = { searching = false },
                         viewModel = searchViewModel,
                     )
                 } else {
-                    WeatherHomeScreen(onSearch = { searching = true }, placeSelections = handoff, viewModel = dashboardViewModel)
+                    WeatherHomeScreen(onSearch = { searching = true }, viewModel = dashboardViewModel)
                 }
             }
         }

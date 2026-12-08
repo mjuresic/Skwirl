@@ -10,6 +10,7 @@ android {
     namespace = "com.mobile.skwirl.core.data"
 
     // Room in-memory unit tests run on the JVM under Robolectric and need Android resources and manifest.
+    sourceSets["test"].assets.srcDir("schemas")
     testOptions.unitTests.isIncludeAndroidResources = true
 }
 
@@ -32,6 +33,7 @@ dependencies {
 
     testImplementation(project(":core:testing"))
     testImplementation(libs.androidx.test.core)
+    testImplementation("androidx.room:room-testing:${libs.versions.room.get()}")
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)

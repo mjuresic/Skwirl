@@ -31,7 +31,7 @@ import com.mobile.skwirl.core.designsystem.component.skwirlFocusRing
 import com.mobile.skwirl.core.designsystem.theme.SkwirlMotion
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.core.designsystem.theme.isLargeFont
-import com.mobile.skwirl.feature.weather.WeatherHomeScreen
+import com.mobile.skwirl.feature.weather.WeatherPlacesHost
 import com.mobile.skwirl.feature.weather.search.ui.PlaceSearchScreen
 import com.mobile.skwirl.feature.weather.search.ui.SearchTransition
 
@@ -163,15 +163,14 @@ private fun skwirlEntryProvider(
     return remember(search, sharedTransitionScope, motion) {
         entryProvider {
             entry<WeatherKey> {
-                WeatherHomeScreen(
+                WeatherPlacesHost(
                     onSearch = search::openSearch,
-                    placeSelections = search.placeSelections,
                     searchTransition = SearchTransition(sharedTransitionScope, LocalNavAnimatedContentScope.current),
                 )
             }
             entry<PlaceSearchKey>(metadata = searchScreenMotion(motion)) {
                 PlaceSearchScreen(
-                    onSelectPlace = search::choose,
+                    onSelectPlace = { search.closeSearch() },
                     onBack = search::closeSearch,
                     transition = SearchTransition(sharedTransitionScope, LocalNavAnimatedContentScope.current),
                 )

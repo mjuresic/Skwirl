@@ -61,7 +61,11 @@ class WeatherDashboardViewModel
         defaultPlaceProvider: DefaultPlaceProvider,
         @PresentationDispatcher presentationDispatcher: CoroutineDispatcher,
     ) : ViewModel() {
-        private val selection = MutableStateFlow(savedState.savedPlace()?.let(::Selection))
+        private val persistedSelection = defaultPlaceProvider.selections
+        private val selection =
+            MutableStateFlow(
+                if (persistedSelection == null) savedState.savedPlace()?.let(::Selection) else null,
+            )
         private val attempt = MutableStateFlow<RefreshAttempt?>(null)
         private var refreshJob: Job? = null
         private val reducer = DashboardStateReducer()
@@ -101,7 +105,14 @@ class WeatherDashboardViewModel
                 .map { it.message }
 
         init {
-            if (selection.value == null) {
+            val stored = persistedSelection
+            if (stored != null) {
+                viewModelScope.launch {
+                    stored.collect { place ->
+                        if (place != null) selectPlace(place) else selection.compareAndSet(null, Selection(null))
+                    }
+                }
+            } else if (selection.value == null) {
                 viewModelScope.launch {
                     val default = defaultPlaceProvider.defaultPlace()
                     // A place selected meanwhile wins.

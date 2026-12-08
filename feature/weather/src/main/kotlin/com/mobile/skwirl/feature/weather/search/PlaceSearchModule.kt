@@ -1,5 +1,7 @@
 package com.mobile.skwirl.feature.weather.search
 
+import com.mobile.skwirl.core.domain.place.Place
+import com.mobile.skwirl.core.domain.place.PlaceLibrary
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -20,5 +22,17 @@ internal object PlaceSearchModule {
 
     @Provides
     @Singleton
-    fun provideRecentSearches(inMemory: InMemoryRecentSearches): RecentSearches = inMemory
+    fun provideRecentSearches(library: PlaceLibrary): RecentSearches =
+        object : RecentSearches {
+            override val problem = library.problem
+
+            override fun dismissProblem() = library.dismissProblem()
+
+            override val savedPlaces = library.saved
+            override val recentPlaces = library.recent
+
+            override suspend fun record(place: Place) = library.choose(place)
+
+            override suspend fun clear() = library.clearRecent()
+        }
 }

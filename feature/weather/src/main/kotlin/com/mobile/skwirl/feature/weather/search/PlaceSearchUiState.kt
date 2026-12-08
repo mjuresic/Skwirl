@@ -21,6 +21,7 @@ private const val KEY_DUPLICATE_SEPARATOR = '#'
 data class PlaceSearchUiState(
     val query: String,
     val content: PlaceSearchContent,
+    val savedPlaces: List<PlaceSearchItemUi> = emptyList(),
     val recentSearches: List<PlaceSearchItemUi> = emptyList(),
 ) {
     val canClear: Boolean

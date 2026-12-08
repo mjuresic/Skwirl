@@ -86,6 +86,7 @@ class MinifiedSmokeInstrumentation : Instrumentation() {
         report.putString("cachedHours", cached.hourly.size.toString())
         report.putString("cachedDays", cached.daily.size.toString())
 
+        graph.placeLibrary().choose(zagreb)
         report.putString(
             "dashboardHours",
             dashboardContent()
@@ -99,7 +100,7 @@ class MinifiedSmokeInstrumentation : Instrumentation() {
         }
     }
 
-    /** The Hilt ViewModel, on its demo place (Zagreb), renders what was just cached. */
+    /** The Hilt ViewModel, on the persisted fixture place, renders what was just cached. */
     private suspend fun dashboardContent(): WeatherUiState.Content {
         val intent = Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val activity = startActivitySync(intent) as MainActivity

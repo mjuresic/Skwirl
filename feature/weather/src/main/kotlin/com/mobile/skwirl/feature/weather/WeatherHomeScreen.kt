@@ -22,7 +22,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.mobile.skwirl.feature.weather.dashboard.WeatherDashboardViewModel
 import com.mobile.skwirl.feature.weather.dashboard.WeatherMessage
 import com.mobile.skwirl.feature.weather.dashboard.ui.WeatherDashboard
-import com.mobile.skwirl.feature.weather.search.ui.PlaceSelectionHandoff
 import com.mobile.skwirl.feature.weather.search.ui.SearchTransition
 
 /**
@@ -33,22 +32,17 @@ import com.mobile.skwirl.feature.weather.search.ui.SearchTransition
  * snackbar (spoken once); failures are already announced by the banner, so they are not repeated (SCREENS.md §1.4).
  *
  * @param onSearch opens search (the place selector and the welcome block's "Search for a place").
- * @param placeSelections a place chosen in search is taken from here and shown, exactly that place.
  * @param searchTransition the host's scopes for the selector → search field transform; `null` for none.
  */
 @Composable
 fun WeatherHomeScreen(
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
-    placeSelections: PlaceSelectionHandoff? = null,
     searchTransition: SearchTransition? = null,
+    plainHeading: Boolean = false,
+    saveAction: (@Composable () -> Unit)? = null,
     viewModel: WeatherDashboardViewModel = hiltViewModel(),
 ) {
-    if (placeSelections != null) {
-        LaunchedEffect(viewModel, placeSelections) {
-            placeSelections.deliveries.collect(viewModel::selectPlace)
-        }
-    }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbars = remember { SnackbarHostState() }
     val updated = stringResource(R.string.weather_forecast_updated)
@@ -67,6 +61,8 @@ fun WeatherHomeScreen(
             onRetry = viewModel::retry,
             onSearch = onSearch,
             searchTransition = searchTransition,
+            plainHeading = plainHeading,
+            saveAction = saveAction,
         )
         SnackbarHost(
             hostState = snackbars,

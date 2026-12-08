@@ -5,11 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -21,7 +19,6 @@ import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.core.domain.place.Coordinates
 import com.mobile.skwirl.core.domain.place.Place
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,6 +38,8 @@ class WeatherSearchNavigationTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
 
+    private val selected = mutableStateOf<Place?>(null)
+
     private lateinit var navigation: SkwirlNavigationState
     private lateinit var search: WeatherSearchNavigation
 
@@ -49,7 +48,7 @@ class WeatherSearchNavigationTest {
             SkwirlTheme(reduceMotion = true) {
                 navigation = rememberSkwirlNavigationState(listOf(TopLevelDestination.WEATHER))
                 search = rememberWeatherSearchNavigation(navigation)
-                SkwirlApp(listOf(TopLevelDestination.WEATHER), navigationState = navigation, entryProvider = entries(search))
+                SkwirlApp(listOf(TopLevelDestination.WEATHER), navigationState = navigation, entryProvider = entries(search, selected))
             }
         }
     }
@@ -74,7 +73,6 @@ class WeatherSearchNavigationTest {
 
         assertEquals(listOf<NavKey>(WeatherKey), weatherStack())
         rule.onNodeWithText("Showing Split").assertIsDisplayed()
-        assertFalse(search.placeSelections.hasPending)
     }
 
     @Test
@@ -100,8 +98,10 @@ class WeatherSearchNavigationTest {
 
         // A second pick during search's exit: the latest place wins, and Weather stays.
         rule.runOnIdle {
-            search.choose(Krk)
-            search.choose(Split)
+            selected.value = Krk
+            search.closeSearch()
+            selected.value = Split
+            search.closeSearch()
             search.closeSearch()
         }
         rule.waitForIdle()
@@ -111,21 +111,23 @@ class WeatherSearchNavigationTest {
     }
 }
 
-private fun entries(search: WeatherSearchNavigation): (NavKey) -> NavEntry<NavKey> =
+private fun entries(
+    search: WeatherSearchNavigation,
+    selected: MutableState<Place?>,
+): (NavKey) -> NavEntry<NavKey> =
     entryProvider {
-        entry<WeatherKey> { WeatherStandIn(search) }
-        entry<PlaceSearchKey> { SearchStandIn(search) }
+        entry<WeatherKey> { WeatherStandIn(search, selected.value) }
+        entry<PlaceSearchKey> { SearchStandIn(search) { selected.value = it } }
         entry<JourneyKey> { JourneyPlaceholderScreen() }
     }
 
 /** Takes the handed-over place the way WeatherHomeScreen does, and shows it. */
 @Composable
-private fun WeatherStandIn(search: WeatherSearchNavigation) {
-    var shown by rememberSaveable { mutableStateOf("Zagreb") }
-    val handoff = search.placeSelections
-    LaunchedEffect(handoff) {
-        handoff.deliveries.collect { shown = it.name }
-    }
+private fun WeatherStandIn(
+    search: WeatherSearchNavigation,
+    selected: Place?,
+) {
+    val shown = selected?.name ?: "Zagreb"
     Column {
         Text("Showing $shown")
         TextButton(onClick = search::openSearch) { Text("Change place") }
@@ -133,9 +135,15 @@ private fun WeatherStandIn(search: WeatherSearchNavigation) {
 }
 
 @Composable
-private fun SearchStandIn(search: WeatherSearchNavigation) {
+private fun SearchStandIn(
+    search: WeatherSearchNavigation,
+    select: (Place) -> Unit,
+) {
     Column {
-        TextButton(onClick = { search.choose(Split) }) { Text("Choose Split") }
+        TextButton(onClick = {
+            select(Split)
+            search.closeSearch()
+        }) { Text("Choose Split") }
         TextButton(onClick = search::closeSearch) { Text("Back") }
     }
 }

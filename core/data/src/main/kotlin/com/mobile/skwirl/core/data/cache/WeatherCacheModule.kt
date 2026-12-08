@@ -3,12 +3,15 @@ package com.mobile.skwirl.core.data.cache
 import android.content.Context
 import androidx.room.Room
 import com.mobile.skwirl.core.data.di.IoDispatcher
+import com.mobile.skwirl.core.domain.place.PlaceLibrary
+import com.mobile.skwirl.core.domain.place.SavedForecastReader
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.map
 import java.time.Clock
 import javax.inject.Singleton
 
@@ -21,6 +24,19 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object WeatherCacheModule {
+    @Provides
+    @Singleton
+    internal fun providePlaceLibrary(
+        database: SkwirlWeatherDatabase,
+        @IoDispatcher dispatcher: CoroutineDispatcher,
+    ): PlaceLibrary = RoomPlaceLibrary(database, dispatcher)
+
+    @Provides
+    fun provideSavedForecastReader(cache: ForecastCache) =
+        SavedForecastReader { place ->
+            cache.observe(place).map { it?.forecast }
+        }
+
     @Provides
     fun provideCacheRetentionPolicy(): CacheRetentionPolicy = CacheRetentionPolicy.Default
 

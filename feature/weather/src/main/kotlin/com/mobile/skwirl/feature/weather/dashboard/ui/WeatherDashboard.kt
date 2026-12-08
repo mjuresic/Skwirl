@@ -30,9 +30,6 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -44,7 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -90,6 +86,8 @@ internal fun WeatherDashboard(
     scrollState: ScrollState = rememberScrollState(),
     width: WidthClass = currentWindowWidthClass(),
     searchTransition: SearchTransition? = null,
+    plainHeading: Boolean = false,
+    saveAction: (@Composable () -> Unit)? = null,
 ) {
     val content = state as? WeatherUiState.Content
     val refreshing = content?.isRefreshing == true
@@ -117,6 +115,8 @@ internal fun WeatherDashboard(
             scrolled = scrolled,
             width = width,
             actions = barActions,
+            plainHeading = plainHeading,
+            saveAction = saveAction,
             modifier = Modifier.zIndex(1f).onSizeChanged { barHeight = it.height },
         )
         PullToRefreshBox(

@@ -38,6 +38,9 @@ fun PlaceSearchScreen(
     transition: SearchTransition? = null,
     viewModel: PlaceSearchViewModel = hiltViewModel(),
 ) {
+    val problem by viewModel.libraryProblem.collectAsStateWithLifecycle(null)
+    com.mobile.skwirl.feature.weather
+        .LibraryProblemDialog(problem, viewModel::dismissLibraryProblem)
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // Restored by the view model's SavedStateHandle as well, so both agree after process death.
     val restored = remember(viewModel) { viewModel.query.value }

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.place.PlaceSearchRepository
+import com.mobile.skwirl.core.domain.place.PlaceWriteFailure
 import com.mobile.skwirl.core.domain.result.DomainResult
 import com.mobile.skwirl.core.domain.weather.NetworkFailureKind
 import com.mobile.skwirl.core.domain.weather.WeatherError
@@ -34,6 +35,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.text.Normalizer
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
@@ -139,6 +142,9 @@ class PlaceSearchViewModel
 
         val uiState: StateFlow<PlaceSearchUiState> = _uiState.asStateFlow()
 
+        private val libraryWrites = Mutex()
+        private var selectionVersion = 0L
+
         private val selectionEvents = Channel<PlaceSearchEvent>(capacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
         /**
@@ -224,17 +230,30 @@ class PlaceSearchViewModel
         }
 
         /** Records [place] in recent searches and emits [PlaceSearchEvent.PlaceSelected] on [events]. */
+        val libraryProblem = recentSearches.problem
+
+        fun dismissLibraryProblem() = recentSearches.dismissProblem()
+
         fun select(place: Place) {
-            selectionEvents.trySend(PlaceSearchEvent.PlaceSelected(place))
+            val version = ++selectionVersion
             viewModelScope.launch {
-                recentSearches.record(place)
+                try {
+                    libraryWrites.withLock { recentSearches.record(place) }
+                } catch (_: PlaceWriteFailure) {
+                    return@launch // The library publishes the error and search stays open.
+                }
+                if (version == selectionVersion) selectionEvents.trySend(PlaceSearchEvent.PlaceSelected(place))
             }
         }
 
         /** Clears all recorded recent searches. */
         fun clearRecentSearches() {
             viewModelScope.launch {
-                recentSearches.clear()
+                try {
+                    libraryWrites.withLock { recentSearches.clear() }
+                } catch (_: PlaceWriteFailure) {
+                    // The library publishes the error; the transaction retained the previous history.
+                }
             }
         }
 
@@ -244,12 +263,13 @@ class PlaceSearchViewModel
                 requests,
                 searchPhaseFlow(),
                 recentSearches.recentPlaces.map { it.toSearchItems() },
-            ) { currentQuery, currentRequest, phase, recentItems ->
+                recentSearches.savedPlaces.map { it.toSearchItems() },
+            ) { currentQuery, currentRequest, phase, recentItems, savedItems ->
                 PipelineSnapshot(
                     query = currentQuery,
                     generation = currentRequest.generation,
                     phase = phase,
-                    state = reduceSearchState(currentQuery, currentRequest, phase, recentItems),
+                    state = reduceSearchState(currentQuery, currentRequest, phase, recentItems).copy(savedPlaces = savedItems),
                 )
             }.flowOn(presentationDispatcher).collect { snapshot ->
                 // Runs on Main: this check-and-publish cannot interleave with onQueryChanged/retry.

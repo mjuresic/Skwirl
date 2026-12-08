@@ -73,6 +73,8 @@ internal fun DashboardTopBar(
     width: WidthClass,
     actions: TopBarActions,
     modifier: Modifier = Modifier,
+    plainHeading: Boolean = false,
+    saveAction: (@Composable () -> Unit)? = null,
 ) {
     val motion = SkwirlTheme.motion
     val colors = SkwirlTheme.colors
@@ -100,17 +102,18 @@ internal fun DashboardTopBar(
                     .heightIn(min = DashboardDimens.TopBar),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (placeName != null) {
+            if (placeName != null && !plainHeading) {
                 // The box takes the free width, so Refresh stays at the end; the selector wraps its name.
                 Box(Modifier.weight(1f)) { PlaceSelector(placeName, ink, actions) }
             } else {
                 Text(
-                    text = stringResource(R.string.weather_home_title),
+                    text = placeName ?: stringResource(R.string.weather_home_title),
                     style = SkwirlTheme.typography.headlineSmall,
                     color = ink,
                     modifier = Modifier.weight(1f).padding(start = DashboardDimens.SelectorPadding).semantics { heading() },
                 )
             }
+            if (placeName != null) saveAction?.invoke()
             if (content != null) RefreshButton(content.isRefreshing, ink, inkDisabled, actions.onRefresh)
         }
         // No semantics: Material's progress indicator widens its accessibility bounds to about 22 dp, so this node

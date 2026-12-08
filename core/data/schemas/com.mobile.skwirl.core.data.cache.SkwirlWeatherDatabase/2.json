@@ -1,0 +1,444 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 2,
+    "identityHash": "95ae513119e56847c9867411f176d817",
+    "entities": [
+      {
+        "tableName": "cached_places",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`place_key` TEXT NOT NULL, `name` TEXT NOT NULL, `region` TEXT, `country` TEXT, `time_zone_id` TEXT NOT NULL, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `last_accessed_at_epoch_ms` INTEGER NOT NULL, PRIMARY KEY(`place_key`))",
+        "fields": [
+          {
+            "fieldPath": "placeKey",
+            "columnName": "place_key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "region",
+            "columnName": "region",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "country",
+            "columnName": "country",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "timeZoneId",
+            "columnName": "time_zone_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "latitude",
+            "columnName": "latitude",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "longitude",
+            "columnName": "longitude",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastAccessedAtEpochMs",
+            "columnName": "last_accessed_at_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "place_key"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_cached_places_last_accessed_at_epoch_ms",
+            "unique": false,
+            "columnNames": [
+              "last_accessed_at_epoch_ms"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_cached_places_last_accessed_at_epoch_ms` ON `${TABLE_NAME}` (`last_accessed_at_epoch_ms`)"
+          }
+        ]
+      },
+      {
+        "tableName": "library_places",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `zone` TEXT NOT NULL, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `region` TEXT, `country` TEXT, `savedOrder` INTEGER, `recentOrder` INTEGER, `selected` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "zone",
+            "columnName": "zone",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "latitude",
+            "columnName": "latitude",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "longitude",
+            "columnName": "longitude",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "region",
+            "columnName": "region",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "country",
+            "columnName": "country",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "savedOrder",
+            "columnName": "savedOrder",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "recentOrder",
+            "columnName": "recentOrder",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "selected",
+            "columnName": "selected",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "forecast_snapshots",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`place_key` TEXT NOT NULL, `source_id` TEXT NOT NULL, `source_display_name` TEXT NOT NULL, `source_attribution_url` TEXT NOT NULL, `retrieved_at_epoch_ms` INTEGER NOT NULL, `current_expires_at_epoch_ms` INTEGER NOT NULL, `forecast_expires_at_epoch_ms` INTEGER NOT NULL, `coverage_start_epoch_ms` INTEGER, `coverage_end_epoch_ms` INTEGER, `current_valid_at_epoch_ms` INTEGER, `current_temperature_c` REAL, `current_apparent_temperature_c` REAL, `current_relative_humidity_pct` INTEGER, `current_precipitation_mm` REAL, `current_wmo_code` INTEGER, `current_wind_speed_kmh` REAL, `current_wind_gusts_kmh` REAL, `current_visibility_m` REAL, PRIMARY KEY(`place_key`), FOREIGN KEY(`place_key`) REFERENCES `cached_places`(`place_key`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "placeKey",
+            "columnName": "place_key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceId",
+            "columnName": "source_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceDisplayName",
+            "columnName": "source_display_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceAttributionUrl",
+            "columnName": "source_attribution_url",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "retrievedAtEpochMs",
+            "columnName": "retrieved_at_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "currentExpiresAtEpochMs",
+            "columnName": "current_expires_at_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "forecastExpiresAtEpochMs",
+            "columnName": "forecast_expires_at_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "coverageStartEpochMs",
+            "columnName": "coverage_start_epoch_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "coverageEndEpochMs",
+            "columnName": "coverage_end_epoch_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "current.validAtEpochMs",
+            "columnName": "current_valid_at_epoch_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "current.temperatureC",
+            "columnName": "current_temperature_c",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "current.apparentTemperatureC",
+            "columnName": "current_apparent_temperature_c",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "current.relativeHumidityPct",
+            "columnName": "current_relative_humidity_pct",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "current.precipitationMm",
+            "columnName": "current_precipitation_mm",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "current.wmoCode",
+            "columnName": "current_wmo_code",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "current.windSpeedKmh",
+            "columnName": "current_wind_speed_kmh",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "current.windGustsKmh",
+            "columnName": "current_wind_gusts_kmh",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "current.visibilityM",
+            "columnName": "current_visibility_m",
+            "affinity": "REAL"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "place_key"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_forecast_snapshots_retrieved_at_epoch_ms",
+            "unique": false,
+            "columnNames": [
+              "retrieved_at_epoch_ms"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_forecast_snapshots_retrieved_at_epoch_ms` ON `${TABLE_NAME}` (`retrieved_at_epoch_ms`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "cached_places",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "place_key"
+            ],
+            "referencedColumns": [
+              "place_key"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "hourly_forecasts",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`place_key` TEXT NOT NULL, `time_epoch_ms` INTEGER NOT NULL, `temperature_c` REAL, `apparent_temperature_c` REAL, `relative_humidity_pct` INTEGER, `precipitation_probability_pct` INTEGER, `precipitation_mm` REAL, `rain_mm` REAL, `snowfall_cm` REAL, `visibility_m` REAL, `wind_speed_kmh` REAL, `wind_gusts_kmh` REAL, `wmo_code` INTEGER, PRIMARY KEY(`place_key`, `time_epoch_ms`), FOREIGN KEY(`place_key`) REFERENCES `forecast_snapshots`(`place_key`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "placeKey",
+            "columnName": "place_key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timeEpochMs",
+            "columnName": "time_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "temperatureC",
+            "columnName": "temperature_c",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "apparentTemperatureC",
+            "columnName": "apparent_temperature_c",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "relativeHumidityPct",
+            "columnName": "relative_humidity_pct",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "precipitationProbabilityPct",
+            "columnName": "precipitation_probability_pct",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "precipitationMm",
+            "columnName": "precipitation_mm",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "rainMm",
+            "columnName": "rain_mm",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "snowfallCm",
+            "columnName": "snowfall_cm",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "visibilityM",
+            "columnName": "visibility_m",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "windSpeedKmh",
+            "columnName": "wind_speed_kmh",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "windGustsKmh",
+            "columnName": "wind_gusts_kmh",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "wmoCode",
+            "columnName": "wmo_code",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "place_key",
+            "time_epoch_ms"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "forecast_snapshots",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "place_key"
+            ],
+            "referencedColumns": [
+              "place_key"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "daily_forecasts",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`place_key` TEXT NOT NULL, `date_iso` TEXT NOT NULL, `temperature_max_c` REAL, `temperature_min_c` REAL, `precipitation_probability_max_pct` INTEGER, `wmo_code` INTEGER, `sunrise_epoch_ms` INTEGER, `sunset_epoch_ms` INTEGER, PRIMARY KEY(`place_key`, `date_iso`), FOREIGN KEY(`place_key`) REFERENCES `forecast_snapshots`(`place_key`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "placeKey",
+            "columnName": "place_key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dateIso",
+            "columnName": "date_iso",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "temperatureMaxC",
+            "columnName": "temperature_max_c",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "temperatureMinC",
+            "columnName": "temperature_min_c",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "precipitationProbabilityMaxPct",
+            "columnName": "precipitation_probability_max_pct",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "wmoCode",
+            "columnName": "wmo_code",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sunriseEpochMs",
+            "columnName": "sunrise_epoch_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sunsetEpochMs",
+            "columnName": "sunset_epoch_ms",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "place_key",
+            "date_iso"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "forecast_snapshots",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "place_key"
+            ],
+            "referencedColumns": [
+              "place_key"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '95ae513119e56847c9867411f176d817')"
+    ]
+  }
+}

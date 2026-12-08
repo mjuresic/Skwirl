@@ -1,6 +1,7 @@
 package com.mobile.skwirl.smoke
 
 import com.mobile.skwirl.core.data.cache.ForecastCache
+import com.mobile.skwirl.core.domain.place.PlaceLibrary
 import com.mobile.skwirl.core.domain.weather.WeatherRepository
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -13,4 +14,6 @@ interface SmokeEntryPoint {
     fun weatherRepository(): WeatherRepository
 
     fun forecastCache(): ForecastCache
+
+    fun placeLibrary(): PlaceLibrary
 }
