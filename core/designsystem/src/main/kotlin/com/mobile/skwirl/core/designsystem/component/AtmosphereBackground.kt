@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,12 +64,21 @@ internal class AtmosphereMotionState(
     val crossfade = Animatable(1f)
     val settle = Animatable(0f)
     private var arrival: Any? = NoArrival
+    private var palette: Any? = NoPalette
 
-    /** Fades from what is shown now to [target] (instant when [motion] is reduced). */
+    /**
+     * Fades from what is shown now to [target] over `motionStandard`. Under reduced motion it jumps straight to [target]
+     * and also finishes a fade that was interrupted when reduced motion was switched on.
+     */
     suspend fun crossfadeTo(
         target: AtmosphereColors,
         motion: SkwirlMotion,
     ) {
+        if (motion.reduced) {
+            show(target)
+            crossfade.snapTo(1f)
+            return
+        }
         if (target == current) return
         previous = current
         current = target
@@ -78,18 +88,36 @@ internal class AtmosphereMotionState(
     }
 
     /**
-     * Runs or continues the glow settle of [arrivalKey] over `motionSettle`. Cancelling it (out of view, app in the
-     * background) pauses it where it is; reduced motion jumps to rest. A new arrival restarts the settle only when no
-     * glow is on screen yet (e.g. after a loading sky), so a glow is never cut off and faded in again.
+     * Shows [target] at once when the theme palette changed (light ↔ dark), because the hero text flips its colour in the
+     * same frame and must never sit over the other theme's sky. Weather and daypart changes within a palette crossfade.
+     */
+    fun syncPalette(
+        paletteKey: Any?,
+        target: AtmosphereColors,
+    ) {
+        if (paletteKey == palette) return
+        if (palette !== NoPalette) show(target)
+        palette = paletteKey
+    }
+
+    // Drawing ignores the crossfade progress while nothing is being faded out.
+    private fun show(target: AtmosphereColors) {
+        previous = null
+        current = target
+    }
+
+    /**
+     * Runs or continues the glow settle of [arrivalKey] over `motionSettle`. A new arrival (e.g. another place, even with
+     * the same sky) starts the settle again; cancelling it for the same arrival (out of view, app in the background)
+     * pauses it where it is. Reduced motion jumps to rest.
      */
     suspend fun runSettle(
         arrivalKey: Any?,
         motion: SkwirlMotion,
     ) {
         if (arrivalKey != arrival) {
-            val glowOnScreen = settle.value > 0f && (previous ?: current).glow != null
-            if (!glowOnScreen) settle.snapTo(0f)
             arrival = arrivalKey
+            settle.snapTo(0f)
         }
         if (motion.reduced) {
             settle.snapTo(1f)
@@ -98,6 +126,8 @@ internal class AtmosphereMotionState(
         val remaining = ((1f - settle.value) * motion.settleMillis).roundToInt()
         if (remaining > 0) settle.animateTo(1f, tween(durationMillis = remaining, easing = LinearEasing))
     }
+
+    private object NoPalette
 
     private object NoArrival
 }
@@ -110,8 +140,9 @@ internal class AtmosphereMotionState(
  * banners) may be placed in [content]: those are the only colours verified against every sampled colour of the gradient.
  * The box is as tall as [content] (plus the caller's modifier), so it grows with the hero at large font sizes.
  *
- * Motion: a change of [atmosphere] or [daypart] crossfades (`motionStandard`). Where a glow exists it settles once per
- * [arrivalKey] (e.g. the place id): it drifts from 0.92 w to 0.85 w and fades in over `motionSettle`, then holds still.
+ * Motion: a change of [atmosphere] or [daypart] crossfades (`motionStandard`); a light/dark theme switch changes the sky
+ * at once, together with the hero text. Where a glow exists it settles once per [arrivalKey] (e.g. the place id): it
+ * drifts from 0.92 w to 0.85 w and fades in over `motionSettle`, then holds still.
  * The settle pauses while the box is out of view or the app is in the background, and both motions are instant under
  * reduced motion.
  *
@@ -125,9 +156,10 @@ fun AtmosphereBackground(
     arrivalKey: Any? = Unit,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val colors = SkwirlTheme.colors.atmospheres[atmosphere, daypart]
+    val palette = SkwirlTheme.colors.atmospheres
+    val colors = palette[atmosphere, daypart]
     val state = remember { AtmosphereMotionState(colors) }
-    AtmosphereBackground(colors, state, modifier, arrivalKey, content)
+    AtmosphereBackground(colors, state, modifier, arrivalKey, paletteKey = palette, content = content)
 }
 
 @Composable
@@ -136,9 +168,12 @@ internal fun AtmosphereBackground(
     state: AtmosphereMotionState,
     modifier: Modifier = Modifier,
     arrivalKey: Any? = Unit,
+    paletteKey: Any? = Unit,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val motion = SkwirlTheme.motion
+    // Runs when the composition is applied, before this frame is drawn, so a theme switch never shows a crossfade.
+    SideEffect { state.syncPalette(paletteKey, colors) }
     var visible by remember { mutableStateOf(true) }
     // Launched before the settle so that a new arrival sees which palette is being faded out.
     LaunchedEffect(colors, motion.reduced) { state.crossfadeTo(colors, motion) }

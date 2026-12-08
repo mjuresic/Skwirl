@@ -22,6 +22,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import com.mobile.skwirl.core.designsystem.R
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.core.designsystem.theme.tabularFigures
@@ -36,6 +38,9 @@ internal fun formatStatValue(
         unit.startsWith("%") || unit.startsWith("°") -> value + unit
         else -> "$value $unit"
     }
+
+// The unit is quieter than the Fraunces value so the number dominates (Inter 500, 15 sp).
+private val UnitFontSize = 15.sp
 
 /**
  * The value with its unit as a smaller, quieter span: "14" in the tile's numeral face, " km/h" in Inter. The plain text
@@ -111,7 +116,10 @@ fun StatTile(
             }
             Spacer(Modifier.height(spacing.space2))
             if (value != null) {
-                val unitStyle = typography.titleMedium.toSpanStyle().copy(color = scheme.onSurfaceVariant)
+                val unitStyle =
+                    typography.titleMedium
+                        .toSpanStyle()
+                        .copy(fontSize = UnitFontSize, fontWeight = FontWeight.Medium, color = scheme.onSurfaceVariant)
                 Text(text = statValueText(value, unit, unitStyle), style = typography.headlineMedium)
             } else {
                 Text(

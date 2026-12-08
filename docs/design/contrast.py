@@ -109,11 +109,11 @@ EXTRA_TOKENS = {
 # centred at (85 % width, 0), radius 70 % of width, fading to the linear gradient underneath.
 ATMOSPHERES = {
     "clear": {
-        "day": {"top": ("#A6CFF4", "#1C4A79"), "mid": ("#D5E8F8", "#132E4B"), "glow": ("#FFE2B5", "#4E4026")},
+        "day": {"top": ("#A6CFF4", "#163E6B"), "mid": ("#D5E8F8", "#132E4B"), "glow": ("#FFE2B5", "#215287")},
         "night": {"top": ("#BCC1E8", "#151B42"), "mid": ("#DEE0F3", "#11162E"), "glow": ("#E9E6FB", "#2A3060")},
     },
     "partlyCloudy": {
-        "day": {"top": ("#B6CEE6", "#24425F"), "mid": ("#DBE5F0", "#172B40"), "glow": ("#FBE6C8", "#3F3A2E")},
+        "day": {"top": ("#B6CEE6", "#24425F"), "mid": ("#DBE5F0", "#172B40"), "glow": ("#FBE6C8", "#2A4C6D")},
         "night": {"top": ("#C2C5DE", "#1C2241"), "mid": ("#E0E2EE", "#141A2F"), "glow": None},
     },
     "cloudy": {

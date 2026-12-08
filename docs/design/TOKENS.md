@@ -202,15 +202,15 @@ Bottom stop is `background`. A glow is a radial gradient from the colour to the 
 
 | Condition | Daypart | Stop | Light | Dark |
 |---|---|---|---|---|
-| clear | day | top | `#A6CFF4` | `#1C4A79` |
+| clear | day | top | `#A6CFF4` | `#163E6B` |
 | clear | day | mid | `#D5E8F8` | `#132E4B` |
-| clear | day | glow | `#FFE2B5` | `#4E4026` |
+| clear | day | glow | `#FFE2B5` | `#215287` |
 | clear | night | top | `#BCC1E8` | `#151B42` |
 | clear | night | mid | `#DEE0F3` | `#11162E` |
 | clear | night | glow | `#E9E6FB` | `#2A3060` |
 | partlyCloudy | day | top | `#B6CEE6` | `#24425F` |
 | partlyCloudy | day | mid | `#DBE5F0` | `#172B40` |
-| partlyCloudy | day | glow | `#FBE6C8` | `#3F3A2E` |
+| partlyCloudy | day | glow | `#FBE6C8` | `#2A4C6D` |
 | partlyCloudy | night | top | `#C2C5DE` | `#1C2241` |
 | partlyCloudy | night | mid | `#E0E2EE` | `#141A2F` |
 | cloudy | day | top | `#C4CBD5` | `#2E3946` |
@@ -244,9 +244,9 @@ Lowest ratio over 25 samples per gradient segment (stops, ramps and glow blends)
 
 | Condition | Daypart | `heroOn` ≥ 4.5 | `heroOnVariant` ≥ 4.5 | `heroAccent` ≥ 3.0 | Result |
 |---|---|---|---|---|---|
-| clear | day | 10.89 / 8.23 | 6.59 / 5.81 | 4.15 / 5.33 | pass |
+| clear | day | 10.89 / 7.23 | 6.59 / 5.11 | 4.15 / 4.69 | pass |
 | clear | night | 10.10 / 11.22 | 6.11 / 7.93 | 3.85 / 7.27 | pass |
-| partlyCloudy | day | 10.98 / 9.39 | 6.64 / 6.64 | 4.18 / 6.09 | pass |
+| partlyCloudy | day | 10.98 / 8.06 | 6.64 / 5.69 | 4.18 / 5.22 | pass |
 | partlyCloudy | night | 10.45 / 14.00 | 6.32 / 9.90 | 3.98 / 9.08 | pass |
 | cloudy | day | 10.88 / 10.60 | 6.58 / 7.49 | 4.15 / 6.87 | pass |
 | cloudy | night | 10.89 / 14.00 | 6.59 / 9.89 | 4.15 / 9.07 | pass |

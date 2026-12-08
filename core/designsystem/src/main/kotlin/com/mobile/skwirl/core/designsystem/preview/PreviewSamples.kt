@@ -73,7 +73,7 @@ internal fun StatTileGridSample() {
             { StatTile(label = "Humidity", value = "62", unit = "%", iconRes = SkwirlIcons.Droplet, modifier = it) },
             { StatTile(label = "Wind", value = "14", unit = "km/h", supportingText = "Gusts 31 km/h", modifier = it) },
             { StatTile(label = "Visibility", value = "10", unit = "km", supportingText = "At 14:00", modifier = it) },
-            { StatTile(label = "UV index", value = null, modifier = it) },
+            { StatTile(label = "Sunrise", value = "07:20", supportingText = "Sunset 16:14", modifier = it) },
         )
     if (isLargeFont()) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { tiles.forEach { it(Modifier.fillMaxWidth()) } }
@@ -123,58 +123,68 @@ internal fun ErrorRetrySample() {
 
 /** Range bars as the 7-day rows use them: tabular low and high around a shared-scale bar, today with its marker. */
 @Composable
-internal fun DayRangeRowsSample() {
-    data class Day(
-        val name: String,
-        val low: Float?,
-        val high: Float?,
-        val current: Float? = null,
-    )
-    val days =
-        listOf(
-            Day("Today", 12f, 21f, current = 18f),
-            Day("Tue", 11f, 17f),
-            Day("Wed", 8f, 13f),
-            Day("Thu", 15f, 15f),
-            Day("Fri", null, null),
-        )
-    val tnum = SkwirlTheme.typography.bodyLarge.tabularFigures()
+internal fun DayRangeRowsSample(cold: Boolean = false) {
+    // (day, low, high, current). A cold week matches the night and snow heroes (today −5…2, now −3).
+    val days: List<List<Any?>> =
+        if (cold) {
+            listOf(listOf("Today", -5f, 2f, -3f), listOf("Tue", -4f, 3f), listOf("Wed", -7f, -1f), listOf("Thu", 0f, 0f), listOf("Fri"))
+        } else {
+            listOf(listOf("Today", 12f, 21f, 18f), listOf("Tue", 11f, 17f), listOf("Wed", 8f, 13f), listOf("Thu", 15f, 15f), listOf("Fri"))
+        }
+    val values = days.flatMap { it.drop(1).filterIsInstance<Float>() }
     Column {
         days.forEachIndexed { index, day ->
             if (index > 0) Spacer(Modifier.fillMaxWidth().height(1.dp).background(SkwirlTheme.colors.chartGrid))
-            Row(
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = day.name,
-                    style = if (index == 0) SkwirlTheme.typography.titleMedium else SkwirlTheme.typography.bodyLarge,
-                    modifier = Modifier.widthIn(min = 64.dp),
-                )
-                Text(
-                    text = day.low?.let { "${it.toInt()}°" } ?: "—",
-                    style = tnum,
-                    color = SkwirlTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.widthIn(min = 36.dp),
-                )
-                Spacer(Modifier.width(12.dp))
-                TemperatureRangeBar(
-                    low = day.low,
-                    high = day.high,
-                    scaleMin = 8f,
-                    scaleMax = 24f,
-                    current = day.current,
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    text = day.high?.let { "${it.toInt()}°" } ?: "—",
-                    style = tnum.copy(fontWeight = SkwirlTheme.typography.titleMedium.fontWeight),
-                    modifier = Modifier.widthIn(min = 36.dp),
-                )
-            }
+            DayRangeRowSample(
+                name = day[0] as String,
+                low = day.getOrNull(1) as Float?,
+                high = day.getOrNull(2) as Float?,
+                current = day.getOrNull(3) as Float?,
+                scale = values.min()..values.max(),
+            )
         }
+    }
+}
+
+@Composable
+private fun DayRangeRowSample(
+    name: String,
+    low: Float?,
+    high: Float?,
+    current: Float?,
+    scale: ClosedFloatingPointRange<Float>,
+) {
+    // Only today has a current-temperature marker.
+    val today = current != null
+    val tnum = SkwirlTheme.typography.bodyLarge.tabularFigures()
+    Row(modifier = Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = name,
+            style = if (today) SkwirlTheme.typography.titleMedium else SkwirlTheme.typography.bodyLarge,
+            modifier = Modifier.widthIn(min = 64.dp),
+        )
+        Text(
+            text = low?.sampleDegrees() ?: "—",
+            style = tnum,
+            color = SkwirlTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.End,
+            modifier = Modifier.widthIn(min = 36.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        TemperatureRangeBar(
+            low = low,
+            high = high,
+            scaleMin = scale.start,
+            scaleMax = scale.endInclusive,
+            current = current,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = high?.sampleDegrees() ?: "—",
+            style = tnum.copy(fontWeight = SkwirlTheme.typography.titleMedium.fontWeight),
+            modifier = Modifier.widthIn(min = 36.dp),
+        )
     }
 }
 
@@ -220,3 +230,6 @@ internal fun TypeSpecimenSample() {
         Text("Tile label · Wind", style = type.labelMedium)
     }
 }
+
+// U+2212 minus for negative temperatures (VISUAL_DIRECTION.md §2).
+private fun Float.sampleDegrees(): String = toInt().toString().replace('-', '−') + "°"

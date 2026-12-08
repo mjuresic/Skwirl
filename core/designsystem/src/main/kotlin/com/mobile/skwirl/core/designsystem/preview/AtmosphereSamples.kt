@@ -69,6 +69,33 @@ internal fun Atmosphere.sampleCondition(daypart: Daypart): Pair<WeatherIconType,
         Atmosphere.UNKNOWN -> WeatherIconType.UNKNOWN to "Condition not available"
     }
 
+/** Hero readings that agree with each other and with the sky (temperature, feels-like, high, low, forecast hour). */
+internal data class SampleReading(
+    val temperature: String,
+    val feelsLike: String,
+    val high: String,
+    val low: String,
+    val forecastHour: String,
+    val localTime: String,
+    val retrieved: String,
+) {
+    val cold: Boolean get() = temperature.startsWith("−")
+}
+
+private val WarmDay = SampleReading("18", "16", "21", "12", "14:00", "14:20", "14:10")
+private val SnowDay = SampleReading("−1", "−4", "1", "−3", "14:00", "14:20", "14:10")
+private val ColdNight = SampleReading("−3", "−6", "2", "−5", "22:00", "22:40", "22:30")
+private val MildWetNight = SampleReading("9", "7", "13", "8", "22:00", "22:40", "22:30")
+
+/** Rain and storms stay above freezing (freezing rain is its own condition); snow and clear nights are cold. */
+internal fun Atmosphere.sampleReading(daypart: Daypart): SampleReading =
+    when {
+        daypart == Daypart.NIGHT && (this == Atmosphere.RAIN || this == Atmosphere.THUNDERSTORM) -> MildWetNight
+        daypart == Daypart.NIGHT -> ColdNight
+        this == Atmosphere.SNOW -> SnowDay
+        else -> WarmDay
+    }
+
 /**
  * A hero on the atmosphere, as VISUAL_DIRECTION.md §4.1 lays it out: start-aligned, Fraunces numeral with an acorn
  * degree glyph, 64 dp condition icon at the end (moved above the condition at large font). Only `hero*` colours.
@@ -82,8 +109,9 @@ internal fun AtmosphereHeroSample(
 ) {
     val colors = SkwirlTheme.colors
     val (icon, condition) = atmosphere.sampleCondition(daypart)
+    val reading = atmosphere.sampleReading(daypart)
     val largeFont = isLargeFont()
-    val time = if (daypart == Daypart.NIGHT) "22:40 · Mon 7 Dec" else "14:20 · Mon 7 Dec"
+    val time = "${reading.localTime} · Mon 7 Dec"
     AtmosphereBackground(atmosphere = atmosphere, daypart = daypart, modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = bottomSpace)) {
             Text(text = "Split", style = SkwirlTheme.typography.headlineSmall, color = colors.heroOn)
@@ -92,7 +120,7 @@ internal fun AtmosphereHeroSample(
             Spacer(Modifier.height(4.dp))
             val numeral =
                 buildAnnotatedString {
-                    append(if (daypart == Daypart.NIGHT) "−3" else "18")
+                    append(reading.temperature)
                     withStyle(SpanStyle(color = colors.heroAccent)) { append("°") }
                 }
             val heroStyle = SkwirlTheme.textStyles.heroNumeral
@@ -113,10 +141,14 @@ internal fun AtmosphereHeroSample(
             }
             Text(text = condition, style = SkwirlTheme.textStyles.heroCondition, color = colors.heroOn)
             Spacer(Modifier.height(4.dp))
-            Text(text = "Feels like 16°C · H 21° · L 12°", style = SkwirlTheme.typography.bodyLarge, color = colors.heroOn)
+            Text(
+                text = "Feels like ${reading.feelsLike}°C · H ${reading.high}° · L ${reading.low}°",
+                style = SkwirlTheme.typography.bodyLarge,
+                color = colors.heroOn,
+            )
             Spacer(Modifier.height(16.dp))
             Text(
-                text = "Forecast for 14:00 · Retrieved 12:10 · Open-Meteo",
+                text = "Forecast for ${reading.forecastHour} · Retrieved ${reading.retrieved} · Open-Meteo",
                 style = SkwirlTheme.typography.bodySmall,
                 color = colors.heroOnVariant,
             )
@@ -149,7 +181,7 @@ internal fun AtmosphereInContextSample(
             ) {
                 SectionHeader(title = "7 days")
                 Spacer(Modifier.height(8.dp))
-                DayRangeRowsSample()
+                DayRangeRowsSample(cold = atmosphere.sampleReading(daypart).cold)
                 Spacer(Modifier.height(32.dp))
                 SectionHeader(title = "Details")
                 Spacer(Modifier.height(12.dp))

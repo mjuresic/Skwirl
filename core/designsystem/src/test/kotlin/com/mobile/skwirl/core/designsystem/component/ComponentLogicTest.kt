@@ -3,11 +3,13 @@ package com.mobile.skwirl.core.designsystem.component
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import com.mobile.skwirl.core.designsystem.R
 import com.mobile.skwirl.core.designsystem.icon.WeatherIconType
 import com.mobile.skwirl.core.designsystem.theme.Atmosphere
 import com.mobile.skwirl.core.designsystem.theme.Daypart
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -135,5 +137,13 @@ class ComponentLogicTest {
 
         assertEquals(listOf(WeatherIconType.CLEAR, WeatherIconType.PARTLY_CLOUDY), withNight)
         assertEquals(R.drawable.ds_ic_weather_clear_night, WeatherIconType.CLEAR.drawableFor(Daypart.NIGHT))
+    }
+
+    @Test
+    fun bannerActionIsInlineFrom360DpWindowsUnlessTheFontIsLarge() {
+        assertTrue(bannerActionInline(windowWidth = 360.dp, bannerWidth = 328.dp, largeFont = false))
+        assertFalse(bannerActionInline(windowWidth = 359.dp, bannerWidth = 327.dp, largeFont = false))
+        assertFalse(bannerActionInline(windowWidth = 411.dp, bannerWidth = 379.dp, largeFont = true))
+        assertFalse(bannerActionInline(windowWidth = 840.dp, bannerWidth = 240.dp, largeFont = false))
     }
 }

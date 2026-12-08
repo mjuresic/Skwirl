@@ -49,7 +49,6 @@ data class SkwirlSizes(
     val tileMinHeight: Dp = 112.dp,
     val badgeMinHeight: Dp = 32.dp,
     val errorMaxWidth: Dp = 360.dp,
-    val bannerInlineActionMinWidth: Dp = 360.dp,
     val sheetEdge: Dp = 1.dp,
 )
 

@@ -239,29 +239,37 @@ class ComponentSemanticsTest {
     }
 
     @Test
-    fun bannerActionSitsAtTheEndOnWideBannersAndBelowOnNarrowOnes() {
+    fun bannerActionSitsOnTheTitleRowOnACompactPhone() {
+        // Robolectric window: 360 dp wide, so a banner with 16 dp screen margins (328 dp) keeps the action inline.
+        setThemed { Box(Modifier.width(328.dp)) { StaleBanner(ageText = "2 h ago", timeText = "12:10", onRefresh = {}) } }
+
+        val action = rule.onNodeWithText("Refresh").fetchSemanticsNode().boundsInRoot
+        val title = rule.onNodeWithText("Out of date").fetchSemanticsNode().boundsInRoot
+        val detail = rule.onNodeWithText("Retrieved 2 h ago (12:10)").fetchSemanticsNode().boundsInRoot
+        assertTrue("action beside the text", action.left >= detail.right)
+        assertEquals("label centred on the title line", title.center.y, action.center.y, 2f)
+        rule.onNodeWithContentDescription("Refresh forecast").assertMinTouchTarget()
+    }
+
+    @Test
+    fun bannerActionGoesBelowTheTextAtLargeFont() {
         rule.setContent {
-            SkwirlTheme {
-                Column {
-                    Box(Modifier.width(400.dp).testTag("wide")) { StaleBanner(ageText = "2 h ago", timeText = "12:10", onRefresh = {}) }
-                    Box(Modifier.width(320.dp).testTag("narrow")) { StaleBanner(ageText = "3 h ago", timeText = "11:10", onRefresh = {}) }
-                }
+            val density = LocalDensity.current.density
+            CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 2f)) {
+                SkwirlTheme { StaleBanner(ageText = "2 h ago", timeText = "12:10", onRefresh = {}) }
             }
         }
 
-        fun actionTop(tag: String) =
-            rule
-                .onNode(hasText("Refresh") and hasAnyAncestor(hasTestTag(tag)))
-                .fetchSemanticsNode()
-                .boundsInRoot.top
+        val action = rule.onNodeWithText("Refresh").fetchSemanticsNode().boundsInRoot
+        val detail = rule.onNodeWithText("Retrieved 2 h ago (12:10)").fetchSemanticsNode().boundsInRoot
+        assertTrue("stacked", action.top >= detail.bottom)
+    }
 
-        fun detailBottom(detail: String) =
-            rule
-                .onNodeWithText(detail)
-                .fetchSemanticsNode()
-                .boundsInRoot.bottom
-        assertTrue("inline", actionTop("wide") < detailBottom("Retrieved 2 h ago (12:10)"))
-        assertTrue("stacked", actionTop("narrow") >= detailBottom("Retrieved 3 h ago (11:10)"))
+    @Test
+    fun refreshingBannerSaysSoInItsActionLabel() {
+        setThemed { StaleBanner(ageText = "2 h ago", timeText = "12:10", onRefresh = {}, refreshing = true) }
+
+        rule.onNodeWithText("Refreshing…").assertIsNotEnabled()
     }
 
     @Test

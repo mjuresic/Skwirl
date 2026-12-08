@@ -118,10 +118,10 @@ internal val DarkAtmospheres =
         background = Color(0xFF0F131A),
         stops =
             mapOf(
-                Atmosphere.CLEAR at Daypart.DAY to AtmospherePalette.Stops(Color(0xFF1C4A79), Color(0xFF132E4B), Color(0xFF4E4026)),
+                Atmosphere.CLEAR at Daypart.DAY to AtmospherePalette.Stops(Color(0xFF163E6B), Color(0xFF132E4B), Color(0xFF215287)),
                 Atmosphere.CLEAR at Daypart.NIGHT to AtmospherePalette.Stops(Color(0xFF151B42), Color(0xFF11162E), Color(0xFF2A3060)),
                 Atmosphere.PARTLY_CLOUDY at Daypart.DAY to
-                    AtmospherePalette.Stops(Color(0xFF24425F), Color(0xFF172B40), Color(0xFF3F3A2E)),
+                    AtmospherePalette.Stops(Color(0xFF24425F), Color(0xFF172B40), Color(0xFF2A4C6D)),
                 Atmosphere.PARTLY_CLOUDY at Daypart.NIGHT to AtmospherePalette.Stops(Color(0xFF1C2241), Color(0xFF141A2F)),
                 Atmosphere.CLOUDY at Daypart.DAY to AtmospherePalette.Stops(Color(0xFF2E3946), Color(0xFF1D252F)),
                 Atmosphere.CLOUDY at Daypart.NIGHT to AtmospherePalette.Stops(Color(0xFF20242F), Color(0xFF171B24)),

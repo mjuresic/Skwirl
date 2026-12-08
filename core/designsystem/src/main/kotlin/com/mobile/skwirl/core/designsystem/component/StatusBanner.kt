@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,11 +21,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.mobile.skwirl.core.designsystem.R
 import com.mobile.skwirl.core.designsystem.icon.SkwirlIcons
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
@@ -32,10 +38,27 @@ import com.mobile.skwirl.core.designsystem.theme.isLargeFont
 /** [NOTICE] for stale and offline data, [FAILURE] for a failed refresh. Hazard colours are never used here. */
 enum class BannerTone { NOTICE, FAILURE }
 
+/** Disabled actions keep ≥ 3:1 against every banner container (lowest: dark error container, 3.28:1). */
+private const val DISABLED_ACTION_ALPHA = 0.6f
+
+/**
+ * Whether the action sits at the end of the title row (VISUAL_DIRECTION.md §5): on windows at least 360 dp wide, unless
+ * the font is large or the banner itself is too narrow for the title and the action side by side.
+ */
+internal fun bannerActionInline(
+    windowWidth: Dp,
+    bannerWidth: Dp,
+    largeFont: Boolean,
+): Boolean = !largeFont && windowWidth >= BannerInlineWindowWidth && bannerWidth >= BannerInlineMinWidth
+
+private val BannerInlineWindowWidth = 360.dp
+private val BannerInlineMinWidth = 280.dp
+
 /**
  * A data status banner (VISUAL_DIRECTION.md §5): a solid container with 16 dp corners and padding, an icon, a title,
- * a detail line and one action. When the banner is at least 360 dp wide and the font is not large, the action sits at
- * the end, centred on the text; otherwise it goes below the text, end-aligned. On the atmosphere it stays solid.
+ * a detail line and one action. On windows at least 360 dp wide the action sits at the end of the title row; at large
+ * font sizes (or in a very narrow banner) it goes below the text, end-aligned, 8 dp under it. On the atmosphere it stays
+ * solid. A disabled action that explains itself (a [SkwirlAction.stateDescription]) keeps full contrast.
  *
  * Only [title] is a polite live region, so a ticking age in [detail] is not announced again. Show one banner at a time.
  */
@@ -52,25 +75,44 @@ fun StatusBanner(
     val container = if (tone == BannerTone.FAILURE) scheme.errorContainer else scheme.secondaryContainer
     val content = if (tone == BannerTone.FAILURE) scheme.onErrorContainer else scheme.onSecondaryContainer
     val largeFont = isLargeFont()
-    val inlineMinWidth = SkwirlTheme.sizes.bannerInlineActionMinWidth
+    val density = LocalDensity.current
+    val windowWidth =
+        with(density) {
+            LocalWindowInfo.current.containerSize.width
+                .toDp()
+        }
+    val spacing = SkwirlTheme.spacing
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = container,
         contentColor = content,
         shape = SkwirlTheme.shapes.large,
     ) {
-        BoxWithConstraints(modifier = Modifier.padding(SkwirlTheme.spacing.space4)) {
-            // maxWidth is inside the padding; the rule is about the banner's own width.
-            val inline = !largeFont && maxWidth + SkwirlTheme.spacing.space4 * 2 >= inlineMinWidth
-            if (inline) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+        BoxWithConstraints {
+            if (bannerActionInline(windowWidth, maxWidth, largeFont)) {
+                // The 48 dp action is lifted so its label centres on the title line instead of pushing the detail down.
+                val titleLine =
+                    with(density) {
+                        SkwirlTheme.typography.titleMedium.lineHeight
+                            .toDp()
+                    }
+                val lift = (SkwirlTheme.sizes.minTouchTarget - titleLine) / 2
+                Row(modifier = Modifier.padding(spacing.space4), verticalAlignment = Alignment.Top) {
                     BannerText(title, detail, iconRes, Modifier.weight(1f))
-                    Spacer(Modifier.width(SkwirlTheme.spacing.space2))
-                    BannerAction(action, content)
+                    Spacer(Modifier.width(spacing.space2))
+                    BannerAction(action, content, Modifier.offset(y = -lift))
                 }
             } else {
-                Column(Modifier.fillMaxWidth()) {
+                // The action's 48 dp target has 4 dp above its 40 dp pill; 4 more make the 8 dp gap, and its lower
+                // inset stands in for most of the bottom padding.
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(start = spacing.space4, top = spacing.space4, end = spacing.space4, bottom = spacing.space1),
+                ) {
                     BannerText(title, detail, iconRes)
+                    Spacer(Modifier.height(spacing.space1))
                     BannerAction(action, content, Modifier.align(Alignment.End))
                 }
             }
@@ -108,11 +150,12 @@ private fun BannerAction(
     content: Color,
     modifier: Modifier = Modifier,
 ) {
+    val disabled = if (action.stateDescription != null) content else content.copy(alpha = DISABLED_ACTION_ALPHA)
     TextButton(
         onClick = action.onClick,
         modifier = modifier.skwirlFocusRing(content).actionSemantics(action),
         enabled = action.enabled,
-        colors = ButtonDefaults.textButtonColors(contentColor = content),
+        colors = ButtonDefaults.textButtonColors(contentColor = content, disabledContentColor = disabled),
     ) {
         Text(text = action.label, style = SkwirlTheme.typography.labelLarge)
     }
@@ -123,7 +166,8 @@ private fun BannerAction(
  *
  * @param ageText relative age, e.g. "2 h ago".
  * @param timeText absolute retrieval time in the place's time zone, e.g. "12:10".
- * @param refreshing disables the action, with the state spoken as "Refreshing…"; the banner stays until the result.
+ * @param refreshing disables the action and labels it "Refreshing…" (full contrast, also spoken as its state); the banner
+ *   stays until the result.
  */
 @Composable
 fun StaleBanner(
@@ -140,7 +184,7 @@ fun StaleBanner(
         iconRes = SkwirlIcons.Clock,
         action =
             SkwirlAction(
-                label = stringResource(R.string.ds_action_refresh),
+                label = if (refreshing) refreshingText else stringResource(R.string.ds_action_refresh),
                 onClick = onRefresh,
                 contentDescription = stringResource(R.string.ds_action_refresh_description),
                 enabled = !refreshing,
