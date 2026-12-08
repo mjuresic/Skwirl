@@ -52,6 +52,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -98,7 +99,8 @@ internal fun PlaceRow(
                 .skwirlFocusRing(SkwirlTheme.colorScheme.primary)
                 .clip(shape)
                 .clickable(enabled = enabled, role = Role.Button) { onSelect(item.place) }
-                .semantics { contentDescription = spoken }
+                // Clear the child Texts so TalkBack reads the spoken label once, not label + visible text.
+                .clearAndSetSemantics { contentDescription = spoken }
                 .heightIn(min = SkwirlTheme.sizes.rowMinHeight)
                 .padding(horizontal = inset, vertical = SkwirlTheme.spacing.space3),
         // Top, so the glyph stays with the name when the region wraps at large font sizes.

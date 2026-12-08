@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
@@ -256,7 +257,8 @@ class PlaceSearchScreenTest {
         show()
 
         rule.onNodeWithText("Recent").assert(isHeading)
-        row(SPLIT).assertExists()
+        // One spoken label per row: the visible name and region are not merged in a second time.
+        row(SPLIT).assertExists().assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Text))
         val clear = rule.onNodeWithContentDescription("Clear recent searches")
         clear.assertMinTouchTarget().performClick()
         rule.onNode(hasText("Clear recent searches?") and hasAnyAncestor(isDialog())).assertExists()

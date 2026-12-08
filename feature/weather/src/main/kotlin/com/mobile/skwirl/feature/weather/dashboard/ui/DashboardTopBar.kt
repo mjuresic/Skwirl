@@ -163,7 +163,8 @@ private fun PlaceSelector(
                 .skwirlFocusRing(SkwirlTheme.colors.heroAccent)
                 .clip(shape)
                 .clickable(role = Role.Button, onClick = action.searchOpener.open)
-                .semantics {
+                // Clear the child Text so TalkBack reads the label once, not "Zagreb, change place, Zagreb".
+                .clearAndSetSemantics {
                     heading()
                     contentDescription = label
                 }.heightIn(min = SkwirlTheme.sizes.minTouchTarget)

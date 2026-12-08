@@ -92,7 +92,7 @@ class WeatherDashboardUiTest {
             "Forecast: 18 degrees Celsius, partly cloudy, feels like 16. High 19, low 11. Local time 14:20, Mon 7 Dec.",
         ).assertExists()
         node("Forecast for 14:00. Retrieved 14:17. Source Open-Meteo. Times are local to Split.").assertExists()
-        rule.onNodeWithText("Split").assert(isHeading)
+        node("Split, change place").assert(isHeading)
     }
 
     @Test
@@ -266,7 +266,7 @@ class WeatherDashboardUiTest {
 
         rule.onNodeWithTag(LOAD_STATUS_TAG).assert(isPoliteLiveRegion).assertContentDescriptionEquals("Loading forecast")
         rule.onNodeWithTag(SKELETON_TAG, useUnmergedTree = true).assertExists()
-        rule.onNodeWithText("Split").assert(isHeading)
+        node("Split, change place").assert(isHeading)
     }
 
     @Test
@@ -282,6 +282,8 @@ class WeatherDashboardUiTest {
 
         val selector = node("Split, change place")
         selector.assert(isHeading).assert(hasClickAction()).assertMinTouchTarget()
+        // The visible name is cleared from the merged node, so TalkBack does not read "Split" twice.
+        selector.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Text))
         selector.performClick()
 
         assertEquals(1, searches)
@@ -444,7 +446,7 @@ class WeatherDashboardUiTest {
 
         val bar = rule.onNodeWithTag(TOP_BAR_TAG).fetchSemanticsNode().boundsInRoot
         assertEquals(0f, bar.top)
-        rule.onNodeWithText("Split").assert(isHeading)
+        node("Split, change place").assert(isHeading)
     }
 
     @Test
