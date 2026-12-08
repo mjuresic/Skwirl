@@ -15,6 +15,7 @@ Alternatives rejected, Consequences/cost. "Proposed" ADRs are finalised by the t
 | 0008 | Time handling, time zones, DST and staleness | Accepted (W-001) |
 | 0009 | Weather provider: Open-Meteo and response handling | Accepted (W-002) |
 | 0010 | Navigation: Navigation 3 shell and adaptive navigation | Accepted (W-007) |
+| 0011 | Data caching: Room forecast cache, schema, freshness and retention | Accepted (W-004) |
 
-Planned (created by their tasks): data caching (W-004), provider choice for routing (J-005),
+Planned (created by their tasks): provider choice for routing (J-005),
 risk rules / RiskProfile v1 (J-003), optional AI (X-006).
