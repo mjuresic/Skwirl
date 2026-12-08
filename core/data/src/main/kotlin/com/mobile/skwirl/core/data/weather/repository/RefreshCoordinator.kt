@@ -32,16 +32,24 @@ internal data class RefreshStatus(
     val hold: RateLimitHold? = null,
 )
 
+/** A requested refresh and the place's status at the moment of that decision, before any work could finish. */
+internal class PendingRefresh(
+    val result: Deferred<RefreshResult>,
+    val status: RefreshStatus,
+)
+
 /** No request is sent in `[from, until)`. A clock set back to before [from] ends the hold instead of extending it. */
 internal data class RateLimitHold(
     val from: Instant,
     val until: Instant,
     val blocksExplicit: Boolean,
 ) {
+    fun isActive(now: Instant): Boolean = !now.isBefore(from) && now.isBefore(until)
+
     fun blocks(
         trigger: RefreshTrigger,
         now: Instant,
-    ): Boolean = (trigger == RefreshTrigger.AUTOMATIC || blocksExplicit) && !now.isBefore(from) && now.isBefore(until)
+    ): Boolean = (trigger == RefreshTrigger.AUTOMATIC || blocksExplicit) && isActive(now)
 }
 
 /**
@@ -58,29 +66,52 @@ internal class RefreshCoordinator(
     private val lock = Any()
     private val inFlight = mutableMapOf<PlaceKey, Deferred<RefreshResult>>()
 
-    /** Only places that are refreshing or whose last refresh failed have an entry. */
+    private val observers = mutableMapOf<PlaceKey, Int>()
+
+    /**
+     * Entries exist for places that are refreshing, and for failures somebody can still use: an observed place or one
+     * inside a 429 hold. Others are dropped, so the map does not grow with every place ever visited.
+     */
     private val statuses = MutableStateFlow(emptyMap<PlaceKey, RefreshStatus>())
 
     fun status(key: PlaceKey): Flow<RefreshStatus> = statuses.map { it[key] ?: RefreshStatus() }.distinctUntilChanged()
 
     fun currentStatus(key: PlaceKey): RefreshStatus = statuses.value[key] ?: RefreshStatus()
 
+    /** Keeps the failure of [key] available for as long as [block], an observation of that place, runs. */
+    suspend fun observing(
+        key: PlaceKey,
+        block: suspend () -> Unit,
+    ) {
+        synchronized(lock) { observers[key] = (observers[key] ?: 0) + 1 }
+        try {
+            block()
+        } finally {
+            synchronized(lock) {
+                val remaining = observers.getValue(key) - 1
+                if (remaining == 0) observers.remove(key) else observers[key] = remaining
+                dropUnusedFailures()
+            }
+        }
+    }
+
     /**
      * Joins the running refresh for [key], or starts [work]. Inside a 429 hold nothing is started and the returned
-     * value already holds `RateLimited` with the remaining wait. The status says "refreshing" before this returns.
+     * result already holds `RateLimited` with the remaining wait.
      */
     fun refresh(
         key: PlaceKey,
         trigger: RefreshTrigger,
         work: suspend () -> RefreshResult,
-    ): Deferred<RefreshResult> {
-        val refresh =
+    ): PendingRefresh {
+        val pending =
             synchronized(lock) {
-                inFlight[key] ?: held(key, trigger) ?: newRefresh(key, work)
+                val result = inFlight[key] ?: held(key, trigger) ?: newRefresh(key, work)
+                PendingRefresh(result, currentStatus(key))
             }
         // Started outside the lock: an immediate dispatcher would otherwise finish before the entry is registered.
-        refresh.start()
-        return refresh
+        pending.result.start()
+        return pending
     }
 
     private fun held(
@@ -122,7 +153,16 @@ internal class RefreshCoordinator(
             } else {
                 statuses.value += key to RefreshStatus(lastError = error, hold = holdFor(error))
             }
+            dropUnusedFailures()
         }
+    }
+
+    private fun dropUnusedFailures() {
+        val now = clock.instant()
+        statuses.value =
+            statuses.value.filter { (key, status) ->
+                status.isRefreshing || key in observers || status.hold?.isActive(now) == true
+            }
     }
 
     private fun holdFor(error: WeatherError): RateLimitHold? {

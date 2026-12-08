@@ -180,7 +180,7 @@ class OfflineFirstWeatherRepositoryTest {
                 val settled = awaitSettled()
 
                 assertNull(settled.forecast)
-                assertEquals(WeatherError.Unknown("IllegalStateException"), settled.lastError)
+                assertEquals(WeatherError.Unknown("Storage failure: IllegalStateException"), settled.lastError)
             }
         }
 

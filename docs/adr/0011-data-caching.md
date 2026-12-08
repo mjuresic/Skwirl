@@ -148,9 +148,16 @@ URL) is persisted on every snapshot so UI screens always render the required Ope
 after `replace`.
 
 - **When it fetches:** once when `observeForecast` is collected and the entry is missing, `STALE` or `EXPIRED_COVERAGE`,
-  and on every `refresh`. There is no timer and no automatic retry after a failure.
+  and on every `refresh`. There is no timer and no automatic retry after a failure. The first emission is the cache as
+  found plus that decision, even if the refresh finishes immediately.
+- **Success** means the forecast could be read back from the cache after the write. If retention or a concurrent delete
+  removed it, the result is `NotFound`.
 - **Failures:** the cache is left alone; the snapshot carries `lastError` until the next attempt. An entry removed while
-  observed is reported as `NotFound`. Unexpected exceptions become `Unknown` with the class name only.
+  observed is reported as `NotFound`. Unexpected exceptions become `Unknown` with the class name only. A failure is
+  remembered only while the place is observed or held by a 429, so the in-memory status does not grow without bound.
+- **Storage exceptions** (read, observe or write) do not end `observeForecast`. They are reported as
+  `Unknown("Storage failure: <class>")`; the content already shown is kept, and the cache is subscribed again at the next
+  refresh status change, so `refresh` is the way to retry. Cancellation and `Error`s still propagate.
 - **One request per `PlaceKey`:** concurrent callers share it. It runs in the application scope, so a cancelled collector
   or caller stops waiting without cancelling it, and the result is still cached. It ends on its own because the HTTP
   calls have timeouts and a bounded number (ADR-0009).

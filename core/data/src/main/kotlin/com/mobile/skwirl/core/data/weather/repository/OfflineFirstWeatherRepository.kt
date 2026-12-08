@@ -1,6 +1,7 @@
 package com.mobile.skwirl.core.data.weather.repository
 
 import com.mobile.skwirl.core.data.cache.CacheStatus
+import com.mobile.skwirl.core.data.cache.CachedForecast
 import com.mobile.skwirl.core.data.cache.ForecastCache
 import com.mobile.skwirl.core.data.cache.PlaceKey
 import com.mobile.skwirl.core.data.di.ApplicationScope
@@ -15,10 +16,12 @@ import com.mobile.skwirl.core.domain.weather.WeatherError
 import com.mobile.skwirl.core.domain.weather.WeatherRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import java.time.Clock
@@ -28,9 +31,11 @@ import javax.inject.Singleton
 /**
  * [WeatherRepository] with [ForecastCache] as the single source of truth (ADR-0011, "Repository policy").
  *
- * - Collecting [observeForecast] refreshes a missing, stale or out-of-coverage forecast once. There is no timer: a later
- *   collection or [refresh] is what tries again.
- * - A failed refresh leaves the cache untouched and is reported as `lastError` until the next attempt.
+ * - Collecting [observeForecast] emits what is cached, then refreshes a missing, stale or out-of-coverage forecast once.
+ *   There is no timer: a later collection or [refresh] is what tries again.
+ * - A failed refresh leaves the cache untouched and is reported as `lastError` while the place stays observed.
+ * - Storage exceptions do not end the flow. They are `lastError = Unknown("Storage failure: <class>")`, the content
+ *   already shown is kept, and the cache is read again at the next refresh status change.
  * - Retention is enforced by [ForecastCache.replace] itself, so nothing is evicted separately here.
  *
  * Main-safety comes from the cache and the remote data source; refreshes run in the application scope.
@@ -46,61 +51,61 @@ internal class OfflineFirstWeatherRepository
     ) : WeatherRepository {
         private val refreshes = RefreshCoordinator(applicationScope, clock)
 
+        @OptIn(ExperimentalCoroutinesApi::class)
         override fun observeForecast(place: Place): Flow<ForecastSnapshot> =
             flow {
                 val key = PlaceKey.from(place)
-                // Started before the first emission, so a cache miss is never reported as idle.
-                if (cache.get(place)?.status != CacheStatus.FRESH) {
-                    startRefresh(place, RefreshTrigger.AUTOMATIC)
+                refreshes.observing(key) {
+                    val initial = catching({ CacheRead.Failed(storageError(it)) }) { CacheRead.Content(cache.get(place)) }
+                    val isFresh = initial is CacheRead.Content && initial.cached?.status == CacheStatus.FRESH
+                    // The first snapshot is the cache as found plus the refresh decision, however fast that refresh is.
+                    val decided =
+                        if (isFresh) refreshes.currentStatus(key) else startRefresh(place, RefreshTrigger.AUTOMATIC).status
+                    var shown = snapshotOf(place, initial, decided, previous = null, clock)
+                    emit(shown)
+                    refreshes
+                        .status(key)
+                        // Subscribing anew for every status means its data is never older than the status.
+                        .flatMapLatest { status -> cacheReads(place).map { status to it } }
+                        // An outdated pair is dropped: the newer status has its own subscription.
+                        .filter { (status, _) -> status == refreshes.currentStatus(key) }
+                        .collect { (status, read) ->
+                            shown = snapshotOf(place, read, status, previous = shown, clock)
+                            emit(shown)
+                        }
                 }
-                emitAll(
-                    // Both flows only signal a change. The status is read first and the cache second, because Room may
-                    // announce a write after the refresh has ended and the two flows are not ordered with each other.
-                    combine(cache.observe(place), refreshes.status(key)) { _, _ -> }
-                        .map { snapshot(place, refreshes.currentStatus(key)) }
-                        .distinctUntilChanged { old, new -> old.hasSameContentAs(new) },
-                )
-            }
+            }.distinctUntilChanged { old, new -> old.hasSameContentAs(new) }
 
         /** Fetches even when the cache is fresh, except inside a 429 `Retry-After` window. */
         override suspend fun refresh(place: Place): DomainResult<Forecast, WeatherError> =
             // The shared result carries the place of whoever started it.
-            startRefresh(place, RefreshTrigger.EXPLICIT).await().map { it.copy(place = place) }
+            startRefresh(place, RefreshTrigger.EXPLICIT).result.await().map { it.copy(place = place) }
 
         private fun startRefresh(
             place: Place,
             trigger: RefreshTrigger,
-        ) = refreshes.refresh(PlaceKey.from(place), trigger) { fetchAndStore(place) }
+        ): PendingRefresh = refreshes.refresh(PlaceKey.from(place), trigger) { fetchAndStore(place) }
 
-        private suspend fun snapshot(
-            place: Place,
-            status: RefreshStatus,
-        ): ForecastSnapshot {
-            val cached = cache.get(place)
-            // Nothing cached, nothing running and no failure means the entry was removed while being observed.
-            val removed = cached == null && !status.isRefreshing && status.lastError == null
-            return ForecastSnapshot(
-                place = place,
-                forecast = cached?.forecast,
-                freshness = cached?.freshness,
-                isRefreshing = status.isRefreshing,
-                lastError = if (removed) WeatherError.NotFound("No cached forecast") else status.lastError,
-            )
-        }
-
-        // A refresh nobody awaits must still end in a typed error; messages are dropped as they may quote the request.
-        @Suppress("TooGenericExceptionCaught")
-        private suspend fun fetchAndStore(place: Place): DomainResult<Forecast, WeatherError> =
-            try {
-                when (val result = remote.fetchForecast(place)) {
-                    is DomainResult.Success -> store(place, result.value)
-                    is DomainResult.Failure -> result
+        private fun cacheReads(place: Place): Flow<CacheRead> =
+            cache
+                .observe(place)
+                .map<CachedForecast?, CacheRead> { CacheRead.Content(it) }
+                .catch { failure ->
+                    if (failure is CancellationException || failure !is Exception) throw failure
+                    emit(CacheRead.Failed(storageError(failure)))
                 }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (failure: Exception) {
-                DomainResult.Failure(WeatherError.Unknown(failure.javaClass.simpleName))
+
+        private suspend fun fetchAndStore(place: Place): DomainResult<Forecast, WeatherError> {
+            // A refresh nobody awaits must still end in a typed error.
+            val fetched: DomainResult<RemoteForecast, WeatherError> =
+                catching({ DomainResult.Failure(WeatherError.Unknown(it.javaClass.simpleName)) }) {
+                    remote.fetchForecast(place)
+                }
+            return when (fetched) {
+                is DomainResult.Success -> catching({ DomainResult.Failure(storageError(it)) }) { store(place, fetched.value) }
+                is DomainResult.Failure -> fetched
             }
+        }
 
         private suspend fun store(
             place: Place,
@@ -112,15 +117,25 @@ internal class OfflineFirstWeatherRepository
                 return DomainResult.Failure(WeatherError.Parse("Partial forecast discarded"))
             }
             cache.replace(place, fetched)
-            return DomainResult.Success(cache.get(place)?.forecast ?: fetched)
+            return readBack(place)
         }
 
-        /** Ignores when freshness was evaluated: the passage of time alone must not produce a new emission. */
-        private fun ForecastSnapshot.hasSameContentAs(other: ForecastSnapshot): Boolean =
-            forecast == other.forecast &&
-                isRefreshing == other.isRefreshing &&
-                lastError == other.lastError &&
-                freshness?.isCurrentStale == other.freshness?.isCurrentStale &&
-                freshness?.isForecastStale == other.freshness?.isForecastStale &&
-                freshness?.isBeyondCoverage == other.freshness?.isBeyondCoverage
+        /** Retention or a concurrent delete may already have removed a write; success is only what observers can read. */
+        private suspend fun readBack(place: Place): DomainResult<Forecast, WeatherError> =
+            cache.get(place)?.let { DomainResult.Success(it.forecast) }
+                ?: DomainResult.Failure(WeatherError.NotFound("Fetched forecast not cached"))
+
+        // The one place exceptions become values. Messages are dropped because they may quote the request.
+        @Suppress("TooGenericExceptionCaught")
+        private suspend fun <T> catching(
+            onFailure: (Exception) -> T,
+            block: suspend () -> T,
+        ): T =
+            try {
+                block()
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (failure: Exception) {
+                onFailure(failure)
+            }
     }
