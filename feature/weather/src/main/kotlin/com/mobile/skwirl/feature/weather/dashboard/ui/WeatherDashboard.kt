@@ -30,16 +30,20 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -51,6 +55,7 @@ import androidx.compose.ui.zIndex
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.core.designsystem.theme.isLargeFont
 import com.mobile.skwirl.feature.weather.dashboard.WeatherUiState
+import com.mobile.skwirl.feature.weather.search.ui.SearchTransition
 import kotlin.math.roundToInt
 
 /** Which hourly view is shown, and the toggle between them. */
@@ -68,6 +73,9 @@ internal const val DASHBOARD_SCROLL_TAG = "dashboardScroll"
  * the app bar, banner and hero, and one sheet rising over it with the hourly curve, 7 days, details and the source
  * attribution. Everything scrolls as one column, edge to edge, and pull-to-refresh is a shortcut for [onRefresh].
  *
+ * [onSearch] opens search, from the place selector in the app bar or from the welcome block. When the screen comes back
+ * after search, keyboard focus returns to the control that opened it (SCREENS.md §0).
+ *
  * Stateless; [com.mobile.skwirl.feature.weather.WeatherHomeScreen] connects it to the view model.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -76,9 +84,11 @@ internal fun WeatherDashboard(
     state: WeatherUiState,
     onRefresh: () -> Unit,
     onRetry: () -> Unit,
+    onSearch: () -> Unit,
     modifier: Modifier = Modifier,
     scrollState: ScrollState = rememberScrollState(),
     width: WidthClass = currentWindowWidthClass(),
+    searchTransition: SearchTransition? = null,
 ) {
     val content = state as? WeatherUiState.Content
     val refreshing = content?.isRefreshing == true
@@ -91,6 +101,12 @@ internal fun WeatherDashboard(
     val density = LocalDensity.current
     var barHeight by remember { mutableIntStateOf(0) }
     val topSpace = with(density) { barHeight.toDp() }
+    val searchOpener = rememberSearchOpener(onSearch)
+    val currentOnRefresh by rememberUpdatedState(onRefresh)
+    val barActions =
+        remember(searchOpener, searchTransition) {
+            TopBarActions({ currentOnRefresh() }, searchOpener.open, searchOpener.focus, searchTransition)
+        }
     BoxWithConstraints(modifier = modifier.fillMaxSize().background(SkwirlTheme.colorScheme.background)) {
         val viewport = maxHeight
         // First in the tree, so TalkBack and keyboard reach it first; drawn above the page.
@@ -99,7 +115,7 @@ internal fun WeatherDashboard(
             content = content,
             scrolled = scrolled,
             width = width,
-            onRefresh = onRefresh,
+            actions = barActions,
             modifier = Modifier.zIndex(1f).onSizeChanged { barHeight = it.height },
         )
         PullToRefreshBox(
@@ -120,7 +136,7 @@ internal fun WeatherDashboard(
                             width = width,
                             entrance = entrance,
                             hourlyView = HourlyViewChoice(showList) { chosenView = !showList },
-                            onRetry = onRetry,
+                            actions = SheetActions(onRetry, searchOpener),
                         )
                     },
                 )
@@ -167,7 +183,7 @@ private fun DashboardSheet(
     width: WidthClass,
     entrance: DashboardEntrance,
     hourlyView: HourlyViewChoice,
-    onRetry: () -> Unit,
+    actions: SheetActions,
 ) {
     val colors = SkwirlTheme.colors
     val shape = RoundedCornerShape(topStart = DashboardDimens.SheetCorner, topEnd = DashboardDimens.SheetCorner)
@@ -203,8 +219,8 @@ private fun DashboardSheet(
                 when (target) {
                     is WeatherUiState.Content -> SheetContent(target, width, entrance, hourlyView)
                     is WeatherUiState.Loading -> LoadingSkeleton(margin(width))
-                    is WeatherUiState.Error -> DashboardError(target, onRetry)
-                    WeatherUiState.NoPlace -> WelcomeBlock()
+                    is WeatherUiState.Error -> DashboardError(target, actions.onRetry)
+                    WeatherUiState.NoPlace -> WelcomeBlock(onSearch = actions.searchOpener.open, searchFocus = actions.searchOpener.focus)
                 }
             }
             Spacer(Modifier.height(SkwirlTheme.spacing.space12))
@@ -248,6 +264,47 @@ private fun SheetContent(
         }
         Spacer(Modifier.height(SkwirlTheme.spacing.space6))
         AttributionLink(content.attribution, Modifier.padding(horizontal = margin - SkwirlTheme.spacing.space1))
+    }
+}
+
+/** What the sheet's states do: retry a failed load, and open search from the welcome block. */
+@Immutable
+private data class SheetActions(
+    val onRetry: () -> Unit,
+    val searchOpener: SearchOpener,
+)
+
+/**
+ * Opens search and remembers that it did, across leaving composition (search replaces this screen), so that on the way
+ * back keyboard focus returns to the opener: the place selector, or the welcome block's button. In touch mode nothing
+ * takes focus and the request does nothing.
+ */
+@Stable
+internal class SearchOpener(
+    val open: () -> Unit,
+    val focus: FocusRequester,
+)
+
+@Composable
+private fun rememberSearchOpener(onSearch: () -> Unit): SearchOpener {
+    var opened by rememberSaveable { mutableStateOf(false) }
+    val focus = remember { FocusRequester() }
+    val currentOnSearch by rememberUpdatedState(onSearch)
+    // Runs once per composition of this screen, that is when it comes back from search.
+    LaunchedEffect(focus) {
+        if (opened) {
+            opened = false
+            focus.requestFocus()
+        }
+    }
+    return remember(focus) {
+        SearchOpener(
+            open = {
+                opened = true
+                currentOnSearch()
+            },
+            focus = focus,
+        )
     }
 }
 

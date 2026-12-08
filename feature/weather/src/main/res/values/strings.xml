@@ -169,4 +169,48 @@
     <string name="weather_condition_thunderstorm_heavy_hail">Thunderstorm with heavy hail</string>
     <string name="weather_condition_unknown">Condition unknown</string>
     <string name="weather_condition_missing">Condition not available</string>
+    <!-- Place selector and the welcome block's entry to search (SCREENS.md §1.3, §1.4) -->
+    <string name="weather_change_place">%1$s, change place</string>
+    <string name="weather_search_for_place">Search for a place</string>
+
+    <!-- Search and results (SCREENS.md §2) -->
+    <string name="search_field_label">Search for a place</string>
+    <string name="search_back">Back</string>
+    <string name="search_clear">Clear search</string>
+    <string name="search_searching">Searching…</string>
+    <plurals name="search_result_count">
+        <item quantity="one">%1$d result</item>
+        <item quantity="other">%1$d results</item>
+    </plurals>
+    <plurals name="search_result_count_spoken">
+        <item quantity="one">%1$d place found for “%2$s”</item>
+        <item quantity="other">%1$d places found for “%2$s”</item>
+    </plurals>
+    <string name="search_empty_title">No places found for “%1$s”</string>
+    <string name="search_empty_message">Check the spelling or try a nearby town.</string>
+    <string name="search_empty_spoken">No places found for “%1$s”. Check the spelling or try a nearby town.</string>
+    <string name="search_error_title">Search didn’t work</string>
+    <string name="search_error_spoken">Search didn’t work. %1$s</string>
+    <string name="search_rate_limited_status">Too many searches</string>
+    <string name="search_rate_limited_body">Try again shortly.</string>
+    <string name="search_rate_limited_message">Too many searches. Try again shortly.</string>
+    <string name="search_offline_title">You’re offline</string>
+    <string name="search_offline_message">Search needs a connection.</string>
+    <string name="search_offline_spoken">You’re offline. Search needs a connection.</string>
+    <string name="search_error_timeout">The place search took too long to answer.</string>
+    <string name="search_error_connection">Couldn’t reach the place search.</string>
+    <string name="search_error_server">The place search is having problems. Try again in a few minutes.</string>
+    <string name="search_error_generic">Something went wrong while searching. Try again.</string>
+    <string name="search_retry_description">Retry search</string>
+    <string name="search_idle_title">Search for a town or city</string>
+    <string name="search_idle_message">Type two or more letters, then choose the right place from the list.</string>
+    <string name="search_recent">Recent</string>
+    <string name="search_recent_clear">Clear</string>
+    <string name="search_recent_clear_description">Clear recent searches</string>
+    <string name="search_recent_clear_title">Clear recent searches?</string>
+    <string name="search_recent_clear_confirm">Clear</string>
+    <string name="search_recent_clear_cancel">Cancel</string>
+    <!-- Spoken result row: one node per place (SCREENS.md §2 TalkBack). -->
+    <string name="search_result_spoken_name_region_country">%1$s, %2$s, %3$s</string>
+    <string name="search_result_spoken_name_part">%1$s, %2$s</string>
 </resources>

@@ -31,7 +31,7 @@ class DashboardWindowClassTest {
             SkwirlTheme(reduceMotion = true) {
                 Row {
                     Spacer(Modifier.width(RAIL).fillMaxHeight())
-                    WeatherDashboard(state = DashboardSamples.content, onRefresh = {}, onRetry = {})
+                    WeatherDashboard(state = DashboardSamples.content, onRefresh = {}, onRetry = {}, onSearch = {})
                 }
             }
         }

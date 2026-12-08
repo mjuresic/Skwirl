@@ -108,6 +108,7 @@ class DashboardCaptureTest {
                             state = shot.state,
                             onRefresh = {},
                             onRetry = {},
+                            onSearch = {},
                             scrollState = key(shot.name) { rememberScrollState(scroll) },
                             // The capture window is wider than every shot; each shot is its own window.
                             width = widthClass(shot.width, 600.dp, 840.dp),

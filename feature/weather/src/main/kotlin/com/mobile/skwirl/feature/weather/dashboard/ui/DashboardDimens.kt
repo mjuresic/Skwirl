@@ -13,6 +13,10 @@ internal object DashboardDimens {
     val AtmosphereUnderSheet = 48.dp
 
     val TopBar = 64.dp
+
+    /** Inner start padding and corner of the place selector's pill (SCREENS.md §1.3). */
+    val SelectorPadding = 8.dp
+    val SelectorCorner = 24.dp
     val RefreshLine = 2.dp
 
     /** The invisible live-region node that announces the load; drawn nowhere, big enough to be kept in the tree. */

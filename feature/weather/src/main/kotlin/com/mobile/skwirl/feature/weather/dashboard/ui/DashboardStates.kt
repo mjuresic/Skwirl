@@ -14,11 +14,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -28,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import com.mobile.skwirl.core.designsystem.component.ErrorRetry
+import com.mobile.skwirl.core.designsystem.component.skwirlFocusRing
 import com.mobile.skwirl.core.designsystem.icon.SkwirlIcons
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.core.domain.weather.NetworkFailureKind
@@ -135,9 +141,18 @@ internal fun WeatherError.messageRes(): Int =
         }
     }
 
-/** No place yet: the welcome block on the sheet. Search arrives with W-011. */
+/**
+ * No place yet: the welcome block on the sheet, with "Search for a place" as its one filled action (SCREENS.md §1.4).
+ * "Use my location" arrives with W-013.
+ *
+ * @param searchFocus lets the screen return focus to the button when search closes.
+ */
 @Composable
-internal fun WelcomeBlock(modifier: Modifier = Modifier) {
+internal fun WelcomeBlock(
+    onSearch: () -> Unit,
+    modifier: Modifier = Modifier,
+    searchFocus: FocusRequester = remember { FocusRequester() },
+) {
     Column(
         modifier =
             modifier
@@ -163,14 +178,30 @@ internal fun WelcomeBlock(modifier: Modifier = Modifier) {
             color = SkwirlTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+        Spacer(Modifier.height(SkwirlTheme.spacing.space6))
+        Button(
+            onClick = onSearch,
+            modifier = Modifier.focusRequester(searchFocus).skwirlFocusRing(SkwirlTheme.colorScheme.primary),
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.weather_ic_search),
+                contentDescription = null,
+                modifier = Modifier.size(ButtonDefaults.IconSize),
+            )
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            Text(stringResource(R.string.weather_search_for_place), style = SkwirlTheme.typography.labelLarge)
+        }
     }
 }
 
-/** A 48 dp outline glyph in a 96 dp `tile` circle, the interim illustration until the mascot exists (B-2). */
+/** A 48 dp outline glyph in a 96 dp `tile` circle, the interim illustration until the mascot exists (B-2). Decorative. */
 @Composable
-private fun StateIllustration(icon: Int) {
+internal fun StateIllustration(
+    icon: Int,
+    modifier: Modifier = Modifier,
+) {
     Box(
-        modifier = Modifier.size(SkwirlTheme.sizes.illustration).background(SkwirlTheme.colors.tile, CircleShape),
+        modifier = modifier.size(SkwirlTheme.sizes.illustration).background(SkwirlTheme.colors.tile, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

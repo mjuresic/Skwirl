@@ -1,9 +1,11 @@
 package com.mobile.skwirl.feature.weather.dashboard.ui
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,24 +14,33 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -37,6 +48,9 @@ import com.mobile.skwirl.core.designsystem.component.skwirlFocusRing
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.feature.weather.R
 import com.mobile.skwirl.feature.weather.dashboard.WeatherUiState
+import com.mobile.skwirl.feature.weather.search.ui.SearchTransition
+import com.mobile.skwirl.feature.weather.search.ui.rememberSearchBarShared
+import com.mobile.skwirl.feature.weather.search.ui.searchBarSharedBounds
 
 /** Test tag of the pinned app bar. */
 internal const val TOP_BAR_TAG = "dashboardTopBar"
@@ -48,6 +62,9 @@ internal const val TOP_BAR_TAG = "dashboardTopBar"
  * scrolls under the clock or the title unprotected. In both states the ink follows the theme (dark in light, light in
  * dark), so the theme-driven status-bar icons stay legible. While refreshing, a 2 dp indeterminate line runs along its
  * bottom edge; it is decorative for accessibility services.
+ *
+ * With a place, the title is the place selector (SCREENS.md §1.3): the name and a chevron in one heading button,
+ * "Split, change place", which opens search. Its pill grows into the search field when search opens.
  */
 @Composable
 internal fun DashboardTopBar(
@@ -55,7 +72,7 @@ internal fun DashboardTopBar(
     content: WeatherUiState.Content?,
     scrolled: Boolean,
     width: WidthClass,
-    onRefresh: () -> Unit,
+    actions: TopBarActions,
     modifier: Modifier = Modifier,
 ) {
     val motion = SkwirlTheme.motion
@@ -79,17 +96,23 @@ internal fun DashboardTopBar(
                     .align(Alignment.CenterHorizontally)
                     .widthIn(max = contentMaxWidth(width))
                     .fillMaxWidth()
-                    .padding(horizontal = margin(width))
+                    // The selector's pill pads its name, so the name still lines up with the hero below.
+                    .padding(start = margin(width) - DashboardDimens.SelectorPadding, end = margin(width))
                     .heightIn(min = DashboardDimens.TopBar),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = placeName ?: stringResource(R.string.weather_home_title),
-                style = SkwirlTheme.typography.headlineSmall,
-                color = ink,
-                modifier = Modifier.weight(1f).semantics { heading() },
-            )
-            if (content != null) RefreshButton(content.isRefreshing, ink, inkDisabled, onRefresh)
+            if (placeName != null) {
+                // The box takes the free width, so Refresh stays at the end; the selector wraps its name.
+                Box(Modifier.weight(1f)) { PlaceSelector(placeName, ink, actions) }
+            } else {
+                Text(
+                    text = stringResource(R.string.weather_home_title),
+                    style = SkwirlTheme.typography.headlineSmall,
+                    color = ink,
+                    modifier = Modifier.weight(1f).padding(start = DashboardDimens.SelectorPadding).semantics { heading() },
+                )
+            }
+            if (content != null) RefreshButton(content.isRefreshing, ink, inkDisabled, actions.onRefresh)
         }
         // No semantics: Material's progress indicator widens its accessibility bounds to about 22 dp, so this node
         // would lie over the bottom of the Refresh button and cut its accessible target below 48 dp. The state is
@@ -108,6 +131,59 @@ internal fun DashboardTopBar(
                 )
             }
         }
+    }
+}
+
+/**
+ * What the app bar does: refresh, and open search from the place selector, with the focus target that search returns to
+ * and the shared transition into the search field.
+ */
+@Stable
+internal class TopBarActions(
+    val onRefresh: () -> Unit,
+    val onSearch: () -> Unit,
+    val selectorFocus: FocusRequester,
+    val transition: SearchTransition?,
+)
+
+@Composable
+private fun PlaceSelector(
+    name: String,
+    ink: Color,
+    action: TopBarActions,
+    modifier: Modifier = Modifier,
+) {
+    val label = stringResource(R.string.weather_change_place, name)
+    val shape = RoundedCornerShape(DashboardDimens.SelectorCorner)
+    val sharedBar = rememberSearchBarShared(action.transition)
+    Row(
+        modifier =
+            modifier
+                .searchBarSharedBounds(sharedBar, shape)
+                .focusRequester(action.selectorFocus)
+                .skwirlFocusRing(SkwirlTheme.colors.heroAccent)
+                .clip(shape)
+                .clickable(role = Role.Button, onClick = action.onSearch)
+                .semantics {
+                    heading()
+                    contentDescription = label
+                }.heightIn(min = SkwirlTheme.sizes.minTouchTarget)
+                .padding(start = DashboardDimens.SelectorPadding, end = SkwirlTheme.spacing.space1),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = name,
+            style = SkwirlTheme.typography.headlineSmall,
+            color = ink,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        Spacer(Modifier.width(SkwirlTheme.spacing.space1))
+        Icon(
+            painter = painterResource(R.drawable.weather_ic_chevron_down),
+            contentDescription = null,
+            tint = ink,
+            modifier = Modifier.size(SkwirlTheme.sizes.iconControl),
+        )
     }
 }
 

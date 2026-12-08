@@ -12,7 +12,7 @@ import com.mobile.skwirl.feature.weather.dashboard.WeatherUiState
 @Composable
 private fun DashboardPreview(state: WeatherUiState) {
     SkwirlTheme(reduceMotion = true) {
-        WeatherDashboard(state = state, onRefresh = {}, onRetry = {})
+        WeatherDashboard(state = state, onRefresh = {}, onRetry = {}, onSearch = {})
     }
 }
 

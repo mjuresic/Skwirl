@@ -1,0 +1,290 @@
+package com.mobile.skwirl.feature.weather.search.ui
+
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import com.mobile.skwirl.core.designsystem.component.SectionHeader
+import com.mobile.skwirl.core.designsystem.component.skwirlFocusRing
+import com.mobile.skwirl.core.designsystem.icon.SkwirlIcons
+import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
+import com.mobile.skwirl.core.domain.place.Place
+import com.mobile.skwirl.core.domain.weather.NetworkFailureKind
+import com.mobile.skwirl.core.domain.weather.WeatherError
+import com.mobile.skwirl.feature.weather.R
+import com.mobile.skwirl.feature.weather.dashboard.ui.StateIllustration
+import com.mobile.skwirl.feature.weather.search.PlaceSearchContent
+import com.mobile.skwirl.feature.weather.search.PlaceSearchItemUi
+import com.mobile.skwirl.feature.weather.search.PlaceSearchUiState
+import com.mobile.skwirl.core.designsystem.R as DesignR
+
+/** Test tag of the status node. */
+internal const val SEARCH_STATUS_TAG = "searchStatus"
+
+/** A message in place of results: decorative illustration, title (a heading) and what to do. */
+@Immutable
+internal data class SearchMessageUi(
+    @param:DrawableRes val icon: Int,
+    val title: String,
+    val body: String,
+)
+
+/**
+ * The status of a search (SCREENS.md §2 "count/status"): a one-line [line] ("Searching…", "3 results") or, when there is
+ * nothing to list, a [message]. TalkBack speaks [spoken]. Only [settled] states are a polite live region, so each settled
+ * result set (or failure) is announced once, and "Searching…" is never announced while typing.
+ */
+@Immutable
+internal data class SearchStatus(
+    val spoken: String,
+    val settled: Boolean,
+    val line: String? = null,
+    val message: SearchMessageUi? = null,
+)
+
+@Composable
+internal fun searchStatus(content: PlaceSearchContent): SearchStatus? =
+    when (content) {
+        PlaceSearchContent.Idle, is PlaceSearchContent.Recent -> {
+            null
+        }
+
+        is PlaceSearchContent.Loading -> {
+            val searching = stringResource(R.string.search_searching)
+            SearchStatus(spoken = searching, settled = false, line = searching)
+        }
+
+        is PlaceSearchContent.Results -> {
+            val count = content.items.size
+            SearchStatus(
+                spoken = pluralStringResource(R.plurals.search_result_count_spoken, count, count, content.query),
+                settled = true,
+                line = pluralStringResource(R.plurals.search_result_count, count, count),
+            )
+        }
+
+        is PlaceSearchContent.Empty -> {
+            SearchStatus(
+                spoken = stringResource(R.string.search_empty_spoken, content.query),
+                settled = true,
+                message =
+                    SearchMessageUi(
+                        icon = R.drawable.weather_ic_acorn,
+                        title = stringResource(R.string.search_empty_title, content.query),
+                        body = stringResource(R.string.search_empty_message),
+                    ),
+            )
+        }
+
+        is PlaceSearchContent.Offline -> {
+            SearchStatus(
+                spoken = stringResource(R.string.search_offline_spoken),
+                settled = true,
+                message =
+                    SearchMessageUi(
+                        icon = SkwirlIcons.Offline,
+                        title = stringResource(R.string.search_offline_title),
+                        body = stringResource(R.string.search_offline_message),
+                    ),
+            )
+        }
+
+        is PlaceSearchContent.Error -> {
+            errorStatus(content)
+        }
+    }
+
+@Composable
+private fun errorStatus(content: PlaceSearchContent.Error): SearchStatus =
+    if (content.isRateLimited) {
+        SearchStatus(
+            spoken = stringResource(R.string.search_rate_limited_message),
+            settled = true,
+            message =
+                SearchMessageUi(
+                    icon = SkwirlIcons.Error,
+                    title = stringResource(R.string.search_rate_limited_status),
+                    body = stringResource(R.string.search_rate_limited_body),
+                ),
+        )
+    } else {
+        val cause = stringResource(content.error.searchMessageRes())
+        SearchStatus(
+            spoken = stringResource(R.string.search_error_spoken, cause),
+            settled = true,
+            message = SearchMessageUi(icon = SkwirlIcons.Error, title = stringResource(R.string.search_error_title), body = cause),
+        )
+    }
+
+/**
+ * The status as one node that keeps its identity across states (the same lazy item): its text changes and, once
+ * settled, it is a polite live region, so TalkBack announces it once. As a message it is also a heading.
+ */
+@Composable
+internal fun SearchStatusItem(
+    status: SearchStatus,
+    margin: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val message = status.message
+    Box(
+        modifier =
+            modifier
+                .testTag(SEARCH_STATUS_TAG)
+                .fillMaxWidth()
+                .semantics(mergeDescendants = true) {
+                    contentDescription = status.spoken
+                    if (status.settled) liveRegion = LiveRegionMode.Polite
+                    if (message != null) heading()
+                },
+    ) {
+        if (message != null) {
+            SearchMessage(icon = message.icon, title = message.title, message = message.body, titleIsHeading = false)
+        } else {
+            Text(
+                text = status.line.orEmpty(),
+                style = SkwirlTheme.typography.labelLarge,
+                color = SkwirlTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = margin, vertical = SkwirlTheme.spacing.space2),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun RetryButton(
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val retryDescription = stringResource(R.string.search_retry_description)
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Button(
+            onClick = onRetry,
+            modifier =
+                Modifier
+                    .skwirlFocusRing(SkwirlTheme.colorScheme.primary)
+                    .semantics { contentDescription = retryDescription },
+        ) {
+            Text(stringResource(DesignR.string.ds_action_retry), style = SkwirlTheme.typography.labelLarge)
+        }
+    }
+}
+
+/**
+ * Idle, no match, offline and failure (SCREENS.md §2): the decorative illustration slot (an outline glyph in a `tile`
+ * circle until the mascot exists, B-2), the title, and a plain-words message. Not a live region itself: the status
+ * node around it announces the state once.
+ */
+@Composable
+internal fun SearchMessage(
+    @DrawableRes icon: Int,
+    title: String,
+    message: String,
+    modifier: Modifier = Modifier,
+    titleIsHeading: Boolean = true,
+) {
+    val spacing = SkwirlTheme.spacing
+    Column(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(start = spacing.space8, end = spacing.space8, top = spacing.space6, bottom = spacing.space4)
+                .wrapContentWidth(Alignment.CenterHorizontally)
+                .widthIn(max = SkwirlTheme.sizes.errorMaxWidth),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        StateIllustration(icon)
+        Spacer(Modifier.height(spacing.space4))
+        Text(
+            text = title,
+            style = SkwirlTheme.typography.headlineSmall,
+            color = SkwirlTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+            modifier = if (titleIsHeading) Modifier.semantics { heading() } else Modifier,
+        )
+        Spacer(Modifier.height(spacing.space2))
+        Text(
+            text = message,
+            style = SkwirlTheme.typography.bodyLarge,
+            color = SkwirlTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** The cause of a failed search in words a person can act on. */
+internal fun WeatherError.searchMessageRes(): Int =
+    when (this) {
+        is WeatherError.Network -> {
+            when (kind) {
+                NetworkFailureKind.TIMEOUT -> R.string.search_error_timeout
+                NetworkFailureKind.OFFLINE, NetworkFailureKind.CONNECTION -> R.string.search_error_connection
+            }
+        }
+
+        is WeatherError.Http -> {
+            if (isServerError) R.string.search_error_server else R.string.search_error_generic
+        }
+
+        is WeatherError.RateLimited -> {
+            R.string.search_rate_limited_message
+        }
+
+        is WeatherError.NotFound, is WeatherError.Parse, is WeatherError.Unknown -> {
+            R.string.search_error_generic
+        }
+    }

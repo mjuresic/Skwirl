@@ -36,7 +36,7 @@ class DashboardAccessibilityChecksTest {
         )
         rule.setContent {
             SkwirlTheme(darkTheme = darkTheme, reduceMotion = true) {
-                WeatherDashboard(state = state, onRefresh = {}, onRetry = {})
+                WeatherDashboard(state = state, onRefresh = {}, onRetry = {}, onSearch = {})
             }
         }
         rule.onRoot().tryPerformAccessibilityChecks()

@@ -56,6 +56,7 @@ class WeatherDashboardUiTest {
 
     private var refreshes = 0
     private var retries = 0
+    private var searches = 0
 
     private fun show(
         state: WeatherUiState,
@@ -66,7 +67,7 @@ class WeatherDashboardUiTest {
             val density = LocalDensity.current.density
             CompositionLocalProvider(LocalDensity provides Density(density, fontScale)) {
                 SkwirlTheme(darkTheme = false, reduceMotion = reduceMotion) {
-                    WeatherDashboard(state = state, onRefresh = { refreshes++ }, onRetry = { retries++ })
+                    WeatherDashboard(state = state, onRefresh = { refreshes++ }, onRetry = { retries++ }, onSearch = { searches++ })
                 }
             }
         }
@@ -194,7 +195,11 @@ class WeatherDashboardUiTest {
     @Test
     fun offlineAndFailedBannersHaveTheirOwnWords() {
         var state by mutableStateOf<WeatherUiState>(DashboardSamples.offline)
-        rule.setContent { SkwirlTheme(reduceMotion = true) { WeatherDashboard(state, onRefresh = { refreshes++ }, onRetry = {}) } }
+        rule.setContent {
+            SkwirlTheme(
+                reduceMotion = true,
+            ) { WeatherDashboard(state, onRefresh = { refreshes++ }, onRetry = {}, onSearch = {}) }
+        }
 
         rule.onNodeWithText("Offline").assert(isPoliteLiveRegion)
         rule.onNodeWithText("Showing forecast retrieved 2 h ago (12:10)").assertExists()
@@ -272,6 +277,29 @@ class WeatherDashboardUiTest {
     }
 
     @Test
+    fun placeSelectorIsOneHeadingButtonThatOpensSearch() {
+        show(DashboardSamples.content)
+
+        val selector = node("Split, change place")
+        selector.assert(isHeading).assert(hasClickAction()).assertMinTouchTarget()
+        selector.performClick()
+
+        assertEquals(1, searches)
+    }
+
+    @Test
+    fun welcomeBlockOffersSearch() {
+        show(DashboardSamples.empty)
+
+        rule.onNodeWithText("Search for a place").assert(hasClickAction()).performClick()
+
+        assertEquals(1, searches)
+        // No place yet: the app bar title is a plain heading, not a selector.
+        rule.onNodeWithText("Weather").assert(isHeading)
+        rule.onAllNodes(hasContentDescription("change place", substring = true)).assertCountEquals(0)
+    }
+
+    @Test
     fun contentIsCompleteOnTheFirstFrameWithReducedMotion() {
         rule.mainClock.autoAdvance = false
         show(DashboardSamples.content, reduceMotion = true)
@@ -284,7 +312,7 @@ class WeatherDashboardUiTest {
     @Test
     fun heroDescriptionFollowsTheNewValueDuringTheChange() {
         var state by mutableStateOf<WeatherUiState>(DashboardSamples.content)
-        rule.setContent { SkwirlTheme(reduceMotion = false) { WeatherDashboard(state, onRefresh = {}, onRetry = {}) } }
+        rule.setContent { SkwirlTheme(reduceMotion = false) { WeatherDashboard(state, onRefresh = {}, onRetry = {}, onSearch = {}) } }
         rule.waitForIdle()
         rule.mainClock.autoAdvance = false
 
@@ -340,7 +368,7 @@ class WeatherDashboardUiTest {
         lateinit var view: View
         rule.setContent {
             view = LocalView.current
-            SkwirlTheme(reduceMotion = true) { WeatherDashboard(state, onRefresh = {}, onRetry = {}) }
+            SkwirlTheme(reduceMotion = true) { WeatherDashboard(state, onRefresh = {}, onRetry = {}, onSearch = {}) }
         }
         listOf(DashboardSamples.refreshing, DashboardSamples.content.copy(isRefreshing = true), DashboardSamples.content).forEach {
             state = it
@@ -362,7 +390,7 @@ class WeatherDashboardUiTest {
     fun forecastLoadedIsAnnouncedOnceAfterLoading() {
         var state by mutableStateOf(DashboardSamples.loading)
         rule.mainClock.autoAdvance = false
-        rule.setContent { SkwirlTheme(reduceMotion = true) { WeatherDashboard(state, onRefresh = {}, onRetry = {}) } }
+        rule.setContent { SkwirlTheme(reduceMotion = true) { WeatherDashboard(state, onRefresh = {}, onRetry = {}, onSearch = {}) } }
         rule.mainClock.advanceTimeByFrame()
         rule.onNodeWithTag(LOAD_STATUS_TAG).assertContentDescriptionEquals("Loading forecast")
 
@@ -422,7 +450,7 @@ class WeatherDashboardUiTest {
     @Test
     fun sheetIsAtItsFinalSizeOnTheFirstFrameWithReducedMotion() {
         var state by mutableStateOf(DashboardSamples.loading)
-        rule.setContent { SkwirlTheme(reduceMotion = true) { WeatherDashboard(state, onRefresh = {}, onRetry = {}) } }
+        rule.setContent { SkwirlTheme(reduceMotion = true) { WeatherDashboard(state, onRefresh = {}, onRetry = {}, onSearch = {}) } }
         rule.waitForIdle()
         rule.mainClock.autoAdvance = false
 

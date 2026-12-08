@@ -68,3 +68,9 @@ the navigation label is always visible.
 `feature/weather/src/main/res/drawable/weather_ic_wind.xml`, `weather_ic_visibility.xml`, `weather_ic_sunrise.xml`,
 `weather_ic_refresh.xml`, `weather_ic_acorn.xml`: original 24 dp vectors, 1.75 dp stroke, drawn for Skwirl with AI
 assistance (Claude) in W-009; no third-party source. Decorative where a text label is present.
+
+## Search icons (W-011)
+
+`feature/weather/src/main/res/drawable/weather_ic_search.xml`, `weather_ic_back.xml` (auto-mirrored),
+`weather_ic_clear.xml`, `weather_ic_chevron_down.xml`, `weather_ic_place.xml`: original 24 dp vectors, 1.75 dp stroke,
+round caps, drawn for Skwirl with AI assistance (Claude) in W-011; no third-party source.

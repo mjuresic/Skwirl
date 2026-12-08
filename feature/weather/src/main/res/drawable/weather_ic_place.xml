@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original Skwirl artwork (W-011): a place, a map pin. 24 dp grid, 1.75 dp stroke, round caps; tinted at the call site. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M12,21.25C12,21.25 5.75,15.4 5.75,10A6.25,6.25 0 0,1 18.25,10C18.25,15.4 12,21.25 12,21.25Z"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.75" />
+    <path
+        android:pathData="M12,7.75A2.25,2.25 0 1,1 12,12.25A2.25,2.25 0 1,1 12,7.75Z"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.75" />
+</vector>
