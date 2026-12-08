@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -33,6 +34,9 @@ import com.mobile.skwirl.feature.weather.search.ui.SearchTransition
  *
  * @param onSearch opens search (the place selector and the welcome block's "Search for a place").
  * @param searchTransition the host's scopes for the selector → search field transform; `null` for none.
+ * @param plainHeading the place name is a plain heading, not the selector (the expanded list pane selects places).
+ * @param saveAction the app bar's save control, drawn in the bar's current ink.
+ * @param snackbars where this screen's snackbars show; the host shares it for "Removed {place}".
  */
 @Composable
 fun WeatherHomeScreen(
@@ -40,11 +44,11 @@ fun WeatherHomeScreen(
     modifier: Modifier = Modifier,
     searchTransition: SearchTransition? = null,
     plainHeading: Boolean = false,
-    saveAction: (@Composable () -> Unit)? = null,
+    saveAction: (@Composable (ink: Color) -> Unit)? = null,
+    snackbars: SnackbarHostState = remember { SnackbarHostState() },
     viewModel: WeatherDashboardViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val snackbars = remember { SnackbarHostState() }
     val updated = stringResource(R.string.weather_forecast_updated)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(viewModel, lifecycle) {

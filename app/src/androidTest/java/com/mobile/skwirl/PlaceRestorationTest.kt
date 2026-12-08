@@ -129,7 +129,7 @@ class PlaceRestorationTest {
                 }
             }
             compose.waitUntil(10_000) { compose.onAllNodes(hasText("Zagreb")).fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithText("Search for a place").performClick()
+            compose.onNode(hasContentDescription("Search for a place")).performClick()
             compose.onNodeWithTag("searchField").performTextReplacement("Krk")
             val result = hasContentDescription("Krk, Island, Croatia")
             compose.waitUntil(10_000) { compose.onAllNodes(result).fetchSemanticsNodes().isNotEmpty() }
@@ -156,12 +156,16 @@ class PlaceRestorationTest {
             host.moveToState(Lifecycle.State.RESUMED)
             compose.waitUntil(10_000) { compose.onAllNodes(selector).fetchSemanticsNodes().size == 1 }
             compose.onAllNodes(selector).assertCountEquals(1)
-            compose.onNodeWithText("Save").performClick()
-            compose.waitUntil(10_000) { compose.onAllNodes(hasText("Remove from saved")).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(hasContentDescription("Save Split")).performClick()
+            compose.waitUntil(
+                10_000,
+            ) { compose.onAllNodes(hasContentDescription("Remove Split from saved")).fetchSemanticsNodes().isNotEmpty() }
         }
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.waitUntil(10_000) { compose.onAllNodes(selector).fetchSemanticsNodes().size == 1 }
-            compose.onNodeWithText("Remove from saved").assertExists()
+            compose.waitUntil(
+                10_000,
+            ) { compose.onAllNodes(hasContentDescription("Remove Split from saved")).fetchSemanticsNodes().isNotEmpty() }
             assertTrue(runBlocking { library.saved.first().contains(place) })
         }
     }

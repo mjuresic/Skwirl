@@ -214,21 +214,57 @@
     <!-- Spoken result row: one node per place (SCREENS.md §2 TalkBack). -->
     <string name="search_result_spoken_name_region_country">%1$s, %2$s, %3$s</string>
     <string name="search_result_spoken_name_part">%1$s, %2$s</string>
+    <!-- Saved places (SCREENS.md §3) -->
     <string name="places_title">Saved places</string>
+    <string name="places_pane_title">Places</string>
+    <string name="places_close">Close saved places</string>
+    <string name="places_search">Search for a place</string>
+    <string name="places_empty_title">No saved places</string>
     <string name="places_empty">Save a place from its forecast to see it here.</string>
-    <string name="places_save">Save</string>
-    <string name="places_unsave">Remove from saved</string>
-    <string name="places_manage">Manage %1$s</string>
+    <string name="places_read_error">Couldn’t read saved places</string>
+    <string name="places_read_error_message">You can still search for a place.</string>
+    <string name="places_read_error_retry">Retry reading saved places</string>
+    <string name="places_loading">Loading saved places</string>
+    <string name="places_offline">Offline</string>
+    <string name="places_offline_detail">Showing saved forecasts</string>
+    <string name="places_options">Options for %1$s</string>
     <string name="places_up">Move up</string>
     <string name="places_down">Move down</string>
-    <string name="places_local_time">Local time %1$s</string>
-    <string name="places_high">High %1$s</string>
-    <string name="places_low">Low %1$s</string>
+    <string name="places_remove">Remove</string>
+    <string name="places_moved_up">Moved %1$s up</string>
+    <string name="places_moved_down">Moved %1$s down</string>
+    <!-- "14:20 · Partly cloudy · H 21° L 12°" -->
+    <string name="places_line_separator">" · "</string>
+    <string name="places_high_low">H %1$s L %2$s</string>
     <string name="places_retrieved">Retrieved %1$s</string>
     <string name="places_uncached">No forecast saved</string>
+    <!-- Spoken row (SCREENS.md §3 TalkBack): "Zagreb, City of Zagreb, Croatia. Local time 14:20. Forecast: rain, 9 degrees
+         Celsius, high 11, low 6. Retrieved 3 hours ago." -->
+    <string name="places_spoken_row">%1$s. %2$s</string>
+    <string name="places_spoken_local_time">Local time %1$s.</string>
+    <string name="places_spoken_forecast">Forecast: %1$s, %2$s, high %3$s, low %4$s.</string>
+    <string name="places_spoken_retrieved">Retrieved %1$s.</string>
+    <string name="places_spoken_uncached">No forecast saved.</string>
+    <string name="places_age_spoken_just_now">just now</string>
+    <plurals name="places_age_spoken_minutes">
+        <item quantity="one">%1$d minute ago</item>
+        <item quantity="other">%1$d minutes ago</item>
+    </plurals>
+    <plurals name="places_age_spoken_hours">
+        <item quantity="one">%1$d hour ago</item>
+        <item quantity="other">%1$d hours ago</item>
+    </plurals>
+    <plurals name="places_age_spoken_days">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <!-- App bar save toggle (SCREENS.md §1.3) -->
+    <string name="places_save_place">Save %1$s</string>
+    <string name="places_unsave_place">Remove %1$s from saved</string>
+    <string name="places_state_saved">Saved</string>
+    <string name="places_state_not_saved">Not saved</string>
     <string name="places_read_failure">Couldn’t read your places</string>
     <string name="places_write_failure">Couldn’t save your change. Please try again.</string>
     <string name="places_removed">Removed %1$s</string>
     <string name="places_undo">Undo</string>
-    <string name="places_dismiss">Dismiss</string>
 </resources>

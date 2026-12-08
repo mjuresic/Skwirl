@@ -50,6 +50,9 @@ internal class ForecastMoment(
 
     val showsCurrentBlock: Boolean = shownBlock != null
 
+    /** The data presented as "now" is out of date: the dashboard's staleness rule (60 min forecast, 15 min shown block). */
+    val isStale: Boolean = freshness.isForecastStale || (showsCurrentBlock && freshness.isCurrentStale)
+
     val reading: CurrentReading? = shownBlock?.toReading() ?: currentHour?.toReading()
 
     private fun CurrentConditions.toReading() =

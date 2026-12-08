@@ -117,12 +117,13 @@ internal class DashboardStateReducer {
         shownBanner = kind?.let { ShownBanner(place, it) }
         return kind
     }
-
-    private fun ageOf(age: Duration): AgeUi =
-        when {
-            age.toMinutes() < 1 -> AgeUi(AgeUnit.JUST_NOW, 0)
-            age.toHours() < 1 -> AgeUi(AgeUnit.MINUTES, age.toMinutes().toInt())
-            age.toDays() < 1 -> AgeUi(AgeUnit.HOURS, age.toHours().toInt())
-            else -> AgeUi(AgeUnit.DAYS, age.toDays().toInt())
-        }
 }
+
+/** Whole minutes, hours or days since retrieval, as the banner and saved rows show it ("2 h ago"). */
+internal fun ageOf(age: Duration): AgeUi =
+    when {
+        age.toMinutes() < 1 -> AgeUi(AgeUnit.JUST_NOW, 0)
+        age.toHours() < 1 -> AgeUi(AgeUnit.MINUTES, age.toMinutes().toInt())
+        age.toDays() < 1 -> AgeUi(AgeUnit.HOURS, age.toHours().toInt())
+        else -> AgeUi(AgeUnit.DAYS, age.toDays().toInt())
+    }

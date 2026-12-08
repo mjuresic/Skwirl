@@ -74,7 +74,7 @@ internal fun DashboardTopBar(
     actions: TopBarActions,
     modifier: Modifier = Modifier,
     plainHeading: Boolean = false,
-    saveAction: (@Composable () -> Unit)? = null,
+    saveAction: (@Composable (ink: Color) -> Unit)? = null,
 ) {
     val motion = SkwirlTheme.motion
     val colors = SkwirlTheme.colors
@@ -113,7 +113,7 @@ internal fun DashboardTopBar(
                     modifier = Modifier.weight(1f).padding(start = DashboardDimens.SelectorPadding).semantics { heading() },
                 )
             }
-            if (placeName != null) saveAction?.invoke()
+            if (placeName != null) saveAction?.invoke(ink)
             if (content != null) RefreshButton(content.isRefreshing, ink, inkDisabled, actions.onRefresh)
         }
         // No semantics: Material's progress indicator widens its accessibility bounds to about 22 dp, so this node
