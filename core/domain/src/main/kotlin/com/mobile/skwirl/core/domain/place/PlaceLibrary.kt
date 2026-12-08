@@ -31,11 +31,35 @@ interface PlaceLibrary {
         place: Place,
         up: Boolean,
     )
+
+    /** Saves [place] again at [index] (clamped) in one atomic change, as Undo after a remove. */
+    suspend fun restore(
+        place: Place,
+        index: Int,
+    )
 }
 
-/** Reads the local forecast for a visible saved row without scheduling a provider request. */
+/**
+ * Reads the local forecasts of the visible saved rows in one observation. It never schedules a provider request and
+ * never counts as a use of the place (cache recency is left alone, so listing a place does not keep it cached).
+ */
 fun interface SavedForecastReader {
-    fun observe(place: Place): Flow<Forecast?>
+    fun observe(places: List<Place>): Flow<SavedForecasts>
+}
+
+/** The cached forecasts of a set of saved places, or why they could not be read. */
+sealed interface SavedForecasts {
+    /**
+     * @property covered the [libraryKey]s this read answers for; a place outside it is not known yet.
+     * @property forecasts by [libraryKey]; a covered place without an entry has nothing cached.
+     */
+    data class Read(
+        val covered: Set<String>,
+        val forecasts: Map<String, Forecast>,
+    ) : SavedForecasts
+
+    /** Local storage could not be read; reading is tried again. */
+    data object Unavailable : SavedForecasts
 }
 
 /** Stable across alternate geocoder disambiguation labels. */

@@ -4,7 +4,9 @@ import com.mobile.skwirl.core.domain.place.Coordinates
 import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.place.PlaceLibrary
 import com.mobile.skwirl.core.domain.place.PlaceLibraryProblem
+import com.mobile.skwirl.core.domain.place.PlaceWriteFailure
 import com.mobile.skwirl.core.domain.place.SavedForecastReader
+import com.mobile.skwirl.core.domain.place.SavedForecasts
 import com.mobile.skwirl.core.domain.place.libraryKey
 import com.mobile.skwirl.core.domain.weather.Forecast
 import com.mobile.skwirl.feature.weather.dashboard.MainDispatcherRule
@@ -12,12 +14,14 @@ import com.mobile.skwirl.feature.weather.dashboard.Retrieved
 import com.mobile.skwirl.feature.weather.dashboard.Zagreb
 import com.mobile.skwirl.feature.weather.dashboard.forecast
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -87,14 +91,35 @@ class SavedPlacesViewModelTest {
             list[index] = list[target].also { list[target] = list[index] }
             savedPlaces.value = list
         }
+
+        var restores = 0
+
+        override suspend fun restore(
+            place: Place,
+            index: Int,
+        ) {
+            restores++
+            val others = savedPlaces.value.filterNot { it.libraryKey() == place.libraryKey() }
+            savedPlaces.value = others.toMutableList().apply { add(index.coerceIn(0, others.size), place) }
+        }
     }
 
     private val cache = MutableStateFlow<Map<String, Forecast>>(emptyMap())
+    private val readable = MutableStateFlow(true)
+
+    /** Every cache observation started, with the places it covers. */
+    private val observations = mutableListOf<List<String>>()
 
     private fun model(library: PlaceLibrary) =
         SavedPlacesViewModel(
             library = library,
-            forecasts = SavedForecastReader { place -> cache.map { it[place.libraryKey()] } },
+            forecasts =
+                SavedForecastReader { places ->
+                    val keys = places.map { it.libraryKey() }
+                    combine(cache, readable) { map, ok ->
+                        if (ok) SavedForecasts.Read(keys.toSet(), map.filterKeys { it in keys }) else SavedForecasts.Unavailable
+                    }.onStart { observations += keys }
+                },
             clock = Clock.fixed(Retrieved.plus(Duration.ofHours(3)), ZoneOffset.UTC),
             locale = { Locale.UK },
             dispatcher = main.dispatcher,
@@ -163,6 +188,104 @@ class SavedPlacesViewModelTest {
             model.undoRemove(Zagreb, removedAt)
             runCurrent()
             assertEquals(listOf("Split", "Zagreb", "Krk"), model.rows().map { it.name })
+        }
+
+    @Test
+    fun selectingOrReorderingKeepsOneCacheObservation() =
+        runTest(main.dispatcher) {
+            val library = FakeLibrary(listOf(split, Zagreb, krk), Zagreb)
+            val model = model(library)
+            observe(model)
+            assertEquals(1, observations.size)
+
+            model.choose(split)
+            runCurrent()
+            assertTrue(model.rows()[0].isSelected)
+            assertTrue(model.move(krk, up = true))
+            runCurrent()
+            assertEquals(listOf("Split", "Krk", "Zagreb"), model.rows().map { it.name })
+            // Selection and order are applied over the same read; the cache is not observed again.
+            assertEquals(1, observations.size)
+
+            model.remove(krk)
+            runCurrent()
+            assertEquals(2, observations.size)
+            assertEquals(listOf(split, Zagreb).map { it.libraryKey() }.sorted(), observations.last())
+        }
+
+    @Test
+    fun unreadableCacheMarksRowsInsteadOfSayingNothingIsSaved() =
+        runTest(main.dispatcher) {
+            cache.value = mapOf(Zagreb.libraryKey() to forecast(Zagreb))
+            val model = model(FakeLibrary(listOf(split, Zagreb), Zagreb))
+            observe(model)
+            assertEquals(listOf(false, false), model.rows().map { it.forecastUnreadable })
+
+            readable.value = false
+            runCurrent()
+            assertEquals(listOf(true, true), model.rows().map { it.forecastUnreadable })
+            assertEquals(listOf(null, null), model.rows().map { it.forecast })
+
+            readable.value = true
+            runCurrent()
+            assertEquals(
+                "20°",
+                model
+                    .rows()[1]
+                    .forecast
+                    ?.temperature
+                    ?.shortText,
+            )
+        }
+
+    @Test
+    fun undoRestoresInOneLibraryChange() =
+        runTest(main.dispatcher) {
+            val library = FakeLibrary(listOf(split, Zagreb, krk), null)
+            val model = model(library)
+            observe(model)
+
+            model.remove(split)
+            runCurrent()
+            model.undoRemove(split, 0)
+            runCurrent()
+            assertEquals(1, library.restores)
+            assertEquals(listOf("Split", "Zagreb", "Krk"), model.rows().map { it.name })
+        }
+
+    @Test
+    fun failedMoveReportsFailure() =
+        runTest(main.dispatcher) {
+            val library =
+                object : PlaceLibrary by FakeLibrary(listOf(split, Zagreb), null) {
+                    override suspend fun move(
+                        place: Place,
+                        up: Boolean,
+                    ) = throw PlaceWriteFailure()
+                }
+            val model = model(library)
+            observe(model)
+
+            val moved = async { model.move(Zagreb, up = true) }
+            runCurrent()
+            assertEquals(false, moved.await())
+        }
+
+    @Test
+    fun readProblemAfterRowsLoadedShowsTheErrorWithRetry() =
+        runTest(main.dispatcher) {
+            val library = FakeLibrary(listOf(split), null)
+            val model = model(library)
+            observe(model)
+            assertTrue(model.state.value is SavedPlacesUi.Content)
+
+            library.problems.value = PlaceLibraryProblem.READ
+            runCurrent()
+            assertEquals(SavedPlacesUi.ReadError, model.state.value)
+
+            model.dismissProblem()
+            runCurrent()
+            assertEquals(listOf("Split"), model.rows().map { it.name })
         }
 
     @Test

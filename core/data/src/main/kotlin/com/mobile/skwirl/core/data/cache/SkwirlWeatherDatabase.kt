@@ -23,6 +23,8 @@ internal abstract class SkwirlWeatherDatabase : RoomDatabase() {
 
     abstract fun forecastRetentionDao(): ForecastRetentionDao
 
+    abstract fun savedForecastDao(): SavedForecastDao
+
     companion object {
         const val DATABASE_NAME: String = "skwirl_weather_cache.db"
         const val SCHEMA_VERSION: Int = 2

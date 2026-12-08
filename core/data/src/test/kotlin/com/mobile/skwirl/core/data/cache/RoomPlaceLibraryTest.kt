@@ -2,16 +2,28 @@ package com.mobile.skwirl.core.data.cache
 
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.platform.app.InstrumentationRegistry
+import app.cash.turbine.test
 import com.mobile.skwirl.core.data.cache.ForecastCacheTestFixtures.createInMemoryDatabase
 import com.mobile.skwirl.core.data.cache.ForecastCacheTestFixtures.zagreb
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+
+private const val TIMEOUT_MS = 10_000L
+private const val HOLD_BACK_MS = 300L
 
 @RunWith(RobolectricTestRunner::class)
 class RoomPlaceLibraryTest {
@@ -55,6 +67,78 @@ class RoomPlaceLibraryTest {
                 assertEquals(last, library.selected.first())
                 assertEquals(emptyList<Any>(), library.recent.first())
                 assertEquals(listOf(cities.first()), library.saved.first())
+            } finally {
+                database.close()
+            }
+        }
+
+    /**
+     * A thread pool that holds back the first task it is given: the worst case for writes that hop threads after being
+     * called, where a later call could otherwise reach the database before an earlier one.
+     */
+    private class FirstTaskLateExecutor : Executor {
+        private val pool = Executors.newCachedThreadPool()
+        private val first = AtomicBoolean(true)
+
+        override fun execute(command: Runnable) {
+            if (first.getAndSet(false)) {
+                pool.execute {
+                    Thread.sleep(HOLD_BACK_MS)
+                    command.run()
+                }
+            } else {
+                pool.execute(command)
+            }
+        }
+
+        fun shutdown() = pool.shutdown()
+    }
+
+    @Test
+    fun writesApplyInCallOrderSoTheLastChoiceWins() =
+        runBlocking {
+            val database = createInMemoryDatabase()
+            val executor = FirstTaskLateExecutor()
+            try {
+                val library = RoomPlaceLibrary(database, executor.asCoroutineDispatcher())
+                val first = zagreb.copy(name = "Fixture A")
+                val second = zagreb.copy(name = "Fixture B")
+                // Called in this order, as quick taps would: select A then B, then save B and unsave it again.
+                withTimeout(TIMEOUT_MS) {
+                    listOf(
+                        launch(start = CoroutineStart.UNDISPATCHED) { library.choose(first) },
+                        launch(start = CoroutineStart.UNDISPATCHED) { library.choose(second) },
+                        launch(start = CoroutineStart.UNDISPATCHED) { library.setSaved(second, true) },
+                        launch(start = CoroutineStart.UNDISPATCHED) { library.setSaved(second, false) },
+                    ).joinAll()
+                }
+                assertEquals(second, library.selected.first())
+                assertEquals(emptyList<Any>(), library.saved.first())
+            } finally {
+                executor.shutdown()
+                database.close()
+            }
+        }
+
+    @Test
+    fun restorePutsThePlaceBackInOneChange() =
+        runBlocking {
+            val database = createInMemoryDatabase()
+            try {
+                val library = RoomPlaceLibrary(database, Dispatchers.IO)
+                val (a, b, c) = listOf("A", "B", "C").map { zagreb.copy(name = "Fixture $it") }
+                listOf(a, b, c).forEach { library.setSaved(it, true) }
+                library.setSaved(b, false)
+                library.saved.test {
+                    assertEquals(listOf(a, c), awaitItem())
+                    library.restore(b, 1)
+                    // No intermediate order (such as A, C, B) is ever observed.
+                    assertEquals(listOf(a, b, c), awaitItem())
+                    library.restore(c, 99)
+                    expectNoEvents()
+                    library.restore(c, 0)
+                    assertEquals(listOf(c, a, b), awaitItem())
+                }
             } finally {
                 database.close()
             }

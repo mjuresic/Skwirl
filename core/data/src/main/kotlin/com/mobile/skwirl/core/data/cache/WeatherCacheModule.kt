@@ -11,7 +11,6 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.flow.map
 import java.time.Clock
 import javax.inject.Singleton
 
@@ -32,10 +31,12 @@ object WeatherCacheModule {
     ): PlaceLibrary = RoomPlaceLibrary(database, dispatcher)
 
     @Provides
-    fun provideSavedForecastReader(cache: ForecastCache) =
-        SavedForecastReader { place ->
-            cache.observe(place).map { it?.forecast }
-        }
+    @Singleton
+    internal fun provideSavedForecastReader(
+        database: SkwirlWeatherDatabase,
+        clock: Clock,
+        @IoDispatcher dispatcher: CoroutineDispatcher,
+    ): SavedForecastReader = RoomSavedForecastReader(database, clock, dispatcher)
 
     @Provides
     fun provideCacheRetentionPolicy(): CacheRetentionPolicy = CacheRetentionPolicy.Default

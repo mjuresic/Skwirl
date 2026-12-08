@@ -33,7 +33,7 @@ dependencies {
 
     testImplementation(project(":core:testing"))
     testImplementation(libs.androidx.test.core)
-    testImplementation("androidx.room:room-testing:${libs.versions.room.get()}")
+    testImplementation(libs.androidx.room.testing)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)

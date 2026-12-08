@@ -11,6 +11,7 @@ import com.mobile.skwirl.core.domain.place.Coordinates
 import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.place.PlaceLibrary
 import com.mobile.skwirl.core.domain.place.PlaceLibraryProblem
+import com.mobile.skwirl.core.domain.place.PlaceWriteFailure
 import com.mobile.skwirl.core.domain.place.libraryKey
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
@@ -22,6 +23,8 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.ZoneId
 
@@ -81,6 +84,7 @@ internal class RoomPlaceLibrary(
     private val database: SkwirlWeatherDatabase,
     private val dispatcher: CoroutineDispatcher,
 ) : PlaceLibrary {
+    private val writes = Mutex()
     private val failures = MutableStateFlow<PlaceLibraryProblem?>(null)
     private val retries = MutableStateFlow(0L)
     override val problem = failures.asStateFlow()
@@ -153,6 +157,22 @@ internal class RoomPlaceLibrary(
         dao.write(neighbour.copy(savedOrder = rows[index].savedOrder))
     }
 
+    override suspend fun restore(
+        place: Place,
+        index: Int,
+    ) = mutate {
+        val id = place.libraryKey()
+        val others = dao.savedRows().filterNot { it.id == id }
+        val order = others.toMutableList<LibraryPlace?>().apply { add(index.coerceIn(0, others.size), null) }
+        val restored = row(place)
+        // Renumbered in the same transaction, so observers see one change: the place back where it was.
+        order.forEachIndexed { rank, existing ->
+            val next = (rank + 1).toLong()
+            val target = existing ?: restored
+            if (target.savedOrder != next) dao.write(target.copy(savedOrder = next))
+        }
+    }
+
     private suspend fun row(place: Place): LibraryPlace {
         val id = place.libraryKey()
         val existing = dao.find(id)
@@ -170,17 +190,22 @@ internal class RoomPlaceLibrary(
         )
     }
 
+    /**
+     * One writer at a time, in call order: the lock is taken (fairly, FIFO) on the caller's thread before the hop to
+     * [dispatcher], so "select A, then B" or a double-tapped save can never be overtaken by an earlier call.
+     */
     private suspend fun mutate(action: suspend () -> Unit) =
-        withContext(dispatcher) {
-            try {
-                database.withTransaction {
-                    action()
-                    dao.prune()
+        writes.withLock {
+            withContext(dispatcher) {
+                try {
+                    database.withTransaction {
+                        action()
+                        dao.prune()
+                    }
+                } catch (_: SQLiteException) {
+                    failures.value = PlaceLibraryProblem.WRITE
+                    throw PlaceWriteFailure()
                 }
-            } catch (_: SQLiteException) {
-                failures.value = PlaceLibraryProblem.WRITE
-                throw com.mobile.skwirl.core.domain.place
-                    .PlaceWriteFailure()
             }
         }
 

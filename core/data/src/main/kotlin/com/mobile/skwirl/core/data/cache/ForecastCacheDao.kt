@@ -53,6 +53,14 @@ internal interface ForecastCacheDao {
     }
 }
 
+/** Saved rows' forecasts. Read-only: unlike [ForecastCacheDao.touchPlace] it leaves the LRU access time alone. */
+@Dao
+internal interface SavedForecastDao {
+    @Transaction
+    @Query("SELECT * FROM cached_places WHERE place_key IN (:placeKeys)")
+    fun observeSnapshots(placeKeys: List<String>): Flow<List<CachedPlaceWithForecast>>
+}
+
 @Dao
 internal interface ForecastRetentionDao {
     @Query(
