@@ -1,7 +1,6 @@
 package com.mobile.skwirl.core.data.weather.repository
 
 import com.mobile.skwirl.core.data.cache.CacheStatus
-import com.mobile.skwirl.core.data.cache.CachedForecast
 import com.mobile.skwirl.core.data.cache.ForecastCache
 import com.mobile.skwirl.core.data.cache.PlaceKey
 import com.mobile.skwirl.core.data.di.ApplicationScope
@@ -20,6 +19,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -35,7 +35,7 @@ import javax.inject.Singleton
  *   There is no timer: a later collection or [refresh] is what tries again.
  * - A failed refresh leaves the cache untouched and is reported as `lastError` while the place stays observed.
  * - Storage exceptions do not end the flow. They are `lastError = Unknown("Storage failure: <class>")`, the content
- *   already shown is kept, and the cache is read again at the next refresh status change.
+ *   already shown is kept, and the cache is subscribed again when the next refresh starts or ends.
  * - Retention is enforced by [ForecastCache.replace] itself, so nothing is evicted separately here.
  *
  * Main-safety comes from the cache and the remote data source; refreshes run in the application scope.
@@ -67,6 +67,8 @@ internal class OfflineFirstWeatherRepository
                         .status(key)
                         // Subscribing anew for every status means its data is never older than the status.
                         .flatMapLatest { status -> cacheReads(place).map { status to it } }
+                        // Fatal failures are rethrown here, in the collector's coroutine, before a pair can be dropped.
+                        .map { (status, read) -> status to read.getOrThrow() }
                         // An outdated pair is dropped: the newer status has its own subscription.
                         .filter { (status, _) -> status == refreshes.currentStatus(key) }
                         .collect { (status, read) ->
@@ -86,13 +88,22 @@ internal class OfflineFirstWeatherRepository
             trigger: RefreshTrigger,
         ): PendingRefresh = refreshes.refresh(PlaceKey.from(place), trigger) { fetchAndStore(place) }
 
-        private fun cacheReads(place: Place): Flow<CacheRead> =
-            cache
-                .observe(place)
-                .map<CachedForecast?, CacheRead> { CacheRead.Content(it) }
+        /**
+         * Cancellation and `Error`s raised by the cache travel as values: thrown inside the `flatMapLatest` child, a
+         * cancellation would end only that child. Cancelling the subscription itself does not pass through `catch`.
+         */
+        private fun cacheReads(place: Place): Flow<Result<CacheRead>> =
+            // Deferred, so that a throwing `observe` call is caught like a failing stream.
+            flow { emitAll(cache.observe(place)) }
+                .map { Result.success<CacheRead>(CacheRead.Content(it)) }
                 .catch { failure ->
-                    if (failure is CancellationException || failure !is Exception) throw failure
-                    emit(CacheRead.Failed(storageError(failure)))
+                    emit(
+                        if (failure is Exception && failure !is CancellationException) {
+                            Result.success(CacheRead.Failed(storageError(failure)))
+                        } else {
+                            Result.failure(failure)
+                        },
+                    )
                 }
 
         private suspend fun fetchAndStore(place: Place): DomainResult<Forecast, WeatherError> {

@@ -30,6 +30,8 @@ internal data class RefreshStatus(
     val isRefreshing: Boolean = false,
     val lastError: WeatherError? = null,
     val hold: RateLimitHold? = null,
+    /** Numbers the finished refresh and never repeats, so an observer that missed "refreshing" still sees a change. */
+    val completion: Long = 0,
 )
 
 /** A requested refresh and the place's status at the moment of that decision, before any work could finish. */
@@ -67,10 +69,11 @@ internal class RefreshCoordinator(
     private val inFlight = mutableMapOf<PlaceKey, Deferred<RefreshResult>>()
 
     private val observers = mutableMapOf<PlaceKey, Int>()
+    private var completions = 0L
 
     /**
-     * Entries exist for places that are refreshing, and for failures somebody can still use: an observed place or one
-     * inside a 429 hold. Others are dropped, so the map does not grow with every place ever visited.
+     * Entries exist for places that are refreshing, observed or inside a 429 hold. Others are dropped, so the map does
+     * not grow with every place ever visited.
      */
     private val statuses = MutableStateFlow(emptyMap<PlaceKey, RefreshStatus>())
 
@@ -90,7 +93,7 @@ internal class RefreshCoordinator(
             synchronized(lock) {
                 val remaining = observers.getValue(key) - 1
                 if (remaining == 0) observers.remove(key) else observers[key] = remaining
-                dropUnusedFailures()
+                dropUnusedStatuses()
             }
         }
     }
@@ -148,16 +151,14 @@ internal class RefreshCoordinator(
     ) {
         synchronized(lock) {
             inFlight.remove(key)
-            if (error == null) {
-                statuses.value -= key
-            } else {
-                statuses.value += key to RefreshStatus(lastError = error, hold = holdFor(error))
-            }
-            dropUnusedFailures()
+            completions++
+            statuses.value += key to
+                RefreshStatus(lastError = error, hold = error?.let(::holdFor), completion = completions)
+            dropUnusedStatuses()
         }
     }
 
-    private fun dropUnusedFailures() {
+    private fun dropUnusedStatuses() {
         val now = clock.instant()
         statuses.value =
             statuses.value.filter { (key, status) ->

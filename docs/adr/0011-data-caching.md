@@ -156,8 +156,10 @@ after `replace`.
   observed is reported as `NotFound`. Unexpected exceptions become `Unknown` with the class name only. A failure is
   remembered only while the place is observed or held by a 429, so the in-memory status does not grow without bound.
 - **Storage exceptions** (read, observe or write) do not end `observeForecast`. They are reported as
-  `Unknown("Storage failure: <class>")`; the content already shown is kept, and the cache is subscribed again at the next
-  refresh status change, so `refresh` is the way to retry. Cancellation and `Error`s still propagate.
+  `Unknown("Storage failure: <class>")`; the content already shown is kept, and the cache is subscribed again when the
+  next refresh starts or ends, so `refresh` is the way to retry (a call refused by a 429 hold starts none). Each finished
+  refresh is numbered, so an observer notices it even if it missed the running state. Cancellation and `Error`s raised
+  by the cache end the observation.
 - **One request per `PlaceKey`:** concurrent callers share it. It runs in the application scope, so a cancelled collector
   or caller stops waiting without cancelling it, and the result is still cached. It ends on its own because the HTTP
   calls have timeouts and a bounded number (ADR-0009).
