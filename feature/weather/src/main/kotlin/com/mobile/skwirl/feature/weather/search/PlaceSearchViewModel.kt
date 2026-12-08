@@ -19,17 +19,19 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingCommand
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.text.Normalizer
 import java.util.concurrent.atomic.AtomicLong
@@ -84,12 +86,19 @@ private sealed interface SearchPhase {
     ) : SearchPhase
 }
 
+private data class PipelineSnapshot(
+    val query: String,
+    val generation: Long,
+    val phase: SearchPhase,
+    val state: PlaceSearchUiState,
+)
+
 /**
  * State holder for city search (SPEC §5.2, docs/design/SCREENS.md §2).
  *
  * Collect [uiState] with `collectAsStateWithLifecycle()`: recent searches and active requests stay alive only while
- * collected (plus five seconds for a configuration change). The current query survives process death via
- * [SavedStateHandle].
+ * collected (plus five seconds for a configuration change), while query edits keep [uiState] synchronously current even
+ * if collection is paused. The current query survives process death via [SavedStateHandle].
  *
  * Search results are never selected automatically; call [select] on explicit user action to emit
  * [PlaceSearchEvent.PlaceSelected] via [events].
@@ -120,24 +129,15 @@ class PlaceSearchViewModel
         @Volatile
         private var publishedPhase: SearchPhase = SearchPhase.Idle(generation = 0L)
 
+        @Volatile
+        private var lastResultItems: List<PlaceSearchItemUi> = emptyList()
+
+        private val _uiState = MutableStateFlow(initialUiState(initialQuery))
+
         /** Synchronous query stream for text fields that should not wait on a background hop. */
         val query: StateFlow<String> = rawQuery.asStateFlow()
 
-        val uiState: StateFlow<PlaceSearchUiState> =
-            combine(
-                rawQuery,
-                requests,
-                searchPhaseFlow(),
-                recentSearches.recentPlaces.map { it.toSearchItems() },
-            ) { currentQuery, currentRequest, phase, recentItems ->
-                publishedPhase = phase
-                reduceSearchState(currentQuery, currentRequest, phase, recentItems)
-            }.flowOn(presentationDispatcher)
-                .stateIn(
-                    scope = viewModelScope,
-                    started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-                    initialValue = initialUiState(initialQuery),
-                )
+        val uiState: StateFlow<PlaceSearchUiState> = _uiState.asStateFlow()
 
         private val selectionEvents = Channel<PlaceSearchEvent>(capacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
@@ -147,6 +147,20 @@ class PlaceSearchViewModel
          */
         val events: Flow<PlaceSearchEvent> = selectionEvents.receiveAsFlow()
 
+        init {
+            viewModelScope.launch(presentationDispatcher) {
+                SharingStarted
+                    .WhileSubscribed(STOP_TIMEOUT_MILLIS)
+                    .command(_uiState.subscriptionCount)
+                    .distinctUntilChanged()
+                    .collectLatest { command ->
+                        if (command == SharingCommand.START) {
+                            observeActiveSearch()
+                        }
+                    }
+            }
+        }
+
         /** Updates the search field text, persists it in [SavedStateHandle], and schedules or cancels search. */
         fun onQueryChanged(query: String) {
             savedState[SEARCH_QUERY_KEY] = query
@@ -154,14 +168,33 @@ class PlaceSearchViewModel
             val normalized = normalizeQuery(query)
             val current = requests.value
             val normalizedIsSearchable = normalized.isSearchable()
-            if (!current.isSearchable && !normalizedIsSearchable) return
-            if (current.isSearchable && current.normalizedQuery == normalized) return
+            if (!current.isSearchable && !normalizedIsSearchable) {
+                _uiState.update { it.copy(query = query, content = idleOrRecent(it.recentSearches)) }
+                return
+            }
+            if (current.isSearchable && current.normalizedQuery == normalized) {
+                _uiState.update { it.copy(query = query) }
+                return
+            }
             requests.value =
                 SearchRequest(
                     normalizedQuery = normalized,
                     generation = generationCounter.incrementAndGet(),
                     debounced = normalizedIsSearchable,
                 )
+            _uiState.update { currentState ->
+                if (!normalizedIsSearchable) {
+                    lastResultItems = emptyList()
+                    currentState.copy(query = query, content = idleOrRecent(currentState.recentSearches))
+                } else {
+                    val previousResults = previousResultsFrom(currentState.content)
+                    lastResultItems = previousResults
+                    currentState.copy(
+                        query = query,
+                        content = PlaceSearchContent.Loading(query = normalized, previousResults = previousResults),
+                    )
+                }
+            }
         }
 
         /** Clears the search field and cancels any pending or in-flight search immediately. */
@@ -204,30 +237,48 @@ class PlaceSearchViewModel
             }
         }
 
+        private suspend fun observeActiveSearch() {
+            combine(
+                rawQuery,
+                requests,
+                searchPhaseFlow(),
+                recentSearches.recentPlaces.map { it.toSearchItems() },
+            ) { currentQuery, currentRequest, phase, recentItems ->
+                PipelineSnapshot(
+                    query = currentQuery,
+                    generation = currentRequest.generation,
+                    phase = phase,
+                    state = reduceSearchState(currentQuery, currentRequest, phase, recentItems),
+                )
+            }.collect { snapshot ->
+                if (snapshot.generation == requests.value.generation && snapshot.query == rawQuery.value) {
+                    publishedPhase = snapshot.phase
+                    _uiState.value = snapshot.state
+                }
+            }
+        }
+
         private fun searchPhaseFlow(): Flow<SearchPhase> =
-            flowOf(Unit).flatMapLatest {
-                var previousResults: List<PlaceSearchItemUi> = emptyList()
-                requests.flatMapLatest { request ->
-                    if (!request.isSearchable) {
-                        previousResults = emptyList()
-                        flowOf<SearchPhase>(SearchPhase.Idle(request.generation))
-                    } else {
-                        flow {
-                            emit(
-                                SearchPhase.Loading(
-                                    generation = request.generation,
-                                    query = request.normalizedQuery,
-                                    previousResults = previousResults,
-                                ),
-                            )
-                            if (request.debounced) {
-                                delay(DEBOUNCE_MILLIS)
-                            }
-                            val settled = executeSearch(request)
-                            currentCoroutineContext().ensureActive()
-                            previousResults = (settled as? SearchPhase.Results)?.items.orEmpty()
-                            emit(settled)
+            requests.flatMapLatest { request ->
+                if (!request.isSearchable) {
+                    lastResultItems = emptyList()
+                    flowOf<SearchPhase>(SearchPhase.Idle(request.generation))
+                } else {
+                    flow {
+                        emit(
+                            SearchPhase.Loading(
+                                generation = request.generation,
+                                query = request.normalizedQuery,
+                                previousResults = lastResultItems,
+                            ),
+                        )
+                        if (request.debounced) {
+                            delay(DEBOUNCE_MILLIS)
                         }
+                        val settled = executeSearch(request)
+                        currentCoroutineContext().ensureActive()
+                        lastResultItems = (settled as? SearchPhase.Results)?.items.orEmpty()
+                        emit(settled)
                     }
                 }
             }
@@ -309,6 +360,13 @@ private fun SearchPhase.toContent(recentItems: List<PlaceSearchItemUi>): PlaceSe
         is SearchPhase.Empty -> PlaceSearchContent.Empty(query)
         is SearchPhase.Offline -> PlaceSearchContent.Offline(query, error)
         is SearchPhase.Error -> PlaceSearchContent.Error(query, error)
+    }
+
+private fun previousResultsFrom(content: PlaceSearchContent): List<PlaceSearchItemUi> =
+    when (content) {
+        is PlaceSearchContent.Results -> content.items
+        is PlaceSearchContent.Loading -> content.previousResults
+        else -> emptyList()
     }
 
 private fun idleOrRecent(recentItems: List<PlaceSearchItemUi>): PlaceSearchContent =

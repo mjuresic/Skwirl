@@ -171,4 +171,66 @@ class PlaceSearchGenerationTest {
             val results = viewModel.uiState.value.content as PlaceSearchContent.Results
             assertEquals(listOf(Zagreb), results.items.map { it.place })
         }
+
+    @Test
+    fun `editing query while stopped after 5s timeout immediately updates uiState and preserves prior rows as Loading`() =
+        runTest(main.dispatcher) {
+            val zagrebGate = CompletableDeferred<DomainResult<List<Place>, WeatherError>>()
+            val harness =
+                PlaceSearchHarness(main.dispatcher) { request ->
+                    when (request.query) {
+                        "Split" -> DomainResult.Success(listOf(Split))
+                        "Zagreb" -> zagrebGate.await()
+                        else -> DomainResult.Success(emptyList())
+                    }
+                }
+            val viewModel = harness.viewModel()
+            val screen = observe(viewModel)
+
+            // Settle A ("Split").
+            viewModel.onQueryChanged("Split")
+            advanceTimeBy(PlaceSearchViewModel.DEBOUNCE_MILLIS)
+            runCurrent()
+            val settledA = viewModel.uiState.value.content as PlaceSearchContent.Results
+            assertEquals("Split", settledA.query)
+            assertEquals(listOf(Split), settledA.items.map { it.place })
+
+            // Stop collecting for more than the 5 s WhileSubscribed timeout.
+            screen.cancel()
+            advanceTimeBy(6_000)
+            runCurrent()
+            assertEquals(0, harness.recentSearches.observers)
+
+            // Edit to B ("Zagreb") while stopped: uiState must immediately show Loading(B, previousResults = A rows).
+            viewModel.onQueryChanged("Zagreb")
+            assertEquals("Zagreb", viewModel.query.value)
+            assertEquals("Zagreb", viewModel.uiState.value.query)
+            assertEquals(
+                PlaceSearchContent.Loading("Zagreb", previousResults = settledA.items),
+                viewModel.uiState.value.content,
+            )
+            assertEquals(listOf("Split"), harness.repository.requests.map { it.query })
+
+            // First emission after re-subscribing must also be Loading(B, previousResults = A rows) until B settles.
+            viewModel.uiState.test {
+                val first = awaitItem()
+                assertEquals("Zagreb", first.query)
+                assertEquals(PlaceSearchContent.Loading("Zagreb", previousResults = settledA.items), first.content)
+
+                advanceTimeBy(PlaceSearchViewModel.DEBOUNCE_MILLIS)
+                runCurrent()
+                expectNoEvents()
+                assertEquals(listOf("Split", "Zagreb"), harness.repository.requests.map { it.query })
+
+                zagrebGate.complete(DomainResult.Success(listOf(Zagreb)))
+                runCurrent()
+                val settledB = awaitItem()
+                assertEquals("Zagreb", settledB.query)
+                val resultsB = settledB.content as PlaceSearchContent.Results
+                assertEquals("Zagreb", resultsB.query)
+                assertEquals(listOf(Zagreb), resultsB.items.map { it.place })
+                expectNoEvents()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
 }
