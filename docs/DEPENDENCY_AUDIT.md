@@ -46,7 +46,7 @@ was completed in T-012 (verified against `services.gradle.org`, wrapper upgraded
 | Hilt `com.google.dagger` (`hilt-android`, `-compiler`, `-android-testing`, Gradle plugin) | — | 2.61 | **Needs the `kotlin-metadata-jvm` constraint below on Kotlin 2.5.0** | T-008 ✅ with the constraint (`qualityCheck`, debug + release assemble, 4 instrumented tests on API 37) |
 | `org.jetbrains.kotlin:kotlin-metadata-jvm` | — | 2.5.0 | KSP processor classpaths only (`skwirl.hilt`), tied to `kotlin`. Replaces Dagger's 2.3.21, [dagger#5415](https://github.com/google/dagger/issues/5415) | T-008 ✅ (`2.3.21 -> 2.5.0`) |
 | androidx.hilt (lifecycle-viewmodel-compose) | — | 1.4.0 | | — |
-| Room (`room-runtime`, `room-ktx`, `room-compiler`, `androidx.room` Gradle plugin) | — | 2.8.5 | KSP (`kotlin-metadata-jvm` constraint from `skwirl.hilt`), schema export via `room { schemaDirectory(...) }`, Apache-2.0 | W-004 ✅ (`:core:data` Robolectric unit tests + `qualityCheck` + schema v1 export) |
+| Room (`room-runtime`, `room-ktx`, `room-compiler`, `room-testing` (W-012, tests only), `androidx.room` Gradle plugin) | — | 2.8.5 | KSP (`kotlin-metadata-jvm` constraint from `skwirl.hilt`), schema export via `room { schemaDirectory(...) }`, Apache-2.0 | W-004 ✅ (`:core:data` Robolectric unit tests + `qualityCheck` + schema v1 export) |
 | DataStore | — | 1.3.0 | | — |
 | WorkManager | — | 2.12.0 | only if genuinely deferrable work exists | — |
 | kotlinx-coroutines (BOM, `-core`, `-test`) | — | 1.11.0 | BOM constrains the app runtime too; without it the app resolved 1.9.0 transitively while unit tests ran 1.11.0 | T-006 ✅ (unit tests; release assemble); W-001 ✅ (`-core` in `:core:domain`, `:core:domain:test` + `qualityCheck`) |

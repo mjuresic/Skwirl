@@ -74,3 +74,9 @@ assistance (Claude) in W-009; no third-party source. Decorative where a text lab
 `feature/weather/src/main/res/drawable/weather_ic_search.xml`, `weather_ic_back.xml` (auto-mirrored),
 `weather_ic_clear.xml`, `weather_ic_chevron_down.xml`, `weather_ic_place.xml`: original 24 dp vectors, 1.75 dp stroke,
 round caps, drawn for Skwirl with AI assistance (Claude) in W-011; no third-party source.
+
+## Saved-places icons (W-012)
+
+`feature/weather/src/main/res/drawable/weather_ic_bookmark.xml`, `weather_ic_bookmark_filled.xml`, `weather_ic_check.xml`,
+`weather_ic_more.xml` (filled dots): original 24 dp vectors, 1.75 dp stroke, drawn for Skwirl with AI assistance (Claude) in
+W-012; no third-party source.
