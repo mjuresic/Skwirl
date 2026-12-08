@@ -1,0 +1,226 @@
+# Weather home motion (D-004, input for W-009)
+
+Tokens: [TOKENS.md](TOKENS.md) §8 and `SkwirlTheme.motion`. Layout and states: [SCREENS.md](SCREENS.md) §1.
+**Status:** proposal, 2026-12-08. Nothing here has been built, measured or seen on a device. Frame and size budgets are
+targets.
+
+## 0. Identity: "weather arrives, then holds still"
+
+Motion plays once to show what changed, comes to rest and stops. The signature is a small **sky window** in the hero,
+where the sun or moon climbs to its place and the weather settles over two hills. Everything else is short and
+directional.
+
+Rules for every item below:
+
+- Values never count up, interpolate or pass through numbers the forecast does not contain.
+- Nothing loops except functional progress indicators. Nothing flashes or blinks.
+- Text stays on solid surfaces. Nothing animated sits behind text.
+- Content, focus and TalkBack nodes are available from the first frame; motion never gates input.
+- No motion carries information that is not also written.
+
+### Needs a lead decision before W-009 uses it
+
+| # | Change | Conflicts with | Why it is still acceptable |
+|---|---|---|---|
+| M-1 | Gradient sky window above the hero text, no text on it | TOKENS §1 (solid surfaces, no gradients behind data), §7 (only banner and tiles get containers), SPEC §2.4 | Behind no data; decorative; removable in one call site |
+| M-2 | New token `motionSettle` = 4000 ms, linear, runs once | TOKENS §8 table | Finite, ends under 5 s (WCAG 2.2.2), so "no looping decorative motion" still holds |
+| M-3 | The sky window is the "weather-mood background" of X-004 (P2) pulled into P0 | PLAN tiering | Native Canvas, no dependency |
+
+If M-1 is rejected, drop §1; §2–§8 do not depend on it.
+
+## 1. Sky window
+
+**Purpose:** identity and an at-a-glance mood. Condition, local time, sunrise and sunset remain text.
+
+**Placement:** full content width × 112 dp, `large` shape (16 dp), between the banner slot and "Local time". Hidden at
+`largeFont`, when the window is under 600 dp high, when condition is null or `UNKNOWN` (never imply clear), and when
+beyond coverage.
+
+**Layers, back to front:** vertical two-stop gradient → stars (night, clear/partly) → sun or moon → clouds →
+particles → two hill silhouettes (the fixed Skwirl horizon, drawn from `primary` and `secondary`).
+
+**Day or night:** `sunrise <= heroValidTime < sunset` from that day's `DailyForecast`. No domain change. If either is
+null or `sunset <= sunrise`, use the day palette and draw no sun or moon.
+
+**Sun/moon position (the distinct part):** x follows the fraction of daylight elapsed
+(`(valid − sunrise) / (sunset − sunrise)`), y follows a shallow arc. At night the moon sits at a fixed point (no moon
+phase data; draw a plain crescent).
+
+| Scene | `WeatherCategory` | Content | Motion during settle |
+|---|---|---|---|
+| Clear | `CLEAR` | Sun or moon; 12 stars at night | Disc rises from the horizon along the arc |
+| Partly cloudy | `PARTLY_CLOUDY` | Disc + 2 clouds | Disc rises; clouds drift in 24 dp |
+| Cloudy | `OVERCAST` | 4 clouds, two depths, no disc | Parallax drift: far 8 dp, near 20 dp |
+| Fog | `FOG` | 3 horizontal rounded bands over hills | Bands slide 16 dp in alternate directions |
+| Rain | `DRIZZLE`, `FREEZING_DRIZZLE`, `RAIN`, `FREEZING_RAIN`, `RAIN_SHOWERS` | Clouds + streaks | Streaks fall, decelerate, hang |
+| Snow | `SNOW`, `SNOW_SHOWERS` | Clouds + dots, 2–4 dp | Slow fall with 4 dp sine sway |
+| Thunderstorm | `THUNDERSTORM` | Dark clouds, streaks, one bolt | Rain as above; bolt fades in **once** (`motionEnter`), no screen brightening |
+
+Particle count by `PrecipitationIntensity`: light 24, moderate or unknown 40, heavy 60. Rain streaks lean
+`min(windSpeed / 60 km/h, 1) × 20°` (0° when missing; direction is decorative because there is no wind direction data).
+Freezing precipitation uses the rain scene: the text carries "freezing", the art does not.
+
+**Decorative colours (new; no contrast target because no text or control sits on them)**
+
+| Scene | Day top → bottom | Night top → bottom |
+|---|---|---|
+| Clear | `#BFDCF5` → `#FFE6CC` | `#0E1A33` → `#2A3550` |
+| Partly cloudy | `#C4DBEF` → `#F6E6D6` | `#131E36` → `#303A52` |
+| Cloudy | `#C9D1DE` → `#E6E9EF` | `#1C2433` → `#333B4B` |
+| Fog | `#D8DBE2` → `#ECEEF3` | `#262C38` → `#424A59` |
+| Rain | `#A9B9CE` → `#D6DDE8` | `#121A28` → `#2B3547` |
+| Snow | `#C6D3E6` → `#F2F4F8` | `#1E2A42` → `#46536C` |
+| Thunderstorm | `#8C93AB` → `#C3C5D4` | `#11121F` → `#2C2A40` |
+
+Dark theme: `lerp` day colours 45% toward `surface`; night colours unchanged. Sun `#FFB779`, moon and stars `#E2E5EC`,
+clouds white (day) or `#424A59` (night), streaks `tertiary`, snow white (with an `outlineVariant` edge on pale skies).
+
+**Timing:** `motionSettle`, progress `p` 0→1 over 4000 ms. 0–600 ms entrance (the `motionEnter` curve applied to this segment),
+600–3200 ms full speed, 3200–4000 ms decelerate to rest.
+
+**Trigger:** first content for a new key `(place, scene, isDay)`, and a successful user-initiated refresh. Not on
+scroll-back, rotation, process recreation or timer-driven updates (keep the played key in `rememberSaveable`).
+
+**Compose:** one `Spacer` with `Modifier.drawWithCache { onDrawBehind { … } }`; one `Animatable(0f)` started from a
+`LaunchedEffect(key)` with `tween(4000, easing = LinearEasing)`. Read `progress.value` **only inside the draw lambda**.
+Make the frame a pure function `skyFrame(scene, p, seed)`: particle position =
+`seedPosition − velocity × (travel(1) − travel(p))`, so `p = 1` is the seeded rest layout. That one frame is also the
+reduced-motion image, the preview and the screenshot fixture.
+
+**Budget (targets, not measured):** 0 recompositions per frame; no allocation in `onDrawBehind` (brush, paths and
+particle arrays built in `drawWithCache` or `remember`); ≤ 60 particles, ≤ 10 paths; no blur, `RenderEffect`, offscreen
+layer or AGSL; **no frames requested after `p = 1`**.
+
+**Visibility:** if the window leaves the viewport or the lifecycle drops below `STARTED`, `snapTo(1f)` and do not
+resume. The dashboard placeholder uses `verticalScroll`, which keeps offscreen content composed: use a `LazyColumn`
+item or a visibility modifier (check the current API name before use).
+
+**Reduced motion:** draw `p = 1` immediately. Do not start the coroutine.
+
+**Semantics:** `clearAndSetSemantics {}`, not focusable, not clickable.
+
+## 2. Loading skeleton → content
+
+| | |
+|---|---|
+| Purpose | Replace placeholders without a jump |
+| Trigger | First data for a place that had none. Cached data renders directly, with no skeleton |
+| Spec | Skeleton out `motionFast`, content in `motionStandard` (fade). Then three groups (hero; hourly; days and details) rise 12 dp, `motionEnter`, 50 ms apart: 400 ms total |
+| Compose | `AnimatedContent(state, contentKey = { phase to placeId })` so refreshes do not replay; rise via `Modifier.graphicsLayer { translationY = … }` from one `Animatable` |
+| Budget | Layer-only movement; no layout animation. Skeleton blocks match final sizes, including the 112 dp sky window |
+| Reduced | Instant swap. Skeleton is static in both modes (no shimmer) |
+
+Changing place uses the same crossfade without the rise. Error and empty states fade in with `motionStandard`.
+
+## 3. Hero temperature
+
+| | |
+|---|---|
+| Purpose | Land the one dominant number; show that it changed |
+| Entrance | Part of the hero group in §2 (12 dp rise + fade). **No count-up** |
+| Change | New value after refresh: old leaves and new arrives vertically, 16 dp; warmer moves up, cooler moves down. `motionStandard`. Unchanged value: no motion |
+| Compose | `AnimatedContent(targetState = roundedTemperature)`, `slideInVertically + fadeIn togetherWith slideOutVertically + fadeOut`, `SizeTransform(clip = false)`; tabular figures keep width stable |
+| Semantics | Put the hero's merged description on the parent (`clearAndSetSemantics`) built from the target state, so the outgoing text is never read |
+| Reduced | Instant replacement |
+
+Missing value ("—") appears without direction.
+
+## 4. Hourly strip and list
+
+| | |
+|---|---|
+| Purpose | Say "this scrolls sideways" without a hint bubble |
+| Affordance | Static: the clipped next column (SCREENS) and a `surfaceContainerHigh` pill behind "Now" |
+| Entrance | The strip arrives from 24 dp to the right and settles, once, `motionEnter`. No bounce, no repeat |
+| Scroll | `LazyRow` with `rememberSnapFlingBehavior(state, SnapPosition.Start)` so the first column is whole. No edge fade (it would dim text) |
+| Strip ↔ list | `AnimatedContent`, fade + `SizeTransform`, `motionStandard`; toggle keeps focus; no scroll jump above the heading |
+| Budget | Entrance via `graphicsLayer { translationX }`; stable item keys (hour instant) |
+| Reduced | No entrance; instant swap. User-driven fling stays platform default; programmatic scroll uses `scrollToItem` |
+
+## 5. Pull to refresh
+
+| | |
+|---|---|
+| Purpose | A tactile, on-brand pull that hands over to the standard progress state |
+| Pull | **Acorn indicator**: tilts from −25° to 0° and drops into place as `distanceFraction` goes 0→1. At 1 the cap seats 2 dp (`motionFast`) with one `HapticFeedbackType.GestureThresholdActivate` |
+| Release | Acorn retracts (`motionExit`). Only the linear progress under the app bar + "Refreshing…" remains (SCREENS §1.4): never two indicators |
+| Success | Provenance line crossfades (`motionStandard`), hero change per §3, sky settle replays, "Forecast updated" announced once |
+| Failure | Error banner per §6. No shake |
+| Compose | `PullToRefreshBox(isRefreshing, onRefresh, indicator = { AcornIndicator(state) })`; rotate and translate in `graphicsLayer` reading `state.distanceFraction` |
+| Budget | One original vector (record in ICONS.md); no recomposition while dragging |
+| Reduced | Acorn follows the finger without tilt or seat animation; haptic stays (system haptic settings apply) |
+
+The Refresh button does the same thing without a gesture and has no extra animation beyond the M3 press state.
+
+## 6. Stale, offline and failure banner
+
+| | |
+|---|---|
+| Purpose | Make a status change noticeable without moving the reader |
+| Enter / exit | `expandVertically + fadeIn` / `shrinkVertically + fadeOut`, `motionStandard` |
+| Type change | Offline ↔ failed ↔ stale: `AnimatedContent` keyed on **banner type only**, fade `motionStandard`. Age ticks never animate |
+| Compose | `AnimatedVisibility` holding the last non-null banner during exit; `StatusBanner` unchanged |
+| Scroll | If the user is scrolled below the slot, keep the visible content anchored |
+| Semantics | Title stays the only polite live region; keying by type avoids repeat announcements. If focus was in a leaving banner, move it to the hero |
+| Reduced | Appears and disappears instantly |
+
+## 7. Daily range-bar reveal
+
+| | |
+|---|---|
+| Purpose | Let the eye compare the week: each range grows from its low towards its high |
+| Trigger | First time the section is visible for a place; not on refresh or scroll-back |
+| Spec | Fill grows over `motionEnter`, rows 40 ms apart (540 ms for 7). Today's marker scales in over the last `motionFast`. Track and numbers are static |
+| Compose | One section `Animatable`; each row derives its progress and passes `revealProgress: () -> Float` to `TemperatureRangeBar`, read in its `Canvas` only |
+| Budget | Draw phase only; no recomposition per frame |
+| Reduced | Full bars immediately |
+
+`TemperatureRangeBar` needs that parameter (default `{ 1f }`, so existing callers and tests are unchanged). It grows
+from the leading edge in RTL.
+
+## 8. Not animated
+
+Detail tiles, section headings, attribution, weather icons, the navigation bar. Mascot: static vector in the empty state
+until the owner supplies artwork (B-2); see §10.
+
+## 9. Reduced motion, visibility and tests
+
+- One switch: `SkwirlTheme.motion.reduced` (system animator scale 0, or the in-app setting once W-018 adds it). Compose
+  scales `Animatable` for other system values by itself, but knows nothing about the in-app setting, so every custom
+  animation checks `reduced`.
+- Use `SkwirlTheme.motion.fast()/standard()/enter()/exit()`; add `settle()` beside them. Under `reduced`, also drop the
+  offsets (translation 0), not only the duration.
+- A system animator scale above 1 lengthens the settle beyond 5 s. That is the user's own setting; not special-cased.
+- The refresh progress indicator may freeze at scale 0; "Refreshing…" carries the state.
+- Background: Compose's window frame clock pauses when stopped; still verify no frames with the app backgrounded.
+
+**Tests for W-009**
+
+1. `skyFrame` unit tests: category → scene, day/night including null and inverted sun times, `p = 1` equals the rest layout.
+2. UI test with `SkwirlTheme(reduceMotion = true)`: final content is present on the first frame; range bars full.
+3. `mainClock.autoAdvance = false`: hero node has the new description during the temperature change.
+4. Screenshot fixtures use `reduceMotion = true`.
+5. On device (manual, not done): `adb shell dumpsys gfxinfo` or a trace shows no new frames 5 s after load; animator
+   scale 0; 200% font; TalkBack order unchanged.
+
+**Accessibility design check** (design review only; no semantics, TalkBack or device test was run)
+
+| Concern | Guideline | Answer in this spec |
+|---|---|---|
+| Auto-playing motion | WCAG 2.2.2 | Ends at 4 s (§1) |
+| Flashing | WCAG 2.3.1, TOKENS §8 | None; bolt fades once |
+| Interaction-triggered motion | WCAG 2.3.3 (AAA, target only) | Removed under reduced motion |
+| Information by art or motion only | SPEC §2.5 | Condition, times, temperatures and states stay text |
+| Contrast over atmosphere | WCAG 1.4.3 | No text on the sky window |
+| Large text | TOKENS §9 | Sky window hidden at `largeFont` |
+
+## 10. Lottie
+
+**Recommendation: P0 uses native Compose only; do not add `lottie-compose`.** The weather candidates are looping icons
+that would duplicate and clash with the original static set, and the only good use is one mascot moment, which SPEC §2.3
+says is not worth a dependency. Candidates, licences and rejections: [lottie/LICENSES.md](lottie/LICENSES.md).
+
+If the lead later wants the mascot: `squirrel-monoline-20715.json` (3 KB, one layer, one stroke colour), played once on
+the no-place welcome screen, tinted `primary`, `progress = 1f` under reduced motion, with a static vector fallback.
+Dependency would be `com.airbnb.android:lottie-compose:6.7.1` (latest in Maven Central metadata on 2026-12-08;
+Apache-2.0). Compatibility with the current Compose BOM and APK size impact are not tested.
