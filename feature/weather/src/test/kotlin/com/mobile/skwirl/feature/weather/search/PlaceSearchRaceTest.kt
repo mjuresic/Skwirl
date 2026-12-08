@@ -89,4 +89,19 @@ class PlaceSearchRaceTest {
             assertEquals("Zagreb", loading.query)
             assertEquals(listOf(Rijeka), loading.previousResults.map { it.place })
         }
+
+    @Test
+    fun `an older Results phase paired with the current request never supplies its rows`() {
+        val rijekaRows = listOf(Rijeka).toSearchItems()
+        val splitRows = listOf(Split).toSearchItems()
+        val zagrebRequest =
+            SearchRequest(normalizedQuery = "Zagreb", generation = 3L, debounced = true, previousResults = rijekaRows)
+        val staleSplit = SearchPhase.Results(generation = 2L, query = "Split", items = splitRows)
+
+        val state = reduceSearchState(query = "Zagreb", request = zagrebRequest, phase = staleSplit, recentItems = emptyList())
+
+        val loading = state.content as PlaceSearchContent.Loading
+        assertEquals("Zagreb", loading.query)
+        assertEquals(listOf(Rijeka), loading.previousResults.map { it.place })
+    }
 }

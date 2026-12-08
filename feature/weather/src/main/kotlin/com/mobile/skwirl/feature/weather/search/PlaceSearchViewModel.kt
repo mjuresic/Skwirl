@@ -41,7 +41,7 @@ import javax.inject.Inject
 internal const val SEARCH_QUERY_KEY = "weather.search.query"
 private const val STOP_TIMEOUT_MILLIS = 5_000L
 
-private data class SearchRequest(
+internal data class SearchRequest(
     val normalizedQuery: String,
     val generation: Long,
     val debounced: Boolean,
@@ -52,7 +52,7 @@ private data class SearchRequest(
         get() = normalizedQuery.isSearchable()
 }
 
-private sealed interface SearchPhase {
+internal sealed interface SearchPhase {
     val generation: Long
 
     data class Idle(
@@ -253,7 +253,13 @@ class PlaceSearchViewModel
                 )
             }.flowOn(presentationDispatcher).collect { snapshot ->
                 // Runs on Main: this check-and-publish cannot interleave with onQueryChanged/retry.
-                if (snapshot.generation == requests.value.generation && snapshot.query == rawQuery.value) {
+                val current = requests.value
+                // Publish only a phase produced for the current request; an older phase paired with the current
+                // request (combine can see it before the new Loading phase) is never shown.
+                if (snapshot.generation == current.generation &&
+                    snapshot.phase.generation == current.generation &&
+                    snapshot.query == rawQuery.value
+                ) {
                     publishedPhase = snapshot.phase
                     _uiState.value = snapshot.state
                 }
@@ -318,7 +324,7 @@ class PlaceSearchViewModel
         }
     }
 
-private fun reduceSearchState(
+internal fun reduceSearchState(
     query: String,
     request: SearchRequest,
     phase: SearchPhase,
@@ -336,12 +342,9 @@ private fun reduceSearchState(
             }
 
             else -> {
-                val previousResults =
-                    when (phase) {
-                        is SearchPhase.Results -> phase.items
-                        is SearchPhase.Loading -> phase.previousResults
-                        else -> emptyList()
-                    }
+                // Never borrow rows from a phase of another request: only the rows captured when this request was
+                // accepted may be shown while it is pending.
+                val previousResults = if (request.normalizedQuery == normalized) request.previousResults else emptyList()
                 PlaceSearchContent.Loading(query = normalized, previousResults = previousResults)
             }
         }
