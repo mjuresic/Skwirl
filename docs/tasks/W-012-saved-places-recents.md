@@ -34,3 +34,6 @@ Implement `docs/design/SCREENS.md` and `docs/design/TOKENS.md` (contrast verifie
   window → open search → type → previous forecast still visible → select disambiguated result → detail shows it.
 - Replace `DemoPlaceProvider` and the in-memory `RecentSearches`/`PlaceSelectionHandoff` with persistent storage; keep the
   minifiedSmoke dashboard step working (it relies on Zagreb as default — call `selectPlace(zagreb)` there if needed).
+- **Required (codex W-011 r2):** a chosen place must survive activity recreation between closing search and the dashboard
+  collecting the pick (`SearchHost.kt` hand-off is in-memory today). Persist the selection before popping search; test:
+  choose → recreate host before collection → dashboard shows the chosen place exactly once.
