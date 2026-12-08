@@ -13,7 +13,6 @@ import com.mobile.skwirl.feature.weather.dashboard.LocaleProvider
 import com.mobile.skwirl.feature.weather.dashboard.PresentationDispatcher
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -32,12 +31,19 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.Instant
 import javax.inject.Inject
 
 private const val MINUTE_MS = 60_000L
 private const val STOP_TIMEOUT_MS = 5_000L
+
+/**
+ * Stops 5 s after the last collector leaves and forgets the cached value at once, so a sheet or pane shown again never
+ * renders rows, selection or saved state from before (it starts from Loading / null until Room emits).
+ */
+private val whileShown = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS, replayExpirationMillis = 0L)
 
 /** [clock]'s instant now and then at the start of every minute, so local times and ages stay current. */
 internal fun minuteTicks(clock: Clock): Flow<Instant> =
@@ -69,12 +75,12 @@ class SavedPlacesViewModel
         val problem: StateFlow<PlaceLibraryProblem?> = library.problem
 
         private val savedPlaces: SharedFlow<List<Place>> =
-            library.saved.shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), replay = 1)
+            library.saved.shareIn(viewModelScope, whileShown, replay = 1)
 
         private val chosen: SharedFlow<Place?> =
-            library.selected.shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), replay = 1)
+            library.selected.shareIn(viewModelScope, whileShown, replay = 1)
 
-        val selected: StateFlow<Place?> = chosen.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+        val selected: StateFlow<Place?> = chosen.stateIn(viewModelScope, whileShown, null)
 
         /**
          * One read-only cache observation per set of saved places: selecting or reordering a place does not restart it;
@@ -111,13 +117,13 @@ class SavedPlacesViewModel
             combine(content.onStart { emit(SavedPlacesUi.Loading) }, library.problem) { list, problem ->
                 if (problem == PlaceLibraryProblem.READ) SavedPlacesUi.ReadError else list
             }.distinctUntilChanged()
-                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SavedPlacesUi.Loading)
+                .stateIn(viewModelScope, whileShown, SavedPlacesUi.Loading)
 
         val saveToggle: StateFlow<SaveToggleUi?> =
             combine(chosen, savedPlaces) { chosen, saved ->
                 chosen?.let { place -> SaveToggleUi(place, saved.any { it.libraryKey() == place.libraryKey() }) }
             }.distinctUntilChanged()
-                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+                .stateIn(viewModelScope, whileShown, null)
 
         fun choose(
             place: Place,
@@ -152,19 +158,23 @@ class SavedPlacesViewModel
         suspend fun move(
             place: Place,
             up: Boolean,
-        ): Boolean = change { library.move(place, up) }.await()
+        ): Boolean =
+            // Awaited here, so an unexpected failure is rethrown to the caller rather than lost in the Deferred.
+            viewModelScope.async { attempt { library.move(place, up) } }.await()
 
         /** Clears the reported problem; a failed read is tried again. */
         fun dismissProblem() = library.dismissProblem()
 
-        /** Runs a library write; false when it was rolled back (the library reports the problem; the screen shows it). */
-        private fun change(action: suspend () -> Unit): Deferred<Boolean> =
-            viewModelScope.async {
-                try {
-                    action()
-                    true
-                } catch (_: PlaceWriteFailure) {
-                    false
-                }
+        /** Runs a library write owned by the view model; a rolled-back write is reported by the library, other errors crash loudly. */
+        private fun change(action: suspend () -> Unit) {
+            viewModelScope.launch { attempt(action) }
+        }
+
+        private suspend fun attempt(action: suspend () -> Unit): Boolean =
+            try {
+                action()
+                true
+            } catch (_: PlaceWriteFailure) {
+                false
             }
     }

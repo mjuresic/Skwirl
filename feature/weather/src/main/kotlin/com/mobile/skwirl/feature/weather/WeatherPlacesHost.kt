@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
@@ -277,15 +278,22 @@ private fun PlacesSheet(
         sheetState = host.sheetState,
         shape = RoundedCornerShape(topStart = corner, topEnd = corner),
         containerColor = colors.sheet,
-        modifier =
-            Modifier.drawWithCache {
-                val stroke = edgeWidth.toPx()
-                val path = sheetEdgePath(size.width, corner.toPx(), stroke / 2)
-                onDrawWithContent {
-                    drawContent()
-                    drawPath(path, colors.sheetEdge, style = Stroke(stroke))
-                }
-            },
+        // The lit edge is drawn by the drag-handle slot, which sits at the sheet surface's top, so it follows the sheet
+        // while it opens, drags or scales with predictive back instead of staying at the window top.
+        dragHandle = {
+            Box(
+                modifier =
+                    Modifier.fillMaxWidth().drawWithCache {
+                        val stroke = edgeWidth.toPx()
+                        val path = sheetEdgePath(size.width, corner.toPx(), stroke / 2)
+                        onDrawWithContent {
+                            drawContent()
+                            drawPath(path, colors.sheetEdge, style = Stroke(stroke))
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) { BottomSheetDefaults.DragHandle() }
+        },
     ) {
         val density = LocalDensity.current
         var snackbarHeight by remember { mutableIntStateOf(0) }

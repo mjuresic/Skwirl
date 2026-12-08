@@ -213,8 +213,16 @@ private fun SearchHeader(
     Row(
         modifier =
             Modifier
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                .widthIn(max = searchMaxWidth(width))
+                // In the list pane the pane already consumed its insets; the screen's far-edge cutout is not ours.
+                .then(
+                    if (inPane) {
+                        Modifier
+                    } else {
+                        Modifier.windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                        )
+                    },
+                ).widthIn(max = searchMaxWidth(width))
                 .fillMaxWidth()
                 // The Back button's own 48 dp target already insets its glyph, so the row starts a little earlier.
                 .padding(start = margin(width) - SkwirlTheme.spacing.space2, end = margin(width))

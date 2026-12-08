@@ -47,10 +47,11 @@ internal class RoomSavedForecastReader(
                                 ?.let { place.libraryKey() to it.forecast }
                         }.toMap()
                 SavedForecasts.Read(covered, forecasts)
-            }.retryWhen { cause, _ ->
+            }.retryWhen { cause, attempt ->
                 if (cause !is SQLiteException) return@retryWhen false
                 emit(SavedForecasts.Unavailable)
-                delay(retryDelayMs)
+                // Capped exponential backoff: 5 s, 10 s, 20 s, 40 s, then every 60 s while the list stays on screen.
+                delay(minOf(retryDelayMs shl attempt.coerceAtMost(MAX_BACKOFF_SHIFT).toInt(), MAX_RETRY_DELAY_MS))
                 true
             }.flowOn(dispatcher)
     }
@@ -66,5 +67,7 @@ internal class RoomSavedForecastReader(
 
     private companion object {
         const val RETRY_DELAY_MS = 5_000L
+        const val MAX_RETRY_DELAY_MS = 60_000L
+        const val MAX_BACKOFF_SHIFT = 4L
     }
 }

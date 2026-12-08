@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -170,6 +171,25 @@ class SavedPlacesViewModelTest {
             model.save(Zagreb)
             runCurrent()
             assertEquals(SaveToggleUi(Zagreb, isSaved = true), model.saveToggle.value)
+        }
+
+    @Test
+    fun reopeningAfterTheListWasHiddenNeverShowsTheOldRowsOrSelection() =
+        runTest(main.dispatcher) {
+            val library = FakeLibrary(listOf(split, Zagreb), Zagreb)
+            val model = model(library)
+            val rows = backgroundScope.launch { model.state.collect {} }
+            val toggle = backgroundScope.launch { model.saveToggle.collect {} }
+            runCurrent()
+            assertEquals(listOf("Split", "Zagreb"), model.rows().map { it.name })
+
+            // Sheet closed for longer than the stop timeout: the cached rows and selection are dropped, not replayed.
+            rows.cancel()
+            toggle.cancel()
+            advanceTimeBy(6_000)
+            runCurrent()
+            assertEquals(SavedPlacesUi.Loading, model.state.value)
+            assertNull(model.saveToggle.value)
         }
 
     @Test
