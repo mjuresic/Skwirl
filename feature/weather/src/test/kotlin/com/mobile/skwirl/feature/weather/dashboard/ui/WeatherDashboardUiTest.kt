@@ -1,11 +1,14 @@
 package com.mobile.skwirl.feature.weather.dashboard.ui
 
+import android.graphics.Rect
+import android.view.View
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -212,7 +215,8 @@ class WeatherDashboardUiTest {
 
         // With a banner, only its busy action says "Refreshing…": no second status line.
         rule.onAllNodesWithText("Refreshing…").assertCountEquals(1)
-        rule.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertExists()
+        // The progress line is drawn but has no node of its own (see refreshKeepsFullAccessibleTargetsWhileRefreshing).
+        rule.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertDoesNotExist()
         val actions =
             rule
                 .onAllNodes(hasContentDescription("Refresh forecast") and hasClickAction())
@@ -317,11 +321,41 @@ class WeatherDashboardUiTest {
     }
 
     @Test
-    fun refreshingWithoutABannerShowsTheStatusLineAndTheProgressLine() {
+    fun refreshingWithoutABannerShowsTheStatusLine() {
         show(DashboardSamples.content.copy(isRefreshing = true))
 
         rule.onAllNodesWithText("Refreshing…").assertCountEquals(1)
-        rule.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertExists()
+        rule
+            .onNode(hasContentDescription("Refresh forecast") and hasClickAction())
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Refreshing…"))
+    }
+
+    /**
+     * The bounds accessibility services get, after Compose removes any part covered by a node drawn above. On device the
+     * progress indicator's widened semantics bounds once cut the app bar's Refresh button to 46 dp (TouchTargetSizeCheck).
+     */
+    @Test
+    fun refreshActionsKeepFullAccessibleTargetsWhileRefreshing() {
+        var state by mutableStateOf<WeatherUiState>(DashboardSamples.refreshing)
+        lateinit var view: View
+        rule.setContent {
+            view = LocalView.current
+            SkwirlTheme(reduceMotion = true) { WeatherDashboard(state, onRefresh = {}, onRetry = {}) }
+        }
+        listOf(DashboardSamples.refreshing, DashboardSamples.content.copy(isRefreshing = true), DashboardSamples.content).forEach {
+            state = it
+            rule.waitForIdle()
+            val provider = checkNotNull(view.accessibilityNodeProvider)
+            rule
+                .onAllNodes(hasClickAction() and (hasAnyAncestor(hasTestTag(TOP_BAR_TAG)) or hasText("Refreshing…")))
+                .fetchSemanticsNodes()
+                .forEach { node ->
+                    val bounds = Rect().also { rect -> checkNotNull(provider.createAccessibilityNodeInfo(node.id)).getBoundsInScreen(rect) }
+                    val density = view.resources.displayMetrics.density
+                    assertTrue("node ${node.id} accessible height ${bounds.height() / density} dp", bounds.height() / density >= 48f)
+                    assertTrue("node ${node.id} accessible width ${bounds.width() / density} dp", bounds.width() / density >= 48f)
+                }
+        }
     }
 
     @Test

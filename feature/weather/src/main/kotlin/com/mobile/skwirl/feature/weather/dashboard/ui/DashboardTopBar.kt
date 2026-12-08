@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -46,7 +47,7 @@ internal const val TOP_BAR_TAG = "dashboardTopBar"
  * turns solid `surfaceContainer` with `onSurface` content (`motionStandard`, instant under reduced motion), so nothing
  * scrolls under the clock or the title unprotected. In both states the ink follows the theme (dark in light, light in
  * dark), so the theme-driven status-bar icons stay legible. While refreshing, a 2 dp indeterminate line runs along its
- * bottom edge.
+ * bottom edge; it is decorative for accessibility services.
  */
 @Composable
 internal fun DashboardTopBar(
@@ -90,7 +91,15 @@ internal fun DashboardTopBar(
             )
             if (content != null) RefreshButton(content.isRefreshing, ink, inkDisabled, onRefresh)
         }
-        Box(Modifier.fillMaxWidth().height(DashboardDimens.RefreshLine)) {
+        // No semantics: Material's progress indicator widens its accessibility bounds to about 22 dp, so this node
+        // would lie over the bottom of the Refresh button and cut its accessible target below 48 dp. The state is
+        // already spoken: the button says "Refreshing…", and so do the banner's busy action or the status line.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(DashboardDimens.RefreshLine)
+                .clearAndSetSemantics {},
+        ) {
             if (content?.isRefreshing == true) {
                 LinearProgressIndicator(
                     modifier = Modifier.fillMaxWidth().height(DashboardDimens.RefreshLine),
