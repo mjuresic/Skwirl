@@ -215,6 +215,33 @@ class WeatherRefreshCoordinationTest {
         }
 
     @Test
+    fun `re-observing a stored 429 keeps the original retry-after deadline`() =
+        repositoryTest {
+            remote.fail(WeatherError.RateLimited(Duration.ofSeconds(60)))
+            repository.refresh(zagreb)
+            assertEquals(1, remote.requests.size)
+
+            // Leave and return at 50 s: the snapshot still carries the 429 error, but the deadline stays at 60 s.
+            clock.advanceBy(Duration.ofSeconds(50))
+            repository.observeForecast(zagreb).test {
+                assertEquals(WeatherError.RateLimited(Duration.ofSeconds(60)), awaitItem().lastError)
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            // At 55 s: still inside the original 60 s window -> held without hitting remote.
+            clock.advanceBy(Duration.ofSeconds(5))
+            val held = repository.refreshAutomatically(zagreb).errorOrNull() as WeatherError.RateLimited
+            assertEquals(Duration.ofSeconds(5), held.retryAfter)
+            assertEquals(1, remote.requests.size)
+
+            // At 65 s: past the original 60 s deadline (not restarted at 50 s) -> allowed and succeeds.
+            clock.advanceBy(Duration.ofSeconds(10))
+            succeed()
+            assertTrue(repository.refreshAutomatically(zagreb).isSuccess)
+            assertEquals(2, remote.requests.size)
+        }
+
+    @Test
     fun `absurd retry-after is capped at a day`() =
         repositoryTest {
             remote.fail(WeatherError.RateLimited(Duration.ofSeconds(Long.MAX_VALUE)))

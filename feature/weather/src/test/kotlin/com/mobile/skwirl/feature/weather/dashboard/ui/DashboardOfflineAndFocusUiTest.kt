@@ -2,10 +2,13 @@ package com.mobile.skwirl.feature.weather.dashboard.ui
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.input.InputMode
@@ -49,7 +52,9 @@ import com.mobile.skwirl.feature.weather.search.toSearchItems
 import com.mobile.skwirl.feature.weather.search.ui.PlaceSearch
 import com.mobile.skwirl.feature.weather.search.ui.PlaceSearchActions
 import com.mobile.skwirl.feature.weather.search.ui.SEARCH_OFFLINE_LINE_TAG
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -232,6 +237,91 @@ class DashboardOfflineAndFocusUiTest {
         state = DashboardSamples.content
         rule.waitForIdle()
         hero.assertIsFocused()
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun movingFocusElsewhereDuringBannerRefreshKeepsFocusOnNewControlWhenBannerDisappears() {
+        var state by mutableStateOf<WeatherUiState>(DashboardSamples.stale)
+        lateinit var inputMode: InputModeManager
+        rule.setContent {
+            inputMode = LocalInputModeManager.current
+            SkwirlTheme(reduceMotion = true) {
+                WeatherDashboard(state = state, onRefresh = { state = DashboardSamples.refreshing }, onRetry = {}, onSearch = {})
+            }
+        }
+        rule.runOnIdle { inputMode.requestInputMode(InputMode.Keyboard) }
+
+        val bannerRefresh = rule.onNode(hasText("Refresh") and hasClickAction())
+        bannerRefresh.performSemanticsAction(SemanticsActions.RequestFocus)
+        bannerRefresh.assertIsFocused()
+
+        // Start refresh from the banner, then move focus to the hourly view toggle before refresh completes.
+        bannerRefresh.performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+        val toggle = rule.onNodeWithText("View as list")
+        toggle.performScrollTo()
+        toggle.performSemanticsAction(SemanticsActions.RequestFocus)
+        toggle.assertIsFocused()
+
+        // Refresh succeeds and removes the banner -> focus must stay on the hourly toggle, not jump to the hero.
+        state = DashboardSamples.content
+        rule.waitForIdle()
+        toggle.assertIsFocused()
+    }
+
+    @Test
+    fun refreshCompletionAnnouncesPolitelyWhileIndefiniteUndoSnackbarIsShown() {
+        lateinit var harness: DashboardHarness
+        harness =
+            DashboardHarness(Dispatchers.Main.immediate) {
+                harness.clock.advanceBy(Duration.ofMinutes(2))
+                val updated = forecast(retrievedAt = harness.clock.instant())
+                harness.fake.emitSnapshot(snapshot(updated))
+                DomainResult.Success(updated)
+            }
+        val viewModel = harness.viewModel()
+        harness.fake.emitSnapshot(snapshot(forecast()))
+        val snackbars = SnackbarHostState()
+        lateinit var scope: CoroutineScope
+
+        rule.setContent {
+            scope = rememberCoroutineScope()
+            SkwirlTheme(reduceMotion = true) {
+                WeatherHomeScreen(
+                    onSearch = {},
+                    snackbars = snackbars,
+                    viewModel = viewModel,
+                    welcomeLocation = {},
+                )
+            }
+        }
+        rule.waitForIdle()
+
+        // Show an indefinite Undo snackbar as removing a saved place does.
+        rule.runOnIdle {
+            scope.launch {
+                snackbars.showSnackbar(
+                    message = "Removed Split",
+                    actionLabel = "Undo",
+                    withDismissAction = true,
+                    duration = SnackbarDuration.Indefinite,
+                )
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText("Removed Split").assertExists()
+
+        // Completing a refresh must preserve the Undo snackbar AND still announce "Forecast updated" politely.
+        rule.onNode(hasContentDescription("Refresh forecast") and hasClickAction()).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Removed Split").assertExists()
+        rule.onNode(hasContentDescription("Forecast updated") and isPoliteLiveRegion).assertExists()
+
+        // Clears after the announcement window so it does not linger as an extra TalkBack stop.
+        rule.mainClock.advanceTimeBy(6_000L)
+        rule.waitForIdle()
+        rule.onNode(hasContentDescription("Forecast updated") and isPoliteLiveRegion).assertDoesNotExist()
     }
 
     @Test

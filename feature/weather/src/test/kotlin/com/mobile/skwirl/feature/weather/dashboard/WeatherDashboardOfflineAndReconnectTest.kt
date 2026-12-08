@@ -8,6 +8,7 @@ import com.mobile.skwirl.core.domain.weather.NetworkFailureKind
 import com.mobile.skwirl.core.domain.weather.WeatherError
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -150,73 +151,73 @@ class WeatherDashboardOfflineAndReconnectTest {
         }
 
     @Test
-    fun `reconnecting respects 429 retry-after and 1-minute cooldown holds and refreshes once elapsed`() =
+    fun `reconnecting delegates 429 holds to repository without error spam and refreshes once elapsed`() =
         runTest(main.dispatcher) {
-            val responses =
-                ArrayDeque<DomainResult<Forecast, WeatherError>>(
-                    listOf(
-                        DomainResult.Failure(WeatherError.RateLimited(retryAfter = Duration.ofMinutes(3))),
-                        DomainResult.Failure(WeatherError.RateLimited(retryAfter = null)),
-                    ),
-                )
+            var holdUntil: Instant? = null
+            var networkFetches = 0
             lateinit var harness: DashboardHarness
             harness =
                 DashboardHarness(main.dispatcher) {
-                    if (responses.isNotEmpty()) {
-                        responses.removeFirst()
-                    } else {
-                        val updated = forecast(retrievedAt = harness.clock.instant())
-                        harness.fake.emitSnapshot(snapshot(updated))
-                        DomainResult.Success(updated)
+                    val now = harness.clock.instant()
+                    val activeHold = holdUntil
+                    when {
+                        activeHold != null && now.isBefore(activeHold) -> {
+                            DomainResult.Failure(WeatherError.RateLimited(retryAfter = Duration.between(now, activeHold)))
+                        }
+
+                        ++networkFetches == 1 -> {
+                            holdUntil = now.plus(Duration.ofMinutes(3))
+                            DomainResult.Failure(WeatherError.RateLimited(retryAfter = Duration.ofMinutes(3)))
+                        }
+
+                        networkFetches == 2 -> {
+                            holdUntil = now.plus(Duration.ofMinutes(1))
+                            DomainResult.Failure(WeatherError.RateLimited(retryAfter = null))
+                        }
+
+                        else -> {
+                            holdUntil = null
+                            val updated = forecast(retrievedAt = now)
+                            harness.fake.emitSnapshot(snapshot(updated))
+                            DomainResult.Success(updated)
+                        }
                     }
                 }
             val viewModel = harness.viewModel()
             observe(viewModel)
             harness.fake.emitSnapshot(snapshot(forecast()))
             runCurrent()
-
             pass(harness, Duration.ofHours(2))
 
-            // 1) Explicit refresh hits 429 with 3-minute Retry-After.
-            viewModel.refresh()
-            runCurrent()
-            assertEquals(1, harness.fake.refreshCalls.size)
+            viewModel.messages.test {
+                viewModel.refresh()
+                runCurrent()
+                assertEquals(1, networkFetches)
+                assertEquals(WeatherMessage.RefreshFailed(WeatherError.RateLimited(Duration.ofMinutes(3))), awaitItem())
 
-            // Disconnect + reconnect 1 minute later (still inside 3-min hold): must NOT auto-refresh.
-            harness.network.online.value = false
-            runCurrent()
-            pass(harness, Duration.ofMinutes(1))
-            harness.network.online.value = true
-            advanceTimeBy(WeatherDashboardViewModel.RECONNECT_DEBOUNCE_MILLIS)
-            runCurrent()
-            assertTrue(harness.repository.automaticRefreshCalls.isEmpty())
+                // Inside 3-minute hold: repository holds quietly, keeping OUT_OF_DATE with zero error spam.
+                reconnectAfter(harness, Duration.ofMinutes(1))
+                assertEquals(1, networkFetches)
+                assertEquals(BannerKind.OUT_OF_DATE, viewModel.content.bannerMessage?.kind)
+                expectNoEvents()
 
-            // Advance past the 3-minute Retry-After hold and reconnect -> auto-refresh runs (hits 429 without Retry-After).
-            harness.network.online.value = false
-            runCurrent()
-            pass(harness, Duration.ofMinutes(2))
-            harness.network.online.value = true
-            advanceTimeBy(WeatherDashboardViewModel.RECONNECT_DEBOUNCE_MILLIS)
-            runCurrent()
-            assertEquals(1, harness.repository.automaticRefreshCalls.size)
+                // Past 3-minute hold -> hits 429 without Retry-After (1-minute cooldown).
+                reconnectAfter(harness, Duration.ofMinutes(2))
+                assertEquals(2, networkFetches)
+                assertEquals(BannerKind.OUT_OF_DATE, viewModel.content.bannerMessage?.kind)
+                expectNoEvents()
 
-            // Disconnect + reconnect 30 s later (inside 1-minute cooldown without Retry-After): blocked!
-            harness.network.online.value = false
-            runCurrent()
-            pass(harness, Duration.ofSeconds(30))
-            harness.network.online.value = true
-            advanceTimeBy(WeatherDashboardViewModel.RECONNECT_DEBOUNCE_MILLIS)
-            runCurrent()
-            assertEquals(1, harness.repository.automaticRefreshCalls.size)
+                // Inside 1-minute cooldown -> still held.
+                reconnectAfter(harness, Duration.ofSeconds(30))
+                assertEquals(2, networkFetches)
+                expectNoEvents()
 
-            // After 1-minute cooldown elapses, reconnect triggers auto-refresh and succeeds.
-            harness.network.online.value = false
-            runCurrent()
-            pass(harness, Duration.ofSeconds(31))
-            harness.network.online.value = true
-            advanceTimeBy(WeatherDashboardViewModel.RECONNECT_DEBOUNCE_MILLIS)
-            runCurrent()
-            assertEquals(2, harness.repository.automaticRefreshCalls.size)
+                // Cooldown elapsed -> succeeds and clears banner.
+                reconnectAfter(harness, Duration.ofSeconds(31))
+                assertEquals(3, networkFetches)
+                assertEquals(WeatherMessage.ForecastUpdated, awaitItem())
+                expectNoEvents()
+            }
             assertNull(viewModel.content.bannerMessage)
         }
 
@@ -336,4 +337,150 @@ class WeatherDashboardOfflineAndReconnectTest {
                 expectNoEvents()
             }
         }
+
+    @Test
+    fun `in-flight refresh failing offline after reconnect triggers one automatic follow-up refresh`() =
+        runTest(main.dispatcher) {
+            val inFlightGate = CompletableDeferred<DomainResult<Forecast, WeatherError>>()
+            var calls = 0
+            lateinit var harness: DashboardHarness
+            harness =
+                DashboardHarness(main.dispatcher, initialOnline = false) {
+                    calls++
+                    if (calls == 1) {
+                        inFlightGate.await()
+                    } else {
+                        val updated = forecast(retrievedAt = harness.clock.instant())
+                        harness.fake.emitSnapshot(snapshot(updated))
+                        DomainResult.Success(updated)
+                    }
+                }
+            val viewModel = harness.viewModel()
+            observe(viewModel)
+            harness.fake.emitSnapshot(snapshot(forecast()))
+            runCurrent()
+            pass(harness, Duration.ofHours(2))
+
+            // Start an explicit refresh while offline that stays in flight across reconnect + debounce.
+            viewModel.refresh()
+            runCurrent()
+            assertEquals(1, calls)
+
+            harness.network.online.value = true
+            advanceTimeBy(WeatherDashboardViewModel.RECONNECT_DEBOUNCE_MILLIS)
+            runCurrent()
+            // Still in flight, so no duplicate refresh has started yet.
+            assertTrue(harness.repository.automaticRefreshCalls.isEmpty())
+
+            // In-flight refresh settles with OfflineError -> pending reconnect now triggers one automatic refresh.
+            viewModel.messages.test {
+                inFlightGate.complete(DomainResult.Failure(OfflineError))
+                runCurrent()
+                assertEquals(listOf(Zagreb), harness.repository.automaticRefreshCalls)
+                assertEquals(WeatherMessage.RefreshFailed(OfflineError), awaitItem())
+                assertEquals(WeatherMessage.ForecastUpdated, awaitItem())
+                expectNoEvents()
+            }
+            assertNull(viewModel.content.bannerMessage)
+        }
+
+    @Test
+    fun `pending reconnect is discarded if connectivity drops offline again before in-flight refresh settles`() =
+        runTest(main.dispatcher) {
+            val inFlightGate = CompletableDeferred<DomainResult<Forecast, WeatherError>>()
+            val harness =
+                DashboardHarness(main.dispatcher, initialOnline = false) {
+                    inFlightGate.await()
+                }
+            val viewModel = harness.viewModel()
+            observe(viewModel)
+            harness.fake.emitSnapshot(snapshot(forecast()))
+            runCurrent()
+            pass(harness, Duration.ofHours(2))
+
+            viewModel.refresh()
+            runCurrent()
+            harness.network.online.value = true
+            advanceTimeBy(WeatherDashboardViewModel.RECONNECT_DEBOUNCE_MILLIS)
+            runCurrent()
+
+            // Lose connectivity again before the in-flight refresh settles.
+            harness.network.online.value = false
+            runCurrent()
+            inFlightGate.complete(DomainResult.Failure(OfflineError))
+            runCurrent()
+
+            assertTrue(harness.repository.automaticRefreshCalls.isEmpty())
+            assertEquals(BannerKind.OFFLINE, viewModel.content.bannerMessage?.kind)
+        }
+
+    @Test
+    fun `re-observing a stored 429 does not restart the hold from observation time`() =
+        runTest(main.dispatcher) {
+            val sixtySeconds = Duration.ofSeconds(60)
+            var holdUntil: Instant? = null
+            lateinit var harness: DashboardHarness
+            harness =
+                DashboardHarness(main.dispatcher) {
+                    val now = harness.clock.instant()
+                    val activeHold = holdUntil
+                    when {
+                        activeHold == null -> {
+                            holdUntil = now.plus(sixtySeconds)
+                            val error = WeatherError.RateLimited(retryAfter = sixtySeconds)
+                            harness.fake.emitSnapshot(snapshot(forecast(), lastError = error))
+                            DomainResult.Failure(error)
+                        }
+
+                        now.isBefore(activeHold) -> {
+                            DomainResult.Failure(WeatherError.RateLimited(retryAfter = Duration.between(now, activeHold)))
+                        }
+
+                        else -> {
+                            val updated = forecast(retrievedAt = now)
+                            harness.fake.emitSnapshot(snapshot(updated))
+                            DomainResult.Success(updated)
+                        }
+                    }
+                }
+            val viewModel = harness.viewModel()
+            val firstVisit = observe(viewModel)
+            harness.fake.emitSnapshot(snapshot(forecast()))
+            runCurrent()
+            pass(harness, Duration.ofHours(2))
+
+            // Hit 429 with Retry-After 60 s at t = 0 (relative to hold start).
+            viewModel.refresh()
+            runCurrent()
+
+            // Leave screen for 50 s (> WhileSubscribed timeout), then return and re-observe the stored 429 snapshot.
+            firstVisit.cancel()
+            pass(harness, Duration.ofSeconds(50))
+            observe(viewModel)
+            runCurrent()
+
+            // Disconnect and reconnect at t = 65 s (5 s past original 60 s Retry-After, well before 50 + 60 = 110 s).
+            harness.network.online.value = false
+            runCurrent()
+            pass(harness, Duration.ofSeconds(15))
+            harness.network.online.value = true
+            advanceTimeBy(WeatherDashboardViewModel.RECONNECT_DEBOUNCE_MILLIS)
+            runCurrent()
+
+            assertEquals(listOf(Zagreb), harness.repository.automaticRefreshCalls)
+            assertNull(viewModel.content.bannerMessage)
+        }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+private fun TestScope.reconnectAfter(
+    harness: DashboardHarness,
+    elapsed: Duration,
+) {
+    harness.network.online.value = false
+    runCurrent()
+    pass(harness, elapsed)
+    harness.network.online.value = true
+    advanceTimeBy(WeatherDashboardViewModel.RECONNECT_DEBOUNCE_MILLIS)
+    runCurrent()
 }

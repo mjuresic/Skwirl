@@ -33,15 +33,13 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.Clock
-import java.time.Duration
 import java.time.Instant
 import javax.inject.Inject
 
 private const val STOP_TIMEOUT_MILLIS = 5_000L
-private val DEFAULT_RATE_LIMIT_COOLDOWN: Duration = Duration.ofMinutes(1)
-private val MAX_RATE_LIMIT_HOLD: Duration = Duration.ofDays(1)
 
 /** [place] is `null` when there is nothing to show; the whole value is `null` while the default is being looked up. */
 private data class Selection(
@@ -53,38 +51,6 @@ private class Outcome(
     val selection: Selection,
     val message: WeatherMessage,
 )
-
-/** Per-place 429 hold windows `[from, until)`; a clock set back before `from` ends the hold instead of stretching it. */
-private class RateLimitTracker {
-    private data class Window(
-        val from: Instant,
-        val until: Instant,
-    ) {
-        fun isActive(now: Instant): Boolean = !now.isBefore(from) && now.isBefore(until)
-    }
-
-    private val holds = mutableMapOf<Place, Window>()
-
-    fun isHeld(
-        place: Place,
-        now: Instant,
-    ): Boolean = holds[place]?.isActive(now) == true
-
-    fun record(
-        place: Place,
-        error: WeatherError?,
-        now: Instant,
-    ) {
-        if (error !is WeatherError.RateLimited) return
-        val wait = error.retryAfter?.coerceAtMost(MAX_RATE_LIMIT_HOLD) ?: DEFAULT_RATE_LIMIT_COOLDOWN
-        if (wait.isZero || wait.isNegative) return
-        holds[place] = Window(from = now, until = now.plus(wait))
-    }
-
-    fun clear(place: Place) {
-        holds.remove(place)
-    }
-}
 
 /**
  * State holder of the Weather home. Collect [uiState] with `collectAsStateWithLifecycle()`: the repository, connectivity
@@ -116,11 +82,13 @@ class WeatherDashboardViewModel
                 if (persistedSelection == null) savedState.savedPlace()?.let(::Selection) else null,
             )
         private val attempt = MutableStateFlow<RefreshAttempt?>(null)
+        private val activeSnapshot = MutableStateFlow<ForecastSnapshot?>(null)
+        private val activeOnline = MutableStateFlow(true)
         private var refreshJob: Job? = null
         private val reducer = DashboardStateReducer()
 
-        // Main-thread state for rate-limit holds and refresh-completion announcement deduplication.
-        private val rateLimits = RateLimitTracker()
+        // Main-thread state for deferred reconnect refresh and refresh-completion announcement deduplication.
+        private var pendingReconnectFor: Selection? = null
         private var lastAnnouncedSelection: Selection? = null
         private var lastAnnouncedRetrievedAt: Instant? = null
 
@@ -180,6 +148,8 @@ class WeatherDashboardViewModel
             // Saved even if already shown: choosing the default explicitly must outlive a change of default.
             savedState.savePlace(place)
             if (selection.value?.place == place) return
+            pendingReconnectFor = null
+            activeSnapshot.value = null
             refreshJob?.cancel()
             refreshJob = null
             attempt.value = null
@@ -204,37 +174,43 @@ class WeatherDashboardViewModel
             if (refreshJob?.isActive == true) return
             refreshJob =
                 viewModelScope.launch {
+                    val job = coroutineContext[Job]
                     val running = RefreshAttempt(place, isRunning = true)
                     attempt.value = running
                     var recordedFailure: WeatherError? = null
+                    var succeeded = false
                     try {
                         val result = if (automatic) repository.refreshAutomatically(place) else repository.refresh(place)
-                        recordedFailure = handleRefreshResult(selected, place, result, automatic)
+                        succeeded = result is DomainResult.Success
+                        recordedFailure = handleRefreshResult(selected, result, automatic)
                     } finally {
                         // Also on cancellation, so the screen is never left refreshing.
                         attempt.compareAndSet(running, RefreshAttempt(place, false, recordedFailure, clock.instant()))
+                        if (refreshJob === job) refreshJob = null
+                        if (succeeded) {
+                            if (pendingReconnectFor === selected) pendingReconnectFor = null
+                        } else if (isActive) {
+                            consumePendingReconnectIfIdle(selected)
+                        }
                     }
                 }
         }
 
         private fun handleRefreshResult(
             selected: Selection,
-            place: Place,
             result: DomainResult<Forecast, WeatherError>,
             automatic: Boolean,
         ): WeatherError? =
             when (result) {
                 is DomainResult.Success -> {
-                    rateLimits.clear(place)
                     emitForecastUpdatedOnce(selected, result.value.retrievedAt)
                     null
                 }
 
                 is DomainResult.Failure -> {
                     val error = result.error
-                    rateLimits.record(place, error, clock.instant())
                     if (automatic && error is WeatherError.RateLimited) {
-                        // Quietly honour the hold without replacing a stale banner with a refresh-failed error.
+                        // Quietly honour the repository's 429 hold without replacing a stale banner with a refresh-failed error.
                         null
                     } else {
                         outcomes.trySend(Outcome(selected, WeatherMessage.RefreshFailed(error)))
@@ -256,20 +232,32 @@ class WeatherDashboardViewModel
                 val connectivity =
                     observeReconnects(
                         scope = this,
+                        onOffline = {
+                            viewModelScope.launch {
+                                if (!activeOnline.value && pendingReconnectFor === selected) pendingReconnectFor = null
+                            }
+                        },
                         onReconnect = {
                             latestSnapshot.value?.takeIf { it.lastError?.isOffline == true }?.let { supersededOffline.value = it }
                             clearOfflineAttempt(place)
                         },
-                        onDebouncedReconnect = { maybeAutoRefreshOnReconnect(selected, latestSnapshot.value) },
+                        onDebouncedReconnect = {
+                            viewModelScope.launch {
+                                if (selection.value !== selected || !activeOnline.value) return@launch
+                                pendingReconnectFor = selected
+                                consumePendingReconnectIfIdle(selected)
+                            }
+                        },
                     )
 
                 var refreshBaseline: Instant? = null
                 val snapshots =
                     repository.observeForecast(place).onEach { snapshot ->
                         latestSnapshot.value = snapshot
+                        activeSnapshot.value = snapshot
                         if (snapshot !== supersededOffline.value) supersededOffline.value = null
-                        if (snapshot.lastError is WeatherError.RateLimited) {
-                            viewModelScope.launch { rateLimits.record(place, snapshot.lastError, clock.instant()) }
+                        if (!snapshot.isRefreshing) {
+                            viewModelScope.launch { consumePendingReconnectIfIdle(selected) }
                         }
                         refreshBaseline =
                             advanceBackgroundRefresh(refreshBaseline, snapshot) { updatedAt ->
@@ -294,16 +282,19 @@ class WeatherDashboardViewModel
 
         private fun observeReconnects(
             scope: CoroutineScope,
+            onOffline: () -> Unit,
             onReconnect: () -> Unit,
             onDebouncedReconnect: () -> Unit,
         ): Flow<Boolean> {
             var sawOffline = false
             var debounceJob: Job? = null
             return networkMonitor.isOnline.distinctUntilChanged().onEach { isOnline ->
+                activeOnline.value = isOnline
                 if (!isOnline) {
                     sawOffline = true
                     debounceJob?.cancel()
                     debounceJob = null
+                    onOffline()
                 } else if (sawOffline) {
                     sawOffline = false
                     onReconnect()
@@ -326,16 +317,17 @@ class WeatherDashboardViewModel
             }
         }
 
-        private fun maybeAutoRefreshOnReconnect(
-            selected: Selection,
-            snapshot: ForecastSnapshot?,
-        ) {
-            viewModelScope.launch {
-                val place = selected.place ?: return@launch
-                val busy = selection.value !== selected || refreshJob?.isActive == true || snapshot?.isRefreshing == true
-                val now = clock.instant()
-                if (busy || rateLimits.isHeld(place, now)) return@launch
-                if (snapshot.needsReconnectRefresh(now)) {
+        private fun consumePendingReconnectIfIdle(selected: Selection) {
+            if (pendingReconnectFor !== selected || selection.value !== selected) return
+            if (!activeOnline.value) {
+                pendingReconnectFor = null
+                return
+            }
+            val snapshot = activeSnapshot.value
+            val place = selected.place
+            if (refreshJob?.isActive != true && snapshot?.isRefreshing != true) {
+                pendingReconnectFor = null
+                if (place != null && snapshot.needsReconnectRefresh(clock.instant())) {
                     startRefresh(selected, place, automatic = true)
                 }
             }

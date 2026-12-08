@@ -9,6 +9,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -20,6 +22,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import com.mobile.skwirl.core.designsystem.component.BannerTone
@@ -37,8 +41,9 @@ import com.mobile.skwirl.feature.weather.dashboard.BannerUi
  * crossfades keyed on the kind only, so the ticking age is never animated or announced again (MOTION.md §6). The last
  * banner is kept during the exit. While refreshing, the action is disabled and says "Refreshing…".
  *
- * Appearing banners never steal focus; when a focused banner disappears (including after its action became disabled
- * while refreshing and nothing else took focus), [onFocusedBannerDismiss] moves focus to the hero.
+ * Appearing banners never steal focus. Activating the banner's refresh action while focused keeps focus on the banner
+ * container while the button is disabled, so keyboard users can either stay on the banner or move focus elsewhere; when
+ * the banner disappears while it still holds focus, [onFocusedBannerDismiss] moves focus to the hero.
  */
 @Composable
 internal fun DashboardBanner(
@@ -51,61 +56,96 @@ internal fun DashboardBanner(
     val motion = SkwirlTheme.motion
     var shown by remember { mutableStateOf(banner) }
     if (banner != null) shown = banner
-    var bannerFocused by remember { mutableStateOf(false) }
-    var lostFocusWhileRefreshing by remember { mutableStateOf(false) }
-    val currentOnDismiss by rememberUpdatedState(onFocusedBannerDismiss)
-    val currentRefreshing by rememberUpdatedState(refreshing)
-    val bannerVisible by rememberUpdatedState(banner != null)
-
-    LaunchedEffect(banner != null, refreshing) {
-        if (banner == null) {
-            if (bannerFocused || lostFocusWhileRefreshing) {
-                bannerFocused = false
-                lostFocusWhileRefreshing = false
-                currentOnDismiss()
-            }
-        } else if (!refreshing) {
-            lostFocusWhileRefreshing = false
-        }
-    }
+    val focusTracker = rememberBannerFocus(banner != null, refreshing, onRefresh, onFocusedBannerDismiss)
 
     AnimatedVisibility(
         visible = banner != null,
-        modifier =
-            modifier.onFocusChanged { focus ->
-                if (focus.hasFocus) {
-                    bannerFocused = true
-                    lostFocusWhileRefreshing = false
-                } else if (bannerFocused) {
-                    bannerFocused = false
-                    when {
-                        !bannerVisible -> currentOnDismiss()
-                        currentRefreshing -> lostFocusWhileRefreshing = true
-                    }
-                }
-            },
+        modifier = modifier.then(focusTracker.containerModifier),
         enter = if (motion.reduced) EnterTransition.None else expandVertically(motion.standard()) + fadeIn(motion.standard()),
         exit = if (motion.reduced) ExitTransition.None else shrinkVertically(motion.standard()) + fadeOut(motion.standard()),
     ) {
         val current = shown ?: return@AnimatedVisibility
-        val triggerRefresh =
-            remember(onRefresh) {
-                {
-                    if (bannerFocused) lostFocusWhileRefreshing = true
-                    onRefresh()
-                }
-            }
         AnimatedContent(
             targetState = current,
             contentKey = { it.kind },
             transitionSpec = { fadeIn(motion.standard()) togetherWith fadeOut(motion.standard()) },
             label = "bannerKind",
         ) { target ->
-            Column {
-                BannerContent(target, refreshing, triggerRefresh)
+            Column(
+                modifier =
+                    Modifier
+                        .focusRequester(focusTracker.requester)
+                        .focusable(enabled = refreshing),
+            ) {
+                BannerContent(target, refreshing, focusTracker.onTriggerRefresh)
                 Spacer(Modifier.height(SkwirlTheme.spacing.space4))
             }
         }
+    }
+}
+
+private class BannerFocusTracker(
+    val requester: FocusRequester,
+    val containerModifier: Modifier,
+    val onTriggerRefresh: () -> Unit,
+)
+
+@Composable
+private fun rememberBannerFocus(
+    bannerVisible: Boolean,
+    refreshing: Boolean,
+    onRefresh: () -> Unit,
+    onFocusedBannerDismiss: () -> Unit,
+): BannerFocusTracker {
+    val requester = remember { FocusRequester() }
+    var bannerFocused by remember { mutableStateOf(false) }
+    var holdFocusWhileRefreshing by remember { mutableStateOf(false) }
+    val currentOnDismiss by rememberUpdatedState(onFocusedBannerDismiss)
+    val currentVisible by rememberUpdatedState(bannerVisible)
+
+    LaunchedEffect(bannerVisible, refreshing) {
+        when {
+            !bannerVisible -> {
+                val shouldRestore = bannerFocused || holdFocusWhileRefreshing
+                bannerFocused = false
+                holdFocusWhileRefreshing = false
+                if (shouldRestore) currentOnDismiss()
+            }
+
+            refreshing && holdFocusWhileRefreshing -> {
+                holdFocusWhileRefreshing = false
+                requester.requestFocus()
+            }
+
+            !refreshing -> {
+                holdFocusWhileRefreshing = false
+            }
+        }
+    }
+
+    val containerModifier =
+        remember {
+            Modifier
+                .onFocusChanged { focus ->
+                    if (focus.hasFocus) {
+                        bannerFocused = true
+                    } else if (bannerFocused) {
+                        bannerFocused = false
+                        if (!currentVisible) currentOnDismiss()
+                    }
+                }.focusGroup()
+        }
+
+    val triggerRefresh =
+        remember(onRefresh) {
+            {
+                if (bannerFocused) holdFocusWhileRefreshing = true
+                onRefresh()
+            }
+        }
+
+    return remember(requester, containerModifier, triggerRefresh) {
+        BannerFocusTracker(requester, containerModifier, triggerRefresh)
     }
 }
 

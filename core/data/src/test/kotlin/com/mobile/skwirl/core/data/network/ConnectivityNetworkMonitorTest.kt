@@ -164,4 +164,48 @@ class ConnectivityNetworkMonitorTest {
                 cancelAndIgnoreRemainingEvents()
             }
         }
+
+    @Test
+    fun `disconnect occurring just before callback registration reports offline instead of stale online`() =
+        runTest {
+            setActiveCapabilities(validatedCapabilities())
+            val monitor =
+                ConnectivityNetworkMonitor(
+                    connectivityManager = connectivityManager,
+                    applicationScope = backgroundScope,
+                    stopTimeoutMillis = 0L,
+                    registerDefaultNetwork = { manager, callback ->
+                        // Network drops right before default callback registration completes (so no onLost fires).
+                        shadowConnectivity.clearAllNetworks()
+                        manager.registerDefaultNetworkCallback(callback)
+                    },
+                )
+
+            monitor.isOnline.test {
+                assertFalse(awaitItem())
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `callback delivered synchronously during registration is not overwritten by post-register sample`() =
+        runTest {
+            val network = setActiveCapabilities(validatedCapabilities())
+            val monitor =
+                ConnectivityNetworkMonitor(
+                    connectivityManager = connectivityManager,
+                    applicationScope = backgroundScope,
+                    stopTimeoutMillis = 0L,
+                    registerDefaultNetwork = { manager, callback ->
+                        manager.registerDefaultNetworkCallback(callback)
+                        // Callback reports loss of VALIDATED synchronously during registration while activeNetwork still looks online.
+                        callback.onCapabilitiesChanged(network, unvalidatedInternetCapabilities())
+                    },
+                )
+
+            monitor.isOnline.test {
+                assertFalse(awaitItem())
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
 }
