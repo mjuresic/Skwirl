@@ -100,6 +100,18 @@ class DiagnosticsTest {
         }
 
     @Test
+    fun explicitCategoryWinsOverConflictingCategoryAttribute() {
+        val reporter = RecordingReporter()
+        SanitizingDiagnostics(reporter).recordNonFatal(
+            throwable = IllegalStateException("x"),
+            category = DiagnosticsErrorCategory.NETWORK,
+            attributes = setOf(DiagnosticsAttribute.Category(DiagnosticsErrorCategory.DATABASE)),
+        )
+
+        assertEquals("network", reporter.exceptions.single().attributes["category"])
+    }
+
+    @Test
     fun recordNonFatalStripsNestedExceptionMessagesUrlsAndCoordinates() {
         val reporter = RecordingReporter()
         val diagnostics = SanitizingDiagnostics(reporter)

@@ -45,10 +45,12 @@ class SanitizingDiagnostics(
         category: DiagnosticsErrorCategory,
         attributes: Set<DiagnosticsAttribute>,
     ) {
-        val raw = linkedMapOf(DiagnosticsAttributeKey.CATEGORY.wireKey to category.wireValue)
+        val raw = linkedMapOf<String, String>()
         attributes.forEach { attribute ->
             raw[attribute.key.wireKey] = attribute.wireValue
         }
+        // The explicit category always wins over a conflicting Category attribute.
+        raw[DiagnosticsAttributeKey.CATEGORY.wireKey] = category.wireValue
         recordNonFatalInternal(throwable, category, raw)
     }
 

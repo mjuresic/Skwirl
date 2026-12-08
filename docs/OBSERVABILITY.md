@@ -162,6 +162,10 @@ For W-018 (Settings / privacy controls):
   set -euo pipefail
   for cfg in releaseRuntimeClasspath reviewRuntimeClasspath minifiedSmokeRuntimeClasspath; do
     deps=$(./gradlew --quiet :app:dependencies --configuration "$cfg")
+    if printf '%s\n' "$deps" | grep -E 'FAILED|\(n\)'; then
+      echo "Unresolved dependencies on $cfg: isolation result inconclusive" >&2
+      exit 1
+    fi
     if printf '%s\n' "$deps" | grep -iE 'analytics|measurement|firebase'; then
       echo "FORBIDDEN dependency on $cfg" >&2
       exit 1
