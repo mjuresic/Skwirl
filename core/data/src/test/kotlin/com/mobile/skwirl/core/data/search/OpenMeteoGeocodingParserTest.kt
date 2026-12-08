@@ -135,7 +135,15 @@ class OpenMeteoGeocodingParserTest {
     @Test
     fun `bodies that are not a search response are parse errors`() {
         val bodies =
-            listOf("", "{\"results\":", "[]", "<html>", """{"results":{}}""", """{"error":true,"reason":"x"}""")
+            listOf(
+                "",
+                "{\"results\":",
+                "[]",
+                "<html>",
+                """{"results":{}}""",
+                """{"error":true,"reason":"x"}""",
+                """{"error":true,"results":[]}""",
+            )
 
         for (body in bodies) {
             assertEquals(body, WeatherError.Parse("malformed search response"), parser.parse(body).errorOrNull())

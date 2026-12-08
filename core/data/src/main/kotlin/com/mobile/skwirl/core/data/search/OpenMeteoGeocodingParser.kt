@@ -78,8 +78,10 @@ internal class OpenMeteoGeocodingParser {
                 null
             }
         val isError = (root?.get("error") as? JsonPrimitive)?.booleanOrNull == true
-        return when (val results = root?.get("results")) {
-            null, JsonNull -> if (root == null || isError) null else emptyList()
+        // An error envelope is never a search result, even if it also carries a `results` field.
+        if (root == null || isError) return null
+        return when (val results = root["results"]) {
+            null, JsonNull -> emptyList()
             is JsonArray -> results
             else -> null
         }
