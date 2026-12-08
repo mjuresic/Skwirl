@@ -16,3 +16,16 @@ annotation class DefaultDispatcher
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class ApplicationScope
+
+/**
+ * The shared [okhttp3.OkHttpClient] for Open-Meteo hosts only: its debug log includes the URL path, which other
+ * providers may fill with user data.
+ */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class OpenMeteoHttp
+
+/** Optional `Boolean`: an app binds `true` in debug builds to log method, path, status and duration. Default `false`. */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class HttpDebugLogging

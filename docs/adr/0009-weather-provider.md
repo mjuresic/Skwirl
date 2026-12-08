@@ -84,3 +84,22 @@ from a live run of the client), so 10 000 calls/day is about 4 100 forecast requ
   this.
 - UI tasks (W-008 and later) own the visible attribution.
 - Rate limits are shared by everyone behind one IP address; caching (W-004) is what keeps usage low.
+
+## Geocoding (W-003, read 2026-12-08)
+
+Place search uses `https://geocoding-api.open-meteo.com/v1/search` (`name`, `count`, `language`, `format=json`), no key,
+under the same non-commercial condition as the forecast.
+
+| Claim | Source |
+|---|---|
+| `count` defaults to 10, maximum 100; `language` defaults to `en`; two characters match exactly, three or more by prefix, ignoring case and diacritics; empty fields are omitted; location data is based on GeoNames | https://open-meteo.com/en/docs/geocoding-api |
+| No match: HTTP 200 without a `results` key. One character: the same. `count=101`: HTTP 400 `{"error":true,"reason":…}` | live calls to the endpoint |
+| GeoNames data is CC BY 4.0 | https://www.geonames.org/about.html |
+
+- A result becomes a `Place` only with a name, valid coordinates and a time zone `ZoneId` accepts. Others are skipped
+  with a typed warning; if nothing in a non-empty response is usable, it is `WeatherError.Parse`, not "no match".
+- `region` is `admin1`. Results in one response that share name, `admin1` and country get `"admin2, admin1"`, so the
+  same place can carry a different `region` in another search. Do not use `region` as part of a saved place's identity.
+- Errors, retries, the three-request budget and logging are shared with the forecast client. The query travels only in
+  the URL query string, which is never logged; the provider's server logs are outside our control.
+- Screens showing results should credit GeoNames next to the Open-Meteo link (W-011).
