@@ -31,7 +31,7 @@ was completed in T-012 (verified against `services.gradle.org`, wrapper upgraded
 | Gradle wrapper | 9.6.0 | 9.9.3 | `gradle-9.9.3-bin.zip`, distribution SHA-256 pinned, `validateDistributionUrl=true` (`services.gradle.org`, 2026-12-07) | T-012 ✅ (clean debug+release build, unit tests, lint `--warning-mode=all`, zero Gradle deprecation warnings, config cache reuse) |
 | Kotlin (KGP / compose / serialization plugins) | 2.2.10 | 2.5.0 | KGP aligned to 2.5.0 via root `kotlin-compose` plugin (`buildEnvironment`: `2.2.10 -> 2.5.0`), ADR-0001 | T-002 ✅ KGP + Compose compiler (build+test+lint); serialization plugin 2.5.0 W-002 ✅ |
 | Build-logic plugin APIs (T-007) | — | catalog versions | `compileOnly` in `build-logic`: `com.android.tools.build:gradle`, `kotlin-gradle-plugin`, `compose-compiler-gradle-plugin`, `detekt-gradle-plugin`, `kover-gradle-plugin`, all on the existing `agp`/`kotlin`/`detekt`/`kover` refs; `com.android.library`, `com.android.lint` (AGP artifact) and `org.jetbrains.kotlin.jvm` (KGP artifact) add no new versions. `buildEnvironment` still shows `kotlin-gradle-plugin:2.2.10 -> 2.5.0` | T-007 ✅ |
-| KSP | — | 2.3.15 | KSP2 versioning decoupled from Kotlin; works with Kotlin 2.5.0 and AGP built-in Kotlin | T-008 ✅ (`:app`, `:core:data`; debug, release, androidTest) |
+| KSP | — | 2.3.15 | KSP2 versioning decoupled from Kotlin; works with Kotlin 2.5.0 and AGP built-in Kotlin. **Incremental builds need the empty class output workaround** ([ksp#3334](https://github.com/google/ksp/issues/3334), ADR-0002); recheck on every upgrade | T-008 ✅ (`:app`, `:core:data`; debug, release, androidTest); T-014 ✅ with the workaround (incremental debug, release, unit test) |
 | compileSdk / targetSdk | 37 / 37 | 37.1 / 37 | Both final (`source.properties`: empty CodeName, PreviewSdkInt=0). compileSdk 37.1 required by Compose 1.13.1 AAR metadata | T-002 ✅ |
 | JVM bytecode / toolchain | 11 / none | 17 / `jvmToolchain(17)` | ADR-0001 | T-002 ✅ |
 | Compose BOM | 2026.02.01 | 2026.12.00 | Compose 1.13.1; needs compileSdk ≥ 37.1. Material3 1.5.0 latest stable artifact | T-002 ✅ |
@@ -107,6 +107,12 @@ was completed in T-012 (verified against `services.gradle.org`, wrapper upgraded
   release notes: `https://github.com/google/ksp/releases`
 - `https://repo1.maven.org/maven2/com/squareup/leakcanary/leakcanary-android/maven-metadata.xml` → latest non-alpha 2.14
 - `https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlin-metadata-jvm/maven-metadata.xml` → 2.5.0 listed
+**T-014 verification (2026-12-08)**:
+- `https://repo1.maven.org/maven2/com/google/devtools/ksp/symbol-processing-gradle-plugin/maven-metadata.xml` → 2.3.15 is
+  still the latest, so no newer release can fix #3334. [ksp#3315](https://github.com/google/ksp/pull/3315) (merged
+  2026-12-05, unreleased) handles unreadable snapshot files; from its diff it does not cover this mismatch on an
+  incremental run.
+
 **W-002 verification (2026-12-07)**, `maven-metadata.xml` read for each:
 - `https://repo1.maven.org/maven2/com/squareup/retrofit2/retrofit/maven-metadata.xml` → 3.0.0
 - `https://repo1.maven.org/maven2/com/squareup/okhttp3/okhttp/maven-metadata.xml` and `.../okhttp3/mockwebserver3/` → 5.5.1

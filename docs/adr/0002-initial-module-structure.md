@@ -53,6 +53,19 @@ Graph, rules and plugin table: [docs/ARCHITECTURE.md](../ARCHITECTURE.md).
   [google/dagger#5415](https://github.com/google/dagger/issues/5415). Cost: a combination Dagger has not released or
   tested itself. Remove it once a Dagger release depends on 2.5.0 or newer.
 
+## As implemented in T-014
+- **KSP empty class output workaround** (`KspEmptyClassOutput.kt`, applied by `skwirl.hilt`): each KSP task deletes its
+  `build/generated/ksp/<variant>/classes` directory if it is empty. Without this, incremental builds fail with
+  `Number of loaded files in snapshots differs` ([google/ksp#3334](https://github.com/google/ksp/issues/3334), open on
+  2026-12-08). Cause: with AGP built-in Kotlin that directory is on the KSP task's own input classpath; since KSP 2.3.15
+  ([google/ksp#3316](https://github.com/google/ksp/pull/3316)) a run with nothing to process leaves it behind. Details and
+  reproduction: [T-014](../tasks/T-014-ksp-incremental-flake.md).
+- Incremental KSP stays on. Rejected: `ksp.incremental=false` (gives up incremental processing to avoid one stray
+  directory) and pinning KSP 2.3.14 (also passed the reproduction, but the next upgrade would silently bring the failure
+  back).
+- **Remove it** when a stable KSP release fixes #3334 and the T-014 reproduction passes without it. A module that applies
+  KSP without `skwirl.hilt` must call `deleteEmptyKspClassOutput()` too.
+
 ## Alternatives rejected
 Single module (weak boundary enforcement for pure domain); per-use-case modules (ceremony, slower builds);
 precompiled script plugins (catalog access needs workarounds; class plugins are as short here).
