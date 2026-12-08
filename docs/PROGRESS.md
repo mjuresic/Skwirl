@@ -13,7 +13,7 @@ Single source of truth for status. Update in the same commit as each task. Statu
 
 ## Next eligible tasks (dependencies done)
 
-Now: first weather screen done (W-009). Next eligible P0: **W-012** saved places (W-011 done) saved places → W-013 location, W-014 offline/stale UX; W-016 screenshot tests after W-011. Then W-008 → W-009. Then: T-008 (Hilt etc., exclusive build), W-002, per `docs/PLAN.md`. Critical path to the first weather screen: T-007 → T-008, W-001 → W-002 → W-004 → W-005, D-003 → W-006 → W-007 → W-008 → W-009.
+Now: W-009…W-014 done. In progress: **W-016** screenshot tests (Roborazzi). Then remaining P0 per `docs/PLAN.md` (W-015 UI Automator CUJs, W-017…W-020); W-022 EN+HR localization is P2. Follow-ups: network-independent W-012 Undo survival, width-change UI test, TalkBack manual pass (W-019).
 
 ## Environment facts (verified 2026-12-07)
 
