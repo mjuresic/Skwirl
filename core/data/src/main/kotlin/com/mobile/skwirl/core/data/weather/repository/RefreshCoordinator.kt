@@ -68,6 +68,13 @@ internal class RefreshCoordinator(
     private val lock = Any()
     private val inFlight = mutableMapOf<PlaceKey, Deferred<RefreshResult>>()
 
+    // Retain completion ordering while a detached refresh can still settle, even if its status was pruned.
+    private class PendingWork {
+        var count = 0
+        var latestCompletedGeneration = -1L
+    }
+
+    private val pendingWork = mutableMapOf<PlaceKey, PendingWork>()
     private val observers = mutableMapOf<PlaceKey, Int>()
     private var completions = 0L
     private var forgotten = 0L
@@ -146,22 +153,31 @@ internal class RefreshCoordinator(
         work: suspend () -> RefreshResult,
     ): Deferred<RefreshResult> {
         val startedAfter = forgotten
+        val pending = pendingWork.getOrPut(key) { PendingWork() }
+        pending.count++
         val refresh =
             scope.async(start = CoroutineStart.LAZY) {
                 var error: WeatherError? = null
                 try {
                     work().also { error = it.errorOrNull() }
                 } finally {
-                    settle(key, startedAfter, error)
+                    settle(key, pending, startedAfter, error)
                 }
             }
         inFlight[key] = refresh
         statuses.value += key to RefreshStatus(isRefreshing = true)
+        refresh.invokeOnCompletion {
+            synchronized(lock) {
+                pending.count--
+                if (pending.count == 0) pendingWork.remove(key)
+            }
+        }
         return refresh
     }
 
     private fun settle(
         key: PlaceKey,
+        pending: PendingWork,
         startedAfter: Long,
         error: WeatherError?,
     ) {
@@ -169,11 +185,14 @@ internal class RefreshCoordinator(
             val hold = error?.let(::holdFor)
             if (startedAfter == forgotten) {
                 inFlight.remove(key)
+                pending.latestCompletedGeneration = startedAfter
                 completions++
-                statuses.value += key to RefreshStatus(lastError = error, hold = hold, completion = completions)
+                val retainedHold = hold ?: currentStatus(key).hold?.takeIf { it.isActive(clock.instant()) }
+                statuses.value += key to RefreshStatus(lastError = error, hold = retainedHold, completion = completions)
             } else if (hold != null) {
-                // Keep the reason for the hold without changing a newer refresh's lifecycle.
-                statuses.value += key to currentStatus(key).copy(lastError = error, hold = hold)
+                val status = currentStatus(key)
+                val displayError = if (pending.latestCompletedGeneration > startedAfter) status.lastError else error
+                statuses.value += key to status.copy(lastError = displayError, hold = hold)
             }
             dropUnusedStatuses()
         }

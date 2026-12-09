@@ -136,6 +136,7 @@ private fun detailTiles(details: DetailsUi): List<Tile> {
 @Composable
 internal fun AttributionLink(
     attribution: AttributionUi,
+    onOpenError: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -148,8 +149,9 @@ internal fun AttributionLink(
             modifier
                 .heightIn(min = SkwirlTheme.sizes.minTouchTarget)
                 .skwirlFocusRing(primary)
-                .clickable(role = Role.Button, onClickLabel = action) { context.openInBrowser(attribution.url) }
-                .semantics { contentDescription = text.removeSuffix(" ↗") }
+                .clickable(role = Role.Button, onClickLabel = action) {
+                    if (!context.openInBrowser(attribution.url)) onOpenError()
+                }.semantics { contentDescription = text.removeSuffix(" ↗") }
                 .padding(horizontal = SkwirlTheme.spacing.space1),
         verticalAlignment = Alignment.CenterVertically,
     ) {

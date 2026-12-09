@@ -30,10 +30,11 @@ private const val MAX_RESULTS = 100
  * are those of the forecast client. The query is user input and is never logged or put into an error.
  */
 class OpenMeteoPlaceSearchRepository private constructor(
-    private val api: OpenMeteoGeocodingApi,
+    createApi: () -> OpenMeteoGeocodingApi,
     private val ioDispatcher: CoroutineDispatcher,
     private val executor: OpenMeteoCallExecutor,
 ) : PlaceSearchRepository {
+    private val api by lazy(createApi)
     private val parser = OpenMeteoGeocodingParser()
 
     override suspend fun search(
@@ -50,9 +51,10 @@ class OpenMeteoPlaceSearchRepository private constructor(
         val name = Normalizer.normalize(query.trim(), Normalizer.Form.NFC)
         if (name.isEmpty()) return DomainResult.Success(PlaceSearchResults(emptyList()))
         return withContext(ioDispatcher) {
+            val service = api
             executor.execute(
                 request = {
-                    api.search(
+                    service.search(
                         name = name,
                         count = limit.coerceIn(1, MAX_RESULTS),
                         language = language?.takeIf { it.isNotBlank() },
@@ -78,20 +80,35 @@ class OpenMeteoPlaceSearchRepository private constructor(
         ): OpenMeteoPlaceSearchRepository = create(BASE_URL.toHttpUrl(), httpClient, clock, ioDispatcher)
 
         internal fun create(
+            clock: Clock,
+            ioDispatcher: CoroutineDispatcher,
+            httpClient: () -> OkHttpClient,
+        ): OpenMeteoPlaceSearchRepository = create(BASE_URL.toHttpUrl(), clock, ioDispatcher, httpClient = httpClient)
+
+        internal fun create(
             baseUrl: HttpUrl,
             httpClient: OkHttpClient,
             clock: Clock,
             ioDispatcher: CoroutineDispatcher,
             pause: suspend (Duration) -> Unit = { delay(it.toMillis()) },
+        ): OpenMeteoPlaceSearchRepository = create(baseUrl, clock, ioDispatcher, pause) { httpClient }
+
+        private fun create(
+            baseUrl: HttpUrl,
+            clock: Clock,
+            ioDispatcher: CoroutineDispatcher,
+            pause: suspend (Duration) -> Unit = { delay(it.toMillis()) },
+            httpClient: () -> OkHttpClient,
         ): OpenMeteoPlaceSearchRepository =
             OpenMeteoPlaceSearchRepository(
-                api =
+                createApi = {
                     Retrofit
                         .Builder()
                         .baseUrl(baseUrl)
-                        .client(httpClient.sendingEachCallOnce())
+                        .client(httpClient().sendingEachCallOnce())
                         .build()
-                        .create(OpenMeteoGeocodingApi::class.java),
+                        .create(OpenMeteoGeocodingApi::class.java)
+                },
                 ioDispatcher = ioDispatcher,
                 executor = OpenMeteoCallExecutor(clock, pause),
             )

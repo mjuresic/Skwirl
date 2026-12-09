@@ -1,5 +1,6 @@
 package com.mobile.skwirl.core.data.weather.repository
 
+import com.mobile.skwirl.core.data.cache.ForecastCacheTestFixtures
 import com.mobile.skwirl.core.data.cache.PlaceKey
 import com.mobile.skwirl.core.domain.result.DomainResult
 import com.mobile.skwirl.core.domain.weather.Forecast
@@ -49,6 +50,28 @@ class RefreshCoordinatorTest {
             val retained = coordinator.refresh(held, RefreshTrigger.AUTOMATIC) { error("Hold should block refresh") }
             assertEquals(limited, retained.status.lastError)
             assertEquals(false, retained.status.isRefreshing)
+        }
+
+    @Test
+    fun `a late rate limit keeps the hold after a newer unobserved refresh succeeds`() =
+        runTest {
+            val coordinator = coordinator()
+            val gate = CompletableDeferred<DomainResult<Forecast, WeatherError>>()
+            val older = coordinator.refresh(held, RefreshTrigger.EXPLICIT) { gate.await() }
+            runCurrent()
+
+            coordinator.forget()
+            val forecast = ForecastCacheTestFixtures.sampleForecast(retrievedAt = clock.instant())
+            val newer = coordinator.refresh(held, RefreshTrigger.EXPLICIT) { DomainResult.Success(forecast) }
+            assertEquals(DomainResult.Success(forecast), newer.result.await())
+
+            gate.complete(DomainResult.Failure(limited))
+            older.result.await()
+
+            val retained = coordinator.refresh(held, RefreshTrigger.EXPLICIT) { error("Hold should block refresh") }
+            assertEquals(null, retained.status.lastError)
+            assertEquals(false, retained.status.isRefreshing)
+            assertEquals(limited.retryAfter, (retained.result.await().errorOrNull() as WeatherError.RateLimited).retryAfter)
         }
 
     @Test

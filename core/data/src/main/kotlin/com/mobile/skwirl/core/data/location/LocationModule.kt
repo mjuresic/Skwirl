@@ -8,12 +8,14 @@ import com.mobile.skwirl.core.data.weather.openmeteo.OpenMeteoTimeZoneLookup
 import com.mobile.skwirl.core.domain.location.LocationProvider
 import com.mobile.skwirl.core.domain.location.ReverseGeocoder
 import com.mobile.skwirl.core.domain.location.TimeZoneLookup
+import dagger.Lazy
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.time.Clock
 import java.util.Locale
@@ -41,6 +43,9 @@ object LocationModule {
     fun provideTimeZoneLookup(
         clock: Clock,
         @IoDispatcher dispatcher: CoroutineDispatcher,
-        @OpenMeteoHttp httpClient: OkHttpClient,
-    ): TimeZoneLookup = OpenMeteoTimeZoneLookup.create(clock, dispatcher, httpClient)
+        @OpenMeteoHttp httpClient: Lazy<OkHttpClient>,
+    ): TimeZoneLookup {
+        val delegate by lazy { OpenMeteoTimeZoneLookup.create(clock, dispatcher, httpClient.get()) }
+        return TimeZoneLookup { coordinates -> withContext(dispatcher) { delegate.zoneAt(coordinates) } }
+    }
 }

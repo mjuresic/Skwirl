@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,6 +80,8 @@ fun WeatherHomeScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // Fully drawn = first meaningful screen: forecast content, or the first-run welcome (no place yet). Never Loading/Error.
     if (state is WeatherUiState.Content || state is WeatherUiState.NoPlace) ReportDrawn()
+    val scope = rememberCoroutineScope()
+    val noBrowser = stringResource(R.string.settings_link_failed)
     val updated = stringResource(R.string.weather_forecast_updated)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var fallbackAnnouncement by remember { mutableStateOf<String?>(null) }
@@ -119,6 +122,7 @@ fun WeatherHomeScreen(
             saveAction = saveAction,
             welcomeLocation = welcomeLocation,
             menu = menu,
+            onAttributionError = { scope.launch { snackbars.showSnackbar(noBrowser) } },
         )
         RefreshAnnouncement(fallbackAnnouncement)
         SnackbarHost(

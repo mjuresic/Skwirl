@@ -104,6 +104,7 @@ internal fun WeatherDashboard(
     saveAction: (@Composable (ink: Color) -> Unit)? = null,
     welcomeLocation: @Composable () -> Unit = {},
     menu: HomeMenu? = null,
+    onAttributionError: () -> Unit = {},
 ) {
     val content = state as? WeatherUiState.Content
     val refreshing = content?.isRefreshing == true
@@ -154,7 +155,7 @@ internal fun WeatherDashboard(
                             width = width,
                             entrance = entrance,
                             hourlyView = HourlyViewChoice(showList) { chosenView = !showList },
-                            actions = SheetActions(onRetry, searchOpener, welcomeLocation),
+                            actions = SheetActions(onRetry, searchOpener, welcomeLocation, onAttributionError),
                         )
                     },
                 )
@@ -236,7 +237,7 @@ private fun DashboardSheet(
             ) { target ->
                 when (target) {
                     is WeatherUiState.Content -> {
-                        SheetContent(target, width, entrance, hourlyView)
+                        SheetContent(target, width, entrance, hourlyView, actions.onAttributionError)
                     }
 
                     is WeatherUiState.Loading -> {
@@ -268,6 +269,7 @@ private fun SheetContent(
     width: WidthClass,
     entrance: DashboardEntrance,
     hourlyView: HourlyViewChoice,
+    onAttributionError: () -> Unit,
 ) {
     val margin = margin(width)
     val daypartOf = rememberHourDaypart(content)
@@ -296,7 +298,11 @@ private fun SheetContent(
             }
         }
         Spacer(Modifier.height(SkwirlTheme.spacing.space6))
-        AttributionLink(content.attribution, Modifier.padding(horizontal = margin - SkwirlTheme.spacing.space1))
+        AttributionLink(
+            attribution = content.attribution,
+            onOpenError = onAttributionError,
+            modifier = Modifier.padding(horizontal = margin - SkwirlTheme.spacing.space1),
+        )
     }
 }
 
@@ -306,6 +312,7 @@ private data class SheetActions(
     val onRetry: () -> Unit,
     val searchOpener: SearchOpener,
     val welcomeLocation: @Composable () -> Unit,
+    val onAttributionError: () -> Unit,
 )
 
 internal fun placeOf(state: WeatherUiState) =

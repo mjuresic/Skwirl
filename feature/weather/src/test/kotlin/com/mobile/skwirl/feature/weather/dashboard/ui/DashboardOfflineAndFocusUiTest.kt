@@ -1,5 +1,6 @@
 package com.mobile.skwirl.feature.weather.dashboard.ui
 
+import android.app.Application
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.SnackbarDuration
@@ -34,6 +35,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Density
+import androidx.test.core.app.ApplicationProvider
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.core.domain.result.DomainResult
 import com.mobile.skwirl.feature.weather.WeatherHomeScreen
@@ -61,6 +63,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import java.time.Duration
 
 private val isPoliteLiveRegion = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
@@ -331,6 +334,23 @@ class DashboardOfflineAndFocusUiTest {
         state = DashboardSamples.content
         rule.waitForIdle()
         toggle.assertIsFocused()
+    }
+
+    @Test
+    fun attributionWithoutAnInstalledBrowserShowsTheDashboardSnackbar() {
+        shadowOf(ApplicationProvider.getApplicationContext<Application>()).checkActivities(true)
+        val harness = DashboardHarness(Dispatchers.Main.immediate)
+        val viewModel = harness.viewModel()
+        harness.fake.emitSnapshot(snapshot(forecast()))
+
+        rule.setContent {
+            SkwirlTheme(reduceMotion = true) {
+                WeatherHomeScreen(onSearch = {}, viewModel = viewModel, welcomeLocation = {})
+            }
+        }
+
+        rule.onNode(hasContentDescription("Weather data by Open-Meteo.com")).performScrollTo().performClick()
+        rule.onNodeWithText("No app can open this link").assertExists()
     }
 
     @Test
