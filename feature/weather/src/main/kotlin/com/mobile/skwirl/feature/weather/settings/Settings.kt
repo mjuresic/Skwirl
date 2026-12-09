@@ -1,5 +1,6 @@
 package com.mobile.skwirl.feature.weather.settings
 
+import android.os.LocaleList
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,6 +63,7 @@ internal data class SettingsActions(
     val clearForecasts: () -> Unit,
     val retry: (SettingsAction) -> Unit,
     val openLink: (String) -> Unit,
+    val setLanguage: (LocaleList) -> Unit,
 )
 
 /**
@@ -73,6 +75,7 @@ internal fun Settings(
     state: SettingsUiState,
     actions: SettingsActions,
     versionName: String,
+    applicationLocales: LocaleList,
     modifier: Modifier = Modifier,
     snackbars: SnackbarHostState = remember { SnackbarHostState() },
 ) {
@@ -98,6 +101,8 @@ internal fun Settings(
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
                         .padding(bottom = SkwirlTheme.spacing.space8),
                 ) {
+                    SettingsHeading(R.string.settings_language)
+                    LanguageRows(applicationLocales, actions.setLanguage)
                     PrivacySection(state, actions, ClearRequests({ confirming = it }, recentsFocus, forecastsFocus))
                     ProvidersSection()
                     SourcesSection(actions.openLink)
@@ -233,7 +238,7 @@ private fun DiagnosticsRow(
     } else {
         SwitchRow(
             title = title,
-            detail = detail + "\n" + stringResource(R.string.settings_diagnostics_opt_out),
+            detail = stringResource(R.string.settings_diagnostics_enabled_detail, detail),
             checked = (setting as? DiagnosticsSetting.Choice)?.enabled == true,
             enabled = setting is DiagnosticsSetting.Choice,
             onChange = onChange,

@@ -19,7 +19,7 @@ internal fun TemperatureUi?.spoken(missingText: String = stringResource(R.string
 
 /** "16" (the unit was said before) or "not available". */
 @Composable
-internal fun TemperatureUi?.spokenNumber(): String = this?.degrees?.toString() ?: stringResource(R.string.weather_not_available)
+internal fun TemperatureUi?.spokenNumber(): String = this?.shortText?.removeSuffix("°") ?: stringResource(R.string.weather_not_available)
 
 /** "40 percent chance of precipitation" or "chance of precipitation not available". */
 @Composable
@@ -43,6 +43,16 @@ internal fun SpeedUi?.spoken(): String =
 @Composable
 internal fun VisibilityUi.spoken(): String =
     when (unit) {
-        DistanceUnit.KILOMETRES -> stringResource(R.string.weather_spoken_km, text.substringBefore(' '))
-        DistanceUnit.METRES -> amount.roundToInt().let { pluralStringResource(R.plurals.weather_spoken_metres, it, it) }
+        DistanceUnit.KILOMETRES -> {
+            val number = text.substringBefore(' ')
+            if (amount % 1.0 == 0.0) {
+                pluralStringResource(R.plurals.weather_spoken_whole_km, amount.roundToInt(), number)
+            } else {
+                stringResource(R.string.weather_spoken_km, number)
+            }
+        }
+
+        DistanceUnit.METRES -> {
+            amount.roundToInt().let { pluralStringResource(R.plurals.weather_spoken_metres, it, it) }
+        }
     }

@@ -29,6 +29,7 @@
     </plurals>
     <string name="ds_range_high_missing">high not available</string>
     <string name="ds_range_description">%1$s, %2$s.</string>
+    <string name="ds_range_with_current">%1$s %2$s</string>
     <plurals name="ds_range_current">
         <item quantity="one">Currently forecast %1$d degree.</item>
         <item quantity="other">Currently forecast %1$d degrees.</item>

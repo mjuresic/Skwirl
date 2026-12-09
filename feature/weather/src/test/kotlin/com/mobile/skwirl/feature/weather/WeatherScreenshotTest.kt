@@ -1,5 +1,6 @@
 package com.mobile.skwirl.feature.weather
 
+import android.os.LocaleList
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,9 +24,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
+import com.mobile.skwirl.feature.weather.dashboard.DashboardStateReducer
 import com.mobile.skwirl.feature.weather.dashboard.Retrieved
+import com.mobile.skwirl.feature.weather.dashboard.WeatherUiState
 import com.mobile.skwirl.feature.weather.dashboard.Zagreb
 import com.mobile.skwirl.feature.weather.dashboard.forecast
+import com.mobile.skwirl.feature.weather.dashboard.snapshot
 import com.mobile.skwirl.feature.weather.dashboard.ui.DashboardSamples
 import com.mobile.skwirl.feature.weather.dashboard.ui.HomeMenu
 import com.mobile.skwirl.feature.weather.dashboard.ui.WeatherDashboard
@@ -59,7 +63,7 @@ import java.util.TimeZone
 private val SettingsSample =
     SettingsUiState(DiagnosticsSetting.Choice(false), hasRecentSearches = true, hasForecasts = false)
 
-private val NoSettingsActions = SettingsActions({}, {}, {}, {}, {}, {})
+private val NoSettingsActions = SettingsActions({}, {}, {}, {}, {}, {}, {})
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "en-rUS-w1040dp-h900dp-mdpi")
@@ -70,6 +74,7 @@ class WeatherScreenshotTest {
     // The Roborazzi plugin sets the property only on record/verify/compare runs. On a plain unit-test run
     // captureRoboImage does nothing, so these tests still compose every state and are never skipped.
     private val directory = File(System.getProperty("roborazzi.output.dir") ?: "src/test/screenshots").absoluteFile
+    private val systemLanguage = LocaleList.getEmptyLocaleList()
     private val originalZone = TimeZone.getDefault()
     private val originalLocale = Locale.getDefault()
 
@@ -97,7 +102,7 @@ class WeatherScreenshotTest {
                 "dashboard-offline" to samples.offline,
                 "dashboard-expired" to samples.expiredCoverage,
             )
-        capture(states.keys, "dashboard-content") { name, width ->
+        capture(states.keys, setOf("dashboard-content", "dashboard-welcome")) { name, width ->
             WeatherDashboard(states.getValue(name), {}, {}, {}, width = widthClass(width, 600.dp, 840.dp), menu = HomeMenu({}))
         }
     }
@@ -110,7 +115,9 @@ class WeatherScreenshotTest {
                 // What the default, credential-free build shows.
                 "settings-unavailable" to SettingsSample.copy(diagnostics = DiagnosticsSetting.Unavailable),
             )
-        capture(states.keys, "settings") { name, _ -> Settings(states.getValue(name), NoSettingsActions, versionName = "1.0") }
+        capture(states.keys, setOf("settings")) { name, _ ->
+            Settings(states.getValue(name), NoSettingsActions, versionName = "1.0", applicationLocales = systemLanguage)
+        }
     }
 
     /** The whole page, tall enough that nothing is below the fold. */
@@ -120,7 +127,13 @@ class WeatherScreenshotTest {
         var dark by mutableStateOf(false)
         rule.setContent {
             SkwirlTheme(darkTheme = dark, reduceMotion = true) {
-                Settings(SettingsSample, NoSettingsActions, versionName = "1.0", modifier = Modifier.testTag("frame"))
+                Settings(
+                    SettingsSample,
+                    NoSettingsActions,
+                    versionName = "1.0",
+                    applicationLocales = systemLanguage,
+                    modifier = Modifier.testTag("frame"),
+                )
             }
         }
         for (theme in listOf("light", "dark")) {
@@ -142,7 +155,7 @@ class WeatherScreenshotTest {
                 "location-rationale" to samples.recent,
                 "location-denied" to samples.recent,
             )
-        capture(states.keys, "search-results") { name, width ->
+        capture(states.keys, setOf("search-results")) { name, width ->
             val state = states.getValue(name)
             val location =
                 when (name) {
@@ -158,6 +171,41 @@ class WeatherScreenshotTest {
                 focusField = false,
                 location = CurrentLocationControls(location, {}, {}, {}, {}, {}),
             )
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "hr-rHR-w1040dp-h900dp-mdpi")
+    fun croatianScreens() {
+        val locale = Locale.forLanguageTag("hr-HR")
+        val dashboard = DashboardStateReducer().reduce(snapshot(forecast()), null, Retrieved, locale)
+        val names = setOf("hr-dashboard-content", "hr-dashboard-welcome", "hr-search-results", "hr-settings")
+        capture(names, names) { name, width ->
+            val window = widthClass(width, 600.dp, 840.dp)
+            when (name) {
+                "hr-dashboard-content" -> {
+                    WeatherDashboard(dashboard, {}, {}, {}, width = window, menu = HomeMenu({}))
+                }
+
+                "hr-dashboard-welcome" -> {
+                    WeatherDashboard(WeatherUiState.NoPlace, {}, {}, {}, width = window, menu = HomeMenu({}))
+                }
+
+                "hr-search-results" -> {
+                    val sample = SearchSamples.results
+                    PlaceSearch(
+                        state = sample,
+                        query = rememberTextFieldState(sample.query),
+                        actions = PlaceSearchActions({}, {}, {}, {}),
+                        width = window,
+                        focusField = false,
+                    )
+                }
+
+                "hr-settings" -> {
+                    Settings(SettingsSample, NoSettingsActions, versionName = "1.0", applicationLocales = LocaleList(locale))
+                }
+            }
         }
     }
 
@@ -204,7 +252,7 @@ class WeatherScreenshotTest {
 
     private fun capture(
         names: Set<String>,
-        largeText: String,
+        largeText: Set<String>,
         content: @Composable (String, Dp) -> Unit,
     ) {
         val frames =
@@ -213,7 +261,7 @@ class WeatherScreenshotTest {
                     for (dark in listOf(false, true)) {
                         add(Frame(name, "compact", 393.dp, 1f, dark))
                         add(Frame(name, "expanded", 1040.dp, 1f, dark))
-                        if (name == largeText) add(Frame(name, "font200", 393.dp, 2f, dark))
+                        if (name in largeText) add(Frame(name, "font200", 393.dp, 2f, dark))
                     }
                 }
             }

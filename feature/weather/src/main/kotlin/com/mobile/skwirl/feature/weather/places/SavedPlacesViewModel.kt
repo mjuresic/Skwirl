@@ -102,7 +102,7 @@ class SavedPlacesViewModel
                 .flatMapLatest(forecasts::observe)
 
         private val content: Flow<SavedPlacesUi> =
-            combine(savedPlaces, chosen, cached, minuteTicks(clock)) { places, chosen, cached, now ->
+            combine(savedPlaces, chosen, cached, minuteTicks(clock), locale.changes) { places, chosen, cached, now, locale ->
                 when (cached) {
                     // Rows wait for their own cache read, so no row says "No forecast saved" before it is known.
                     is SavedForecasts.Read -> {
@@ -110,12 +110,12 @@ class SavedPlacesViewModel
                             null
                         } else {
                             val list = places.map { cached.forecasts[it.libraryKey()] }
-                            SavedPlacesUi.Content(savedRows(places, chosen, list, now, locale.locale()))
+                            SavedPlacesUi.Content(savedRows(places, chosen, list, now, locale))
                         }
                     }
 
                     SavedForecasts.Unavailable -> {
-                        SavedPlacesUi.Content(savedRows(places, chosen, emptyList(), now, locale.locale(), forecastsReadable = false))
+                        SavedPlacesUi.Content(savedRows(places, chosen, emptyList(), now, locale, forecastsReadable = false))
                     }
                 }
             }.filterNotNull()

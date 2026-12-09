@@ -8,7 +8,7 @@
     <string name="weather_forecast_updated">Forecast updated</string>
     <string name="weather_value_missing">—</string>
     <string name="weather_not_available">not available</string>
-    <string name="weather_separator">·</string>
+    <string name="weather_separator">"\u00A0· "</string>
 
     <!-- Hero -->
     <string name="weather_local_time">%1$s · %2$s</string>
@@ -40,7 +40,7 @@
     <string name="weather_hourly_peak_tomorrow">Highest chance of precipitation: %1$s at %2$s tomorrow.</string>
     <string name="weather_hourly_none" formatted="false">0% chance of precipitation in the next 24 hours.</string>
     <string name="weather_hour_now">Now</string>
-    <string name="weather_hour_tomorrow">Tomorrow</string>
+    <string name="weather_hour_tomorrow_label">Tomorrow\n%1$s</string>
     <string name="weather_hour_tomorrow_time">Tomorrow %1$s</string>
     <string name="weather_hour_now_spoken">Now, %1$s</string>
     <string name="weather_forecast_ends">Forecast ends %1$s</string>
@@ -97,6 +97,10 @@
     <string name="weather_spoken_visibility">Visibility %1$s at %2$s.</string>
     <string name="weather_spoken_visibility_missing">Visibility not available.</string>
     <string name="weather_spoken_km">%1$s kilometres</string>
+    <plurals name="weather_spoken_whole_km">
+        <item quantity="one">%1$s kilometre</item>
+        <item quantity="other">%1$s kilometres</item>
+    </plurals>
     <plurals name="weather_spoken_metres">
         <item quantity="one">%1$d metre</item>
         <item quantity="other">%1$d metres</item>
@@ -108,6 +112,7 @@
     </plurals>
 
     <!-- Attribution -->
+    <string name="weather_external_link">%1$s ↗</string>
     <string name="weather_attribution">Weather data by %1$s</string>
     <string name="weather_attribution_action">Open %1$s website</string>
 
@@ -307,10 +312,16 @@
     <!-- Settings, about and data sources (SCREENS.md §4, W-018) -->
     <string name="settings_title">Settings</string>
     <string name="settings_back">Back</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_croatian">Hrvatski</string>
+    <string name="settings_language_english">English</string>
+    <string name="settings_language_system">System default</string>
+    <string name="settings_language_selected">Selected</string>
+    <string name="settings_language_not_selected">Not selected</string>
     <string name="settings_privacy">Privacy</string>
     <string name="settings_diagnostics">Crash and performance reports</string>
     <string name="settings_diagnostics_detail">Sends crash and speed reports to Google using Firebase Crashlytics and Firebase Performance Monitoring. Off unless you turn it on.</string>
-    <string name="settings_diagnostics_opt_out">Turning it off stops performance reports now, and crash reports from the next app start.</string>
+    <string name="settings_diagnostics_enabled_detail">%1$s\nTurning it off stops performance reports now, and crash reports from the next app start.</string>
     <string name="settings_diagnostics_unavailable">Not available in this build.</string>
     <string name="settings_diagnostics_failed">Couldn’t save your choice.</string>
     <string name="settings_diagnostics_retry">Retry saving your choice</string>

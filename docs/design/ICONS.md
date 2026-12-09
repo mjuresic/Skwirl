@@ -99,3 +99,14 @@ W-024 uses the same silhouette on the weather welcome and idle/no-results search
 crops the launcher canvas, uses the theme's primary tint and has no content description. The 300 ms enter token fades
 the mark in as it rises 8 dp, once per arrival. Reduced motion shows the static frame. Short viewports and large text
 omit the mark.
+
+## Settings language icons (W-022)
+
+| Drawable | Artwork |
+|---|---|
+| `weather_flag_hr` | Croatian red, white and blue tricolour with a simplified five-column chequy shield |
+| `weather_flag_gb` | Union Flag with counterchanged red saltires |
+| `weather_ic_device` | Device outline on the 24 dp grid with a 1.75 dp stroke and round caps |
+
+Hand-authored Skwirl vector XML with Codex assistance. The flags have rounded corners and use their own colours. The
+device uses the Settings icon tint. The language names and selection state are announced by the rows.

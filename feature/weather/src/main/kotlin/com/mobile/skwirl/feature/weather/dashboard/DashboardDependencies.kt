@@ -2,6 +2,7 @@ package com.mobile.skwirl.feature.weather.dashboard
 
 import com.mobile.skwirl.core.domain.place.Place
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import java.util.Locale
 import javax.inject.Qualifier
 
@@ -18,6 +19,8 @@ fun interface DefaultPlaceProvider {
 
 /** The locale to format with, read each time so that a language change is picked up. */
 fun interface LocaleProvider {
+    val changes: Flow<Locale> get() = flowOf(locale())
+
     fun locale(): Locale
 }
 

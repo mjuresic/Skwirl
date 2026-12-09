@@ -3,6 +3,7 @@ package com.mobile.skwirl.feature.weather.settings
 import android.app.Activity
 import android.app.Application
 import android.content.Intent
+import android.os.LocaleList
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -16,8 +17,10 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isHeading
@@ -47,11 +50,13 @@ private val Ready =
 
 /** Settings rows, dialogs and their semantics (docs/ACCESSIBILITY.md). */
 @RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "en-rUS")
 class SettingsUiTest {
     @get:Rule
     val rule = createComposeRule()
 
     private var state by mutableStateOf(Ready)
+    private var applicationLocales by mutableStateOf(LocaleList.getEmptyLocaleList())
     private val events = mutableListOf<String>()
     private val actions =
         SettingsActions(
@@ -61,12 +66,15 @@ class SettingsUiTest {
             clearForecasts = { events += "clear forecasts" },
             retry = { events += "retry $it" },
             openLink = { events += "open $it" },
+            setLanguage = { applicationLocales = it },
         )
 
     private fun setContent(initial: SettingsUiState = Ready) {
         state = initial
         rule.setContent {
-            SkwirlTheme(darkTheme = false, reduceMotion = true) { Settings(state, actions, versionName = "9.8") }
+            SkwirlTheme(darkTheme = false, reduceMotion = true) {
+                Settings(state, actions, versionName = "9.8", applicationLocales = applicationLocales)
+            }
         }
     }
 
@@ -87,7 +95,7 @@ class SettingsUiTest {
         setContent()
 
         rule.onNode(hasText("Settings") and isHeading()).assertIsDisplayed()
-        for (heading in listOf("Privacy", "What providers receive", "Data sources", "About")) {
+        for (heading in listOf("Language", "Privacy", "What providers receive", "Data sources", "About")) {
             rule.onNode(hasText(heading) and isHeading()).performScrollTo().assertIsDisplayed()
         }
         val texts =
@@ -111,6 +119,41 @@ class SettingsUiTest {
     }
 
     @Test
+    @Config(qualifiers = "hr-rHR")
+    fun languageRowsAnnounceTheChoiceAndPassPlatformLocaleLists() {
+        setContent()
+        val croatian = row("Hrvatski").assert(role(Role.RadioButton)).assertHasClickAction()
+        val english = row("English").assert(role(Role.RadioButton)).assertHasClickAction()
+        val system = row("Jezik sustava").assert(role(Role.RadioButton)).assertHasClickAction()
+        val selected = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Odabrano")
+        val notSelected = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Nije odabrano")
+
+        rule.onNode(hasText("Jezik") and isHeading()).assertIsDisplayed()
+        system.assertIsSelected().assert(selected)
+        croatian
+            .assertIsNotSelected()
+            .assert(notSelected)
+            .performScrollTo()
+            .performClick()
+        rule.runOnIdle { assertEquals(LocaleList.forLanguageTags("hr"), applicationLocales) }
+        croatian.assertIsSelected().assert(selected)
+        english
+            .assertIsNotSelected()
+            .assert(notSelected)
+            .performScrollTo()
+            .performClick()
+        rule.runOnIdle { assertEquals(LocaleList.forLanguageTags("en"), applicationLocales) }
+        english.assertIsSelected().assert(selected)
+        system
+            .assertIsNotSelected()
+            .assert(notSelected)
+            .performScrollTo()
+            .performClick()
+        rule.runOnIdle { assertEquals(LocaleList.getEmptyLocaleList(), applicationLocales) }
+        system.assertIsSelected().assert(selected)
+    }
+
+    @Test
     fun theReportsRowIsOneSwitchWithItsState() {
         setContent()
 
@@ -122,7 +165,7 @@ class SettingsUiTest {
         switch.assert(hasText("Firebase Performance Monitoring", substring = true))
         assertTouchTarget(isToggleable())
 
-        switch.performClick()
+        switch.performScrollTo().performClick()
         assertEquals(listOf("diagnostics true"), events)
         state = Ready.copy(diagnostics = DiagnosticsSetting.Choice(true))
         switch.assertIsOn().performClick()
@@ -148,7 +191,7 @@ class SettingsUiTest {
     fun clearingAsksFirstAndCancelDoesNothing() {
         setContent()
 
-        row("Clear recent searches").assert(role(Role.Button)).performClick()
+        row("Clear recent searches").assert(role(Role.Button)).performScrollTo().performClick()
         rule.onNode(isDialog()).assertIsDisplayed()
         rule.onNodeWithText("Clear recent searches?").assertIsDisplayed()
         rule.onNodeWithText("Cancel").performClick()
@@ -156,7 +199,7 @@ class SettingsUiTest {
         rule.onAllNodes(isDialog()).assertCountEquals(0)
         assertEquals(emptyList<String>(), events)
 
-        row("Clear recent searches").performClick()
+        row("Clear recent searches").performScrollTo().performClick()
         rule.onNodeWithText("Clear").performClick()
         rule.onAllNodes(isDialog()).assertCountEquals(0)
         assertEquals(listOf("clear recents"), events)
@@ -166,7 +209,7 @@ class SettingsUiTest {
     fun clearingForecastsSaysSavedPlacesAreKept() {
         setContent()
 
-        row("Clear cached forecasts").performClick()
+        row("Clear cached forecasts").performScrollTo().performClick()
         rule.onNode(hasText("Forecasts stored on this device are removed.", substring = true)).assertIsDisplayed()
         rule.onNodeWithText("Clear").performClick()
 
@@ -225,7 +268,7 @@ class SettingsUiTest {
     }
 
     @Test
-    @Config(qualifiers = "w360dp-h800dp-xhdpi", fontScale = 2f)
+    @Config(qualifiers = "en-rUS-w360dp-h800dp-xhdpi", fontScale = 2f)
     fun atTwiceTheFontSizeEveryControlStaysReachableAndLargeEnough() {
         setContent(Ready.copy(failed = SettingsAction.entries.toSet()))
 

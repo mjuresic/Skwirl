@@ -91,7 +91,8 @@ fun temperatureRangeDescription(
         }
     val range = stringResource(R.string.ds_range_description, lowText, highText)
     val currentValue = current?.roundToInt() ?: return range
-    return range + " " + pluralStringResource(R.plurals.ds_range_current, abs(currentValue), currentValue)
+    val current = pluralStringResource(R.plurals.ds_range_current, abs(currentValue), currentValue)
+    return stringResource(R.string.ds_range_with_current, range, current)
 }
 
 /**

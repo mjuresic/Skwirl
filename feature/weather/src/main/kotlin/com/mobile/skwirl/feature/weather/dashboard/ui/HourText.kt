@@ -12,7 +12,7 @@ import com.mobile.skwirl.feature.weather.dashboard.HourUi
 internal fun HourUi.label(): String =
     when {
         isNow -> stringResource(R.string.weather_hour_now)
-        startsTomorrow -> stringResource(R.string.weather_hour_tomorrow) + "\n" + time
+        startsTomorrow -> stringResource(R.string.weather_hour_tomorrow_label, time)
         else -> time
     }
 

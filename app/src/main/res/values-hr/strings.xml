@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Skwirl</string>
+    <string name="nav_weather">Vrijeme</string>
+    <string name="nav_journey">Putovanje</string>
+    <string name="journey_title">Putovanje</string>
+    <string name="journey_coming_soon">Planiranje putovanja stiže uskoro.</string>
+</resources>

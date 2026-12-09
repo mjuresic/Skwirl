@@ -171,7 +171,7 @@ internal fun AttributionLink(
                 }.padding(horizontal = SkwirlTheme.spacing.space1),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text = "$label ↗", style = SkwirlTheme.typography.bodySmall, color = primary)
+        Text(text = stringResource(R.string.weather_external_link, label), style = SkwirlTheme.typography.bodySmall, color = primary)
     }
 }
 

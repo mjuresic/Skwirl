@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ds_hazard_low">Nizak</string>
+    <string name="ds_hazard_caution">Oprez</string>
+    <string name="ds_hazard_high">Visok</string>
+    <string name="ds_hazard_unknown">Nepoznat</string>
+    <string name="ds_hazard_data_missing">Neki podaci nedostaju</string>
+    <string name="ds_hazard_spoken">Rizik prema prognozi: %1$s</string>
+    <string name="ds_hazard_spoken_data_missing">Rizik prema prognozi: %1$s. Neki podaci nedostaju.</string>
+    <string name="ds_stale_title">Prognoza nije aktualna</string>
+    <string name="ds_stale_detail">Preuzeto %1$s (%2$s)</string>
+    <string name="ds_action_refresh">Osvježi</string>
+    <string name="ds_action_refresh_description">Osvježi prognozu</string>
+    <string name="ds_state_refreshing">Osvježavanje…</string>
+    <string name="ds_action_retry">Pokušaj ponovno</string>
+    <string name="ds_value_not_available">Nije dostupno</string>
+    <string name="ds_range_low">Najniža %1$d</string>
+    <plurals name="ds_range_low_with_unit">
+        <item quantity="one">Najniža %1$d Celzijev stupanj</item>
+        <item quantity="few">Najniža %1$d Celzijeva stupnja</item>
+        <item quantity="other">Najniža %1$d Celzijevih stupnjeva</item>
+    </plurals>
+    <string name="ds_range_low_missing">Najniža temperatura nije dostupna</string>
+    <plurals name="ds_range_high">
+        <item quantity="one">najviša %1$d Celzijev stupanj</item>
+        <item quantity="few">najviša %1$d Celzijeva stupnja</item>
+        <item quantity="other">najviša %1$d Celzijevih stupnjeva</item>
+    </plurals>
+    <string name="ds_range_high_missing">najviša temperatura nije dostupna</string>
+    <string name="ds_range_description">%1$s, %2$s.</string>
+    <string name="ds_range_with_current">%1$s %2$s</string>
+    <plurals name="ds_range_current">
+        <item quantity="one">Trenutačno se očekuje %1$d stupanj.</item>
+        <item quantity="few">Trenutačno se očekuju %1$d stupnja.</item>
+        <item quantity="other">Trenutačno se očekuje %1$d stupnjeva.</item>
+    </plurals>
+</resources>

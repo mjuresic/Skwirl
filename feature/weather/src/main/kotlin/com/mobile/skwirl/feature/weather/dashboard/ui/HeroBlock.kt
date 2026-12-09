@@ -283,7 +283,7 @@ private fun FeelsLikeLine(hero: HeroUi) {
             add(stringResource(R.string.weather_low, hero.low.short()).replace(' ', NBSP))
         }
     // The separator stays on the line it ends; a line may break only after it.
-    val separator = NBSP + stringResource(R.string.weather_separator).trim() + " "
+    val separator = stringResource(R.string.weather_separator)
     val style = SkwirlTheme.typography.bodyLarge
     FlowRow {
         parts.forEachIndexed { index, part ->

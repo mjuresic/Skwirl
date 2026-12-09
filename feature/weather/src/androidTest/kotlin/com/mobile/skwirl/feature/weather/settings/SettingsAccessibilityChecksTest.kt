@@ -1,5 +1,6 @@
 package com.mobile.skwirl.feature.weather.settings
 
+import android.os.LocaleList
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -37,9 +38,16 @@ class SettingsAccessibilityChecksTest {
         )
         rule.setContent {
             SkwirlTheme(darkTheme = darkTheme, reduceMotion = true) {
-                Settings(state, SettingsActions({}, {}, {}, {}, {}, {}), versionName = "1.0")
+                Settings(
+                    state,
+                    SettingsActions({}, {}, {}, {}, {}, {}, {}),
+                    versionName = "1.0",
+                    applicationLocales = LocaleList.getEmptyLocaleList(),
+                )
             }
         }
+        rule.onRoot().tryPerformAccessibilityChecks()
+        rule.onNodeWithText("Privacy").performScrollTo()
         rule.onRoot().tryPerformAccessibilityChecks()
         rule.onNodeWithContentDescription("GeoNames website, $GEONAMES_URL").performScrollTo()
         rule.onRoot().tryPerformAccessibilityChecks()

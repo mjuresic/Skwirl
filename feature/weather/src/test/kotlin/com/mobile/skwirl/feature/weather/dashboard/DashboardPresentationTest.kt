@@ -205,6 +205,20 @@ class DashboardPresentationTest {
     }
 
     @Test
+    fun `Croatian forecast uses a decimal comma and local day and time`() {
+        val content = content(forecast(), locale = Locale.forLanguageTag("hr-HR"))
+
+        assertEquals("24,1 km", content.details.visibility?.text)
+        assertEquals(
+            "ponedjeljak",
+            content.daily.days
+                .first()
+                .weekdayName,
+        )
+        assertEquals("14:00", content.hero.localTime.time)
+    }
+
+    @Test
     fun `a time on another day carries its date`() {
         val content = content(forecast(), now = Retrieved.plusSeconds(86_400))
 

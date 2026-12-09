@@ -346,12 +346,13 @@ class WeatherDashboardViewModel
                         attempt,
                         connectivity,
                         supersededOffline,
-                    ) { snapshot, latest, online, superseded ->
+                        localeProvider.changes,
+                    ) { snapshot, latest, online, superseded, locale ->
                         reducer.reduce(
                             effectiveSnapshot(snapshot, online, superseded),
                             latest,
                             clock.instant(),
-                            localeProvider.locale(),
+                            locale,
                             online,
                         )
                     }.collect { state ->

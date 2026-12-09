@@ -39,7 +39,7 @@ import com.mobile.skwirl.feature.weather.buttonLabel
  * the row's own [interaction] between them.
  */
 @Composable
-private fun Modifier.rowFrame(interaction: Modifier.() -> Modifier): Modifier =
+internal fun Modifier.rowFrame(interaction: Modifier.() -> Modifier): Modifier =
     fillMaxWidth()
         .padding(horizontal = SkwirlTheme.spacing.space2)
         .skwirlFocusRing(SkwirlTheme.colorScheme.primary)
@@ -126,7 +126,11 @@ internal fun LinkRow(
         verticalArrangement = Arrangement.Center,
     ) {
         Text(text = name, style = SkwirlTheme.typography.labelLarge, color = SkwirlTheme.colorScheme.primary)
-        Text(text = "$url ↗", style = SkwirlTheme.typography.bodySmall, color = SkwirlTheme.colorScheme.primary)
+        Text(
+            text = stringResource(R.string.weather_external_link, url),
+            style = SkwirlTheme.typography.bodySmall,
+            color = SkwirlTheme.colorScheme.primary,
+        )
     }
 }
 

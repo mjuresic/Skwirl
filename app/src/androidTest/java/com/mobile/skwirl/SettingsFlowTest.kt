@@ -1,5 +1,9 @@
 package com.mobile.skwirl
 
+import android.app.LocaleManager
+import android.content.Context
+import android.os.LocaleList
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
@@ -9,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mobile.skwirl.core.data.cache.ForecastCache
 import com.mobile.skwirl.core.domain.place.Coordinates
@@ -85,6 +90,40 @@ class SettingsFlowTest {
         compose.onNode(hasText(row) and isEnabled()).performScrollTo().performClick()
         compose.onNodeWithText("Clear").performClick()
         waitFor(hasText(row) and isNotEnabled())
+    }
+
+    @Test
+    fun languageChangeRestoresSettingsAndPersistsUntilSystemDefaultIsSelected() {
+        hilt.inject()
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val manager = context.getSystemService(LocaleManager::class.java)
+        val original = manager.applicationLocales
+        try {
+            manager.applicationLocales = LocaleList.forLanguageTags("en")
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                compose.onNode(hasContentDescription("More options")).performClick()
+                compose.onNodeWithText("Settings").performClick()
+                waitFor(hasText("Language"))
+
+                compose.onNodeWithText("Hrvatski").performScrollTo().performClick()
+                waitFor(hasText("Jezik"))
+                compose.onNodeWithText("Hrvatski").assertIsSelected()
+                assertEquals(LocaleList.forLanguageTags("hr"), manager.applicationLocales)
+
+                scenario.recreate()
+                waitFor(hasText("Jezik"))
+                compose.onNodeWithText("Hrvatski").assertIsSelected()
+
+                manager.applicationLocales = LocaleList.forLanguageTags("en")
+                waitFor(hasText("Language"))
+                compose.onNodeWithText("English").assertIsSelected()
+
+                compose.onNodeWithText("System default").performScrollTo().performClick()
+                assertEquals(LocaleList.getEmptyLocaleList(), manager.applicationLocales)
+            }
+        } finally {
+            manager.applicationLocales = original
+        }
     }
 
     @Test
