@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
     <exclude domain="database" path="." />
+    <!-- Telemetry consent belongs to this installation (W-018). -->
+    <exclude domain="sharedpref" path="skwirl_privacy.xml" />
 </full-backup-content>

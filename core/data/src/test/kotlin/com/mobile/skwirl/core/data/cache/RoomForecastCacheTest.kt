@@ -25,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -351,4 +352,22 @@ class RoomForecastCacheTest {
     private companion object {
         const val CONCURRENT_TIMEOUT_MS: Long = 10_000L
     }
+
+    @Test
+    fun `clear empties every forecast table and leaves the place library`() =
+        runBlocking {
+            val library = RoomPlaceLibrary(database, Dispatchers.IO)
+            library.setSaved(zagreb, true)
+            library.choose(zagreb)
+            cache.replace(zagreb, sampleForecast(zagreb))
+
+            cache.clear()
+
+            for (table in listOf("cached_places", "forecast_snapshots", "hourly_forecasts", "daily_forecasts")) {
+                assertEquals(table, 0, rawRowCount(database, table))
+            }
+            assertEquals(listOf(zagreb), library.saved.first())
+            assertEquals(zagreb, library.selected.first())
+            assertEquals(listOf(zagreb), library.recent.first())
+        }
 }

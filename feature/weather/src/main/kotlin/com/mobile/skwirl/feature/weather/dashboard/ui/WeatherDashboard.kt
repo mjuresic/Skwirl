@@ -63,6 +63,17 @@ internal data class HourlyViewChoice(
     val onToggle: () -> Unit,
 )
 
+/**
+ * The app bar's overflow (SCREENS.md §0).
+ *
+ * @property onSavedPlaces `null` where saved places are already on screen (the expanded list pane).
+ */
+@Immutable
+data class HomeMenu(
+    val onSettings: () -> Unit,
+    val onSavedPlaces: (() -> Unit)? = null,
+)
+
 /** Test tag of the scrolling column. */
 internal const val DASHBOARD_SCROLL_TAG = "dashboardScroll"
 
@@ -73,6 +84,8 @@ internal const val DASHBOARD_SCROLL_TAG = "dashboardScroll"
  *
  * [onSearch] opens search, from the place selector in the app bar or from the welcome block. When the screen comes back
  * after search, keyboard focus returns to the control that opened it (SCREENS.md §0).
+ *
+ * [menu] adds the app bar's "More options"; `null` leaves it out.
  *
  * Stateless; [com.mobile.skwirl.feature.weather.WeatherHomeScreen] connects it to the view model.
  */
@@ -90,6 +103,7 @@ internal fun WeatherDashboard(
     plainHeading: Boolean = false,
     saveAction: (@Composable (ink: Color) -> Unit)? = null,
     welcomeLocation: @Composable () -> Unit = {},
+    menu: HomeMenu? = null,
 ) {
     val content = state as? WeatherUiState.Content
     val refreshing = content?.isRefreshing == true
@@ -104,9 +118,10 @@ internal fun WeatherDashboard(
     val topSpace = with(density) { barHeight.toDp() }
     val searchOpener = rememberSearchOpener(onSearch)
     val currentOnRefresh by rememberUpdatedState(onRefresh)
+    val barMenu = rememberTopBarMenu(menu)
     val barActions =
-        remember(searchOpener, searchTransition) {
-            TopBarActions({ currentOnRefresh() }, searchOpener, searchTransition)
+        remember(searchOpener, searchTransition, barMenu) {
+            TopBarActions({ currentOnRefresh() }, searchOpener, searchTransition, barMenu)
         }
     BoxWithConstraints(modifier = modifier.fillMaxSize().background(SkwirlTheme.colorScheme.background)) {
         val viewport = maxHeight

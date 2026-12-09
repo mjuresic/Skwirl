@@ -7,6 +7,7 @@ import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.result.DomainResult
 import com.mobile.skwirl.core.domain.weather.Forecast
 import com.mobile.skwirl.core.domain.weather.ForecastSnapshot
+import com.mobile.skwirl.core.domain.weather.ForecastStorage
 import com.mobile.skwirl.core.domain.weather.WeatherError
 import com.mobile.skwirl.core.domain.weather.WeatherRepository
 import com.mobile.skwirl.core.testing.time.MutableClock
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -44,6 +46,27 @@ internal class FakeNetworkMonitor(
 ) : NetworkMonitor {
     val online = MutableStateFlow(initialOnline)
     override val isOnline: Flow<Boolean> = online
+}
+
+/** Controllable [ForecastStorage] for `:feature:weather` tests; [failure] makes the next [clear] calls fail. */
+internal class FakeForecastStorage(
+    initiallyStored: Boolean = true,
+) : ForecastStorage {
+    val stored = MutableStateFlow(initiallyStored)
+    private val cleared = MutableStateFlow(0L)
+    var failure: Exception? = null
+    var clearRequests = 0
+        private set
+
+    override val hasForecasts: Flow<Boolean> = stored
+    override val clears = cleared
+
+    override suspend fun clear() {
+        clearRequests++
+        failure?.let { throw it }
+        stored.value = false
+        cleared.update { it + 1 }
+    }
 }
 
 /** [FakeWeatherRepository] that also counts who is observing it and distinguishes automatic refreshes. */
@@ -73,6 +96,7 @@ internal class DashboardHarness(
     val fake = FakeWeatherRepository(onRefresh)
     val repository = ObservedRepository(fake)
     val network = FakeNetworkMonitor(initialOnline)
+    val storage = FakeForecastStorage()
     val clock = MutableClock(Retrieved)
     val store = ViewModelStore()
 
@@ -84,6 +108,7 @@ internal class DashboardHarness(
         WeatherDashboardViewModel(
             savedState = savedState,
             repository = repository,
+            storage = storage,
             networkMonitor = network,
             clock = clock,
             localeProvider = { Locale.UK },

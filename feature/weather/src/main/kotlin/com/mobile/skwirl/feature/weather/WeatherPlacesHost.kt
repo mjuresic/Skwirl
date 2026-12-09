@@ -54,6 +54,7 @@ import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.place.PlaceLibraryProblem
 import com.mobile.skwirl.feature.weather.dashboard.ui.DashboardDimens
+import com.mobile.skwirl.feature.weather.dashboard.ui.HomeMenu
 import com.mobile.skwirl.feature.weather.dashboard.ui.WidthClass
 import com.mobile.skwirl.feature.weather.dashboard.ui.currentWindowWidthClass
 import com.mobile.skwirl.feature.weather.dashboard.ui.sheetEdgePath
@@ -73,7 +74,7 @@ import kotlinx.coroutines.launch
  * The Weather destination with its saved places (SCREENS.md §1.2, §3): on compact and medium widths the dashboard, with
  * saved places in a bottom sheet opened from the place selector; on expanded widths a 360 dp list pane beside the
  * forecast, where search also opens, keeping the forecast visible. The app bar's bookmark saves or removes the shown
- * place; removing offers Undo until dismissed.
+ * place; removing offers Undo until dismissed. With [onSettings], the app bar has "More options" (SCREENS.md §0).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,6 +82,7 @@ fun WeatherPlacesHost(
     onSearch: () -> Unit,
     searchTransition: SearchTransition?,
     modifier: Modifier = Modifier,
+    onSettings: (() -> Unit)? = null,
     model: SavedPlacesViewModel = hiltViewModel(),
 ) {
     // The list itself (rows and their cache read) is collected only where it is shown: the open sheet or the pane.
@@ -92,6 +94,7 @@ fun WeatherPlacesHost(
     val host = rememberPlacesHostState(onSearch)
     SideEffect { host.expanded = expanded }
     val undo = rememberUndo(model, host.scope)
+    val menu = remember(onSettings, expanded, host) { onSettings?.let { homeMenu(it, expanded, host) } }
     // A failed read shows in the list (error + Retry) while the list is on screen; otherwise in a dialog with Retry.
     // In-pane search shows its own library dialog.
     val paneSearching = expanded && host.searching
@@ -112,6 +115,7 @@ fun WeatherPlacesHost(
             plainHeading = expanded,
             saveAction = remember(toggle, model, host, undo) { toggle?.let { saveAction(it, model, host, undo) } },
             snackbars = host.screenSnackbars,
+            menu = menu,
         )
     }
     if (host.showSheet && !expanded) {
@@ -177,6 +181,13 @@ internal fun rememberPlacesHostState(onSearch: () -> Unit): PlacesHostState {
         PlacesHostState(scope, sheetState, sheetOpen, searchOpen) { currentOnSearch() }
     }
 }
+
+/** In the expanded layout the list pane is already on screen, so the menu offers only Settings. */
+private fun homeMenu(
+    onSettings: () -> Unit,
+    expanded: Boolean,
+    host: PlacesHostState,
+) = HomeMenu(onSettings, onSavedPlaces = if (expanded) null else ({ host.showSheet = true }))
 
 private fun listActions(
     model: SavedPlacesViewModel,

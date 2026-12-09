@@ -96,6 +96,19 @@ internal class RoomForecastCache(
         }
     }
 
+    override suspend fun clear() {
+        withContext(ioDispatcher) {
+            retentionDao.deleteAllPlaces()
+        }
+    }
+
+    override fun observeHasForecasts(): Flow<Boolean> =
+        retentionDao
+            .observePlaceCount()
+            .map { it > 0 }
+            .distinctUntilChanged()
+            .flowOn(ioDispatcher)
+
     override suspend fun evictBeyondRetention(now: Instant): Int =
         withContext(ioDispatcher) {
             val ageCutoffEpochMs = now.minus(retentionPolicy.maxAge).toEpochMilli()

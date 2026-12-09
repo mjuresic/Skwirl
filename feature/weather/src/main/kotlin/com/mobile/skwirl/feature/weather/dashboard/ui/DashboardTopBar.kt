@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -27,6 +29,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +71,8 @@ internal const val TOP_BAR_TAG = "dashboardTopBar"
  *
  * With a place, the title is the place selector (SCREENS.md §1.3): the name and a chevron in one heading button,
  * "Split, change place", which opens search. Its pill grows into the search field when search opens.
+ *
+ * "More options" is there in every state, so Settings is reachable without a place or a forecast.
  */
 @Composable
 internal fun DashboardTopBar(
@@ -115,6 +124,7 @@ internal fun DashboardTopBar(
             }
             if (placeName != null) saveAction?.invoke(ink)
             if (content != null) RefreshButton(content.isRefreshing, ink, inkDisabled, actions.onRefresh)
+            actions.menu?.let { MoreMenu(it, ink) }
         }
         // No semantics: Material's progress indicator widens its accessibility bounds to about 22 dp, so this node
         // would lie over the bottom of the Refresh button and cut its accessible target below 48 dp. The state is
@@ -137,15 +147,70 @@ internal fun DashboardTopBar(
 }
 
 /**
- * What the app bar does: refresh, and open search from the place selector (which takes focus back when search closes),
- * with the shared transition into the search field.
+ * What the app bar does: refresh, open search from the place selector (which takes focus back when search closes), with
+ * the shared transition into the search field, and the overflow [menu].
  */
 @Stable
 internal class TopBarActions(
     val onRefresh: () -> Unit,
     val searchOpener: SearchOpener,
     val transition: SearchTransition?,
+    val menu: TopBarMenu?,
 )
+
+/** The overflow's entries; [settings] takes keyboard focus back to "More options" when Settings closes. */
+@Stable
+internal class TopBarMenu(
+    val settings: SearchOpener,
+    val onSavedPlaces: (() -> Unit)?,
+)
+
+@Composable
+internal fun rememberTopBarMenu(menu: HomeMenu?): TopBarMenu? {
+    val current by rememberUpdatedState(menu)
+    val settings = rememberSearchOpener { current?.onSettings?.invoke() }
+    val shown = menu != null
+    val places = menu?.onSavedPlaces != null
+    return remember(settings, shown, places) {
+        if (shown) TopBarMenu(settings, if (places) ({ current?.onSavedPlaces?.invoke() }) else null) else null
+    }
+}
+
+@Composable
+private fun MoreMenu(
+    menu: TopBarMenu,
+    ink: Color,
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val returnFocus = rememberReturnFocus(menu.settings)
+    Box {
+        IconButton(
+            onClick = { open = true },
+            colors = IconButtonDefaults.iconButtonColors(contentColor = ink),
+            modifier = Modifier.focusRequester(returnFocus).skwirlFocusRing(SkwirlTheme.colors.heroAccent),
+        ) {
+            Icon(painter = painterResource(R.drawable.weather_ic_more), contentDescription = stringResource(R.string.weather_more_options))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            menu.onSavedPlaces?.let { openPlaces ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.weather_menu_saved_places)) },
+                    onClick = {
+                        open = false
+                        openPlaces()
+                    },
+                )
+            }
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.weather_menu_settings)) },
+                onClick = {
+                    open = false
+                    menu.settings.open()
+                },
+            )
+        }
+    }
+}
 
 @Composable
 private fun PlaceSelector(

@@ -1,5 +1,6 @@
 package com.mobile.skwirl.core.data.weather.repository
 
+import android.database.sqlite.SQLiteException
 import com.mobile.skwirl.core.data.cache.CacheStatus
 import com.mobile.skwirl.core.data.cache.ForecastCache
 import com.mobile.skwirl.core.data.cache.PlaceKey
@@ -10,13 +11,18 @@ import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.result.DomainResult
 import com.mobile.skwirl.core.domain.result.map
 import com.mobile.skwirl.core.domain.weather.Forecast
+import com.mobile.skwirl.core.domain.weather.ForecastClearFailure
 import com.mobile.skwirl.core.domain.weather.ForecastSnapshot
+import com.mobile.skwirl.core.domain.weather.ForecastStorage
 import com.mobile.skwirl.core.domain.weather.WeatherError
 import com.mobile.skwirl.core.domain.weather.WeatherRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
@@ -24,6 +30,10 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -37,6 +47,7 @@ import javax.inject.Singleton
  * - Storage exceptions do not end the flow. They are `lastError = Unknown("Storage failure: <class>")`, the content
  *   already shown is kept, and the cache is subscribed again when the next refresh starts or ends.
  * - Retention is enforced by [ForecastCache.replace] itself, so nothing is evicted separately here.
+ * - [clear] empties the cache; a refresh asked for before it never writes afterwards.
  *
  * Main-safety comes from the cache and the remote data source; refreshes run in the application scope.
  */
@@ -48,8 +59,40 @@ internal class OfflineFirstWeatherRepository
         private val cache: ForecastCache,
         private val clock: Clock,
         @ApplicationScope applicationScope: CoroutineScope,
-    ) : WeatherRepository {
+    ) : WeatherRepository,
+        ForecastStorage {
         private val refreshes = RefreshCoordinator(applicationScope, clock)
+
+        /** Orders cache writes against [clear], so nothing fetched before a clear lands after it. */
+        private val writes = Mutex()
+
+        /** Guarded by [writes] for writing; read without it when a refresh is asked for. */
+        @Volatile
+        private var erasures = 0L
+        private val cleared = MutableStateFlow(0L)
+
+        override val clears = cleared.asStateFlow()
+
+        override val hasForecasts: Flow<Boolean> =
+            cache
+                .observeHasForecasts()
+                // Unreadable is not empty: clearing stays on offer.
+                .catch { failure -> if (failure is SQLiteException) emit(true) else throw failure }
+
+        override suspend fun clear() {
+            withContext(NonCancellable) {
+                writes.withLock {
+                    try {
+                        cache.clear()
+                    } catch (_: SQLiteException) {
+                        throw ForecastClearFailure()
+                    }
+                    erasures++
+                    refreshes.forget()
+                }
+                cleared.update { it + 1 }
+            }
+        }
 
         @OptIn(ExperimentalCoroutinesApi::class)
         override fun observeForecast(place: Place): Flow<ForecastSnapshot> =
@@ -90,7 +133,11 @@ internal class OfflineFirstWeatherRepository
         private fun startRefresh(
             place: Place,
             trigger: RefreshTrigger,
-        ): PendingRefresh = refreshes.refresh(PlaceKey.from(place), trigger) { fetchAndStore(place) }
+        ): PendingRefresh {
+            // Taken now, not when the work runs: a clear in between also covers this request.
+            val askedAfter = erasures
+            return refreshes.refresh(PlaceKey.from(place), trigger) { fetchAndStore(place, askedAfter) }
+        }
 
         /**
          * Cancellation and `Error`s raised by the cache travel as values: thrown inside the `flatMapLatest` child, a
@@ -110,15 +157,31 @@ internal class OfflineFirstWeatherRepository
                     )
                 }
 
-        private suspend fun fetchAndStore(place: Place): DomainResult<Forecast, WeatherError> {
+        private suspend fun fetchAndStore(
+            place: Place,
+            askedAfter: Long,
+        ): DomainResult<Forecast, WeatherError> {
             // A refresh nobody awaits must still end in a typed error.
             val fetched: DomainResult<RemoteForecast, WeatherError> =
                 catching({ DomainResult.Failure(WeatherError.Unknown(it.javaClass.simpleName)) }) {
                     remote.fetchForecast(place)
                 }
             return when (fetched) {
-                is DomainResult.Success -> catching({ DomainResult.Failure(storageError(it)) }) { store(place, fetched.value) }
-                is DomainResult.Failure -> fetched
+                is DomainResult.Success -> {
+                    catching({ DomainResult.Failure(storageError(it)) }) {
+                        writes.withLock {
+                            if (askedAfter == erasures) {
+                                store(place, fetched.value)
+                            } else {
+                                DomainResult.Failure(WeatherError.NotFound("Cleared while refreshing"))
+                            }
+                        }
+                    }
+                }
+
+                is DomainResult.Failure -> {
+                    fetched
+                }
             }
         }
 

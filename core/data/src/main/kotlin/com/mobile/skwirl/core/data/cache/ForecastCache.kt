@@ -106,6 +106,12 @@ interface ForecastCache {
      */
     suspend fun delete(place: Place)
 
+    /** Removes every cached place and forecast (cascading to hourly and daily rows). Saved places are not touched. */
+    suspend fun clear()
+
+    /** Whether any forecast is cached. */
+    fun observeHasForecasts(): Flow<Boolean>
+
     /**
      * Evicts all cached places whose snapshot age is `>= maxAge` at [now] and trims any remaining places beyond
      * `maxPlaces` by LRU order. Returns the number of evicted places.

@@ -33,6 +33,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.mobile.skwirl.feature.weather.dashboard.WeatherDashboardViewModel
 import com.mobile.skwirl.feature.weather.dashboard.WeatherMessage
 import com.mobile.skwirl.feature.weather.dashboard.ui.DashboardDimens
+import com.mobile.skwirl.feature.weather.dashboard.ui.HomeMenu
 import com.mobile.skwirl.feature.weather.dashboard.ui.WeatherDashboard
 import com.mobile.skwirl.feature.weather.location.WelcomeLocation
 import com.mobile.skwirl.feature.weather.search.ui.SearchTransition
@@ -59,6 +60,7 @@ private const val ZERO_WIDTH_SPACE = "\u200B"
  * @param saveAction the app bar's save control, drawn in the bar's current ink.
  * @param snackbars where this screen's snackbars show; the host shares it for "Removed {place}".
  * @param welcomeLocation "Use my location" of the welcome block (no place yet); composed only there.
+ * @param menu the app bar's "More options"; `null` for none.
  */
 @Composable
 fun WeatherHomeScreen(
@@ -70,6 +72,7 @@ fun WeatherHomeScreen(
     snackbars: SnackbarHostState = remember { SnackbarHostState() },
     viewModel: WeatherDashboardViewModel = hiltViewModel(),
     welcomeLocation: @Composable () -> Unit = { WelcomeLocation() },
+    menu: HomeMenu? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val updated = stringResource(R.string.weather_forecast_updated)
@@ -111,6 +114,7 @@ fun WeatherHomeScreen(
             plainHeading = plainHeading,
             saveAction = saveAction,
             welcomeLocation = welcomeLocation,
+            menu = menu,
         )
         RefreshAnnouncement(fallbackAnnouncement)
         SnackbarHost(

@@ -58,8 +58,8 @@ internal data class RateLimitHold(
  * Keeps at most one refresh in flight per [PlaceKey], remembers its outcome and enforces the 429 hold (ADR-0011).
  *
  * Refreshes run in [scope], not in the caller: cancelling one waiter never cancels work that others await, and the
- * finished forecast is still cached. The work cannot leak because every request it makes has a call timeout and the
- * number of requests is bounded (ADR-0009).
+ * finished forecast is still cached (unless the user cleared the cache meanwhile). The work cannot leak because every
+ * request it makes has a call timeout and the number of requests is bounded (ADR-0009).
  */
 internal class RefreshCoordinator(
     private val scope: CoroutineScope,
@@ -70,6 +70,7 @@ internal class RefreshCoordinator(
 
     private val observers = mutableMapOf<PlaceKey, Int>()
     private var completions = 0L
+    private var forgotten = 0L
 
     /**
      * Entries exist for places that are refreshing, observed or inside a 429 hold. Others are dropped, so the map does
@@ -117,6 +118,19 @@ internal class RefreshCoordinator(
         return pending
     }
 
+    /**
+     * The stored forecasts were removed: running refreshes are no longer joined and past outcomes are dropped. A 429
+     * hold stays, with the failure that explains it.
+     */
+    fun forget() {
+        synchronized(lock) {
+            forgotten++
+            inFlight.clear()
+            val now = clock.instant()
+            statuses.value = statuses.value.filterValues { it.hold?.isActive(now) == true }
+        }
+    }
+
     private fun held(
         key: PlaceKey,
         trigger: RefreshTrigger,
@@ -131,13 +145,14 @@ internal class RefreshCoordinator(
         key: PlaceKey,
         work: suspend () -> RefreshResult,
     ): Deferred<RefreshResult> {
+        val startedAfter = forgotten
         val refresh =
             scope.async(start = CoroutineStart.LAZY) {
                 var error: WeatherError? = null
                 try {
                     work().also { error = it.errorOrNull() }
                 } finally {
-                    settle(key, error)
+                    settle(key, startedAfter, error)
                 }
             }
         inFlight[key] = refresh
@@ -147,13 +162,19 @@ internal class RefreshCoordinator(
 
     private fun settle(
         key: PlaceKey,
+        startedAfter: Long,
         error: WeatherError?,
     ) {
         synchronized(lock) {
-            inFlight.remove(key)
-            completions++
-            statuses.value += key to
-                RefreshStatus(lastError = error, hold = error?.let(::holdFor), completion = completions)
+            val hold = error?.let(::holdFor)
+            if (startedAfter == forgotten) {
+                inFlight.remove(key)
+                completions++
+                statuses.value += key to RefreshStatus(lastError = error, hold = hold, completion = completions)
+            } else if (hold != null) {
+                // Forgotten meanwhile: only the provider's wait still counts, not the outcome.
+                statuses.value += key to currentStatus(key).copy(hold = hold)
+            }
             dropUnusedStatuses()
         }
     }

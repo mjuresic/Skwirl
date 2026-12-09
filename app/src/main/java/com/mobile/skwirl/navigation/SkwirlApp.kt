@@ -27,6 +27,7 @@ import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import androidx.navigation3.ui.defaultPredictivePopTransitionSpec
 import androidx.window.core.layout.WindowSizeClass
+import com.mobile.skwirl.BuildConfig
 import com.mobile.skwirl.core.designsystem.component.skwirlFocusRing
 import com.mobile.skwirl.core.designsystem.theme.SkwirlMotion
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
@@ -34,6 +35,7 @@ import com.mobile.skwirl.core.designsystem.theme.isLargeFont
 import com.mobile.skwirl.feature.weather.WeatherPlacesHost
 import com.mobile.skwirl.feature.weather.search.ui.PlaceSearchScreen
 import com.mobile.skwirl.feature.weather.search.ui.SearchTransition
+import com.mobile.skwirl.feature.weather.settings.SettingsScreen
 
 /**
  * The app shell (ADR-0010): adaptive navigation around the current destination's back stack.
@@ -166,9 +168,16 @@ private fun skwirlEntryProvider(
                 WeatherPlacesHost(
                     onSearch = search::openSearch,
                     searchTransition = SearchTransition(sharedTransitionScope, LocalNavAnimatedContentScope.current),
+                    onSettings = { navigationState.navigate(SettingsKey) },
                 )
             }
-            entry<PlaceSearchKey>(metadata = searchScreenMotion(motion)) {
+            entry<SettingsKey>(metadata = fullScreenMotion(motion)) {
+                SettingsScreen(
+                    versionName = BuildConfig.VERSION_NAME,
+                    onBack = { navigationState.close(SettingsKey) },
+                )
+            }
+            entry<PlaceSearchKey>(metadata = fullScreenMotion(motion)) {
                 PlaceSearchScreen(
                     onSelectPlace = { search.closeSearch() },
                     onBack = search::closeSearch,
@@ -181,9 +190,9 @@ private fun skwirlEntryProvider(
 }
 
 /**
- * Search comes in over `motionEnter` and leaves over `motionExit` (TOKENS.md §8 "search in/out"), so the place selector's
- * transform into the field has the whole transition to run. Instant under reduced motion.
+ * Search and Settings come in over `motionEnter` and leave over `motionExit` (TOKENS.md §8), so the place selector's
+ * transform into the search field has the whole transition to run. Instant under reduced motion.
  */
-private fun searchScreenMotion(motion: SkwirlMotion): Map<String, Any> =
+private fun fullScreenMotion(motion: SkwirlMotion): Map<String, Any> =
     NavDisplay.transitionSpec { fadeIn(motion.enter()) togetherWith fadeOut(motion.exit()) } +
         NavDisplay.popTransitionSpec { fadeIn(motion.enter()) togetherWith fadeOut(motion.exit()) }

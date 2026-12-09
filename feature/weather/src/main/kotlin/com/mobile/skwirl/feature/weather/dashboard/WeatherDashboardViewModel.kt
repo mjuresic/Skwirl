@@ -8,6 +8,7 @@ import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.result.DomainResult
 import com.mobile.skwirl.core.domain.weather.Forecast
 import com.mobile.skwirl.core.domain.weather.ForecastSnapshot
+import com.mobile.skwirl.core.domain.weather.ForecastStorage
 import com.mobile.skwirl.core.domain.weather.WeatherError
 import com.mobile.skwirl.core.domain.weather.WeatherRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -20,13 +21,16 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingCommand
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -75,6 +79,9 @@ private data class PendingReconnect(
  * When connectivity returns after being offline, stale or expired-coverage data (or a missing cache) is refreshed
  * automatically after [RECONNECT_DEBOUNCE_MILLIS] while respecting 429 rate-limit holds.
  *
+ * When the user clears the stored forecasts, the retained state is dropped at once, so a cleared forecast is never
+ * shown again; the place is fetched anew when the screen is next collected.
+ *
  * The selected place survives process death through [SavedStateHandle].
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -85,6 +92,7 @@ class WeatherDashboardViewModel
     constructor(
         private val savedState: SavedStateHandle,
         private val repository: WeatherRepository,
+        private val storage: ForecastStorage,
         private val networkMonitor: NetworkMonitor,
         private val clock: Clock,
         private val localeProvider: LocaleProvider,
@@ -112,8 +120,23 @@ class WeatherDashboardViewModel
         private var lastAnnouncedSelection: Selection? = null
         private var lastAnnouncedRetrievedAt: Instant? = null
 
-        /** The place [uiState] was last built for, to tell a change of place from a new collection. */
-        private var renderedPlace: Place? = null
+        /**
+         * The place [uiState] was last built for and the clear count then, to tell a change of place or cleared storage
+         * from a new collection.
+         */
+        private var rendered: Pair<Place, Long>? = null
+
+        // Only the latest matters: an outcome nobody saw is not replayed after newer ones.
+        private val outcomes = Channel<Outcome>(capacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+        /** Drops what refers to the forecast shown so far, when the place changes or storage is cleared. Main thread. */
+        private val forgetShownForecast: () -> Unit = {
+            pendingReconnect = null
+            activeSnapshot.value = null
+            refreshJob?.cancel()
+            refreshJob = null
+            attempt.value = null
+        }
 
         val uiState: StateFlow<WeatherUiState> =
             selection
@@ -126,12 +149,14 @@ class WeatherDashboardViewModel
                 }.flowOn(presentationDispatcher)
                 .stateIn(
                     scope = viewModelScope,
-                    started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+                    started =
+                        whileSubscribedUntilCleared(storage.clears) {
+                            forgetShownForecast()
+                            // An outcome nobody has seen yet is about the forecast that is gone.
+                            outcomes.tryReceive()
+                        },
                     initialValue = WeatherUiState.Loading(selection.value?.place?.toUi()),
                 )
-
-        // Only the latest matters: an outcome nobody saw is not replayed after newer ones.
-        private val outcomes = Channel<Outcome>(capacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
         /**
          * Outcomes of refreshes, each delivered to one collector at most once, and not at all if another place was
@@ -168,11 +193,7 @@ class WeatherDashboardViewModel
             // Saved even if already shown: choosing the default explicitly must outlive a change of default.
             savedState.savePlace(place)
             if (selection.value?.place == place) return
-            pendingReconnect = null
-            activeSnapshot.value = null
-            refreshJob?.cancel()
-            refreshJob = null
-            attempt.value = null
+            forgetShownForecast()
             selection.value = Selection(place)
         }
 
@@ -242,8 +263,9 @@ class WeatherDashboardViewModel
         private fun dashboard(selected: Selection): Flow<WeatherUiState> =
             channelFlow {
                 val place = checkNotNull(selected.place)
-                if (renderedPlace != place) {
-                    renderedPlace = place
+                val building = place to storage.clears.value
+                if (rendered != building) {
+                    rendered = building
                     send(WeatherUiState.Loading(place.toUi()))
                 }
 
@@ -364,6 +386,30 @@ class WeatherDashboardViewModel
             const val RECONNECT_DEBOUNCE_MILLIS: Long = 1_500L
         }
     }
+
+/**
+ * [SharingStarted.WhileSubscribed], except that a change of [clears] calls [onCleared], resets the retained state to its
+ * initial value and stops the upstream. A collector, now or later, starts it again.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+private fun whileSubscribedUntilCleared(
+    clears: StateFlow<Long>,
+    onCleared: () -> Unit,
+): SharingStarted {
+    val shown = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS)
+    val clearsBefore = clears.value
+    return SharingStarted { subscriptions ->
+        clears.flatMapLatest { count ->
+            flow {
+                if (count != clearsBefore) {
+                    onCleared()
+                    emit(SharingCommand.STOP_AND_RESET_REPLAY_CACHE)
+                }
+                emitAll(shown.command(subscriptions))
+            }
+        }
+    }
+}
 
 private fun RefreshAttempt.isSettledOfflineFor(place: Place): Boolean = this.place == place && !isRunning && failure?.isOffline == true
 

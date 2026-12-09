@@ -27,6 +27,7 @@ import com.mobile.skwirl.feature.weather.dashboard.Retrieved
 import com.mobile.skwirl.feature.weather.dashboard.Zagreb
 import com.mobile.skwirl.feature.weather.dashboard.forecast
 import com.mobile.skwirl.feature.weather.dashboard.ui.DashboardSamples
+import com.mobile.skwirl.feature.weather.dashboard.ui.HomeMenu
 import com.mobile.skwirl.feature.weather.dashboard.ui.WeatherDashboard
 import com.mobile.skwirl.feature.weather.dashboard.ui.widthClass
 import com.mobile.skwirl.feature.weather.location.CurrentLocationControls
@@ -37,6 +38,10 @@ import com.mobile.skwirl.feature.weather.places.savedRows
 import com.mobile.skwirl.feature.weather.search.ui.PlaceSearch
 import com.mobile.skwirl.feature.weather.search.ui.PlaceSearchActions
 import com.mobile.skwirl.feature.weather.search.ui.SearchSamples
+import com.mobile.skwirl.feature.weather.settings.DiagnosticsSetting
+import com.mobile.skwirl.feature.weather.settings.Settings
+import com.mobile.skwirl.feature.weather.settings.SettingsActions
+import com.mobile.skwirl.feature.weather.settings.SettingsUiState
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Before
@@ -50,6 +55,11 @@ import java.time.Clock
 import java.time.ZoneOffset
 import java.util.Locale
 import java.util.TimeZone
+
+private val SettingsSample =
+    SettingsUiState(DiagnosticsSetting.Choice(false), hasRecentSearches = true, hasForecasts = false)
+
+private val NoSettingsActions = SettingsActions({}, {}, {}, {}, {}, {})
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "en-rUS-w1040dp-h900dp-mdpi")
@@ -87,7 +97,35 @@ class WeatherScreenshotTest {
                 "dashboard-expired" to samples.expiredCoverage,
             )
         capture(states.keys, "dashboard-content") { name, width ->
-            WeatherDashboard(states.getValue(name), {}, {}, {}, width = widthClass(width, 600.dp, 840.dp))
+            WeatherDashboard(states.getValue(name), {}, {}, {}, width = widthClass(width, 600.dp, 840.dp), menu = HomeMenu({}))
+        }
+    }
+
+    @Test
+    fun settings() {
+        val states =
+            mapOf(
+                "settings" to SettingsSample,
+                // What the default, credential-free build shows.
+                "settings-unavailable" to SettingsSample.copy(diagnostics = DiagnosticsSetting.Unavailable),
+            )
+        capture(states.keys, "settings") { name, _ -> Settings(states.getValue(name), NoSettingsActions, versionName = "1.0") }
+    }
+
+    /** The whole page, tall enough that nothing is below the fold. */
+    @Test
+    @Config(qualifiers = "en-rUS-w393dp-h2000dp-mdpi")
+    fun settingsWholePage() {
+        var dark by mutableStateOf(false)
+        rule.setContent {
+            SkwirlTheme(darkTheme = dark, reduceMotion = true) {
+                Settings(SettingsSample, NoSettingsActions, versionName = "1.0", modifier = Modifier.testTag("frame"))
+            }
+        }
+        for (theme in listOf("light", "dark")) {
+            dark = theme == "dark"
+            rule.waitForIdle()
+            rule.onNodeWithTag("frame").captureRoboImage(File(directory, "settings-whole-page-$theme.png"))
         }
     }
 

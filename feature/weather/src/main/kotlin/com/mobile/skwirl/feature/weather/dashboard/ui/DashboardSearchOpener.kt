@@ -17,6 +17,8 @@ import androidx.compose.ui.focus.FocusRequester
  * Each opener asks for the focus itself once it is attached ([rememberReturnFocus]), so the request never targets a
  * control that is not on screen, e.g. while a restored dashboard is still looking up its place. In touch mode nothing
  * takes focus and the request does nothing.
+ *
+ * The app bar's "More options" uses its own instance the same way for Settings.
  */
 @Stable
 internal class SearchOpener(

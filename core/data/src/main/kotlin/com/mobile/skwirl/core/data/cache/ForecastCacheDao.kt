@@ -89,6 +89,12 @@ internal interface ForecastRetentionDao {
     @Query("SELECT COUNT(*) FROM cached_places")
     suspend fun countPlaces(): Int
 
+    @Query("SELECT COUNT(*) FROM cached_places")
+    fun observePlaceCount(): Flow<Int>
+
+    @Query("DELETE FROM cached_places")
+    suspend fun deleteAllPlaces()
+
     @Transaction
     suspend fun evictBeyondRetention(
         ageCutoffEpochMs: Long,

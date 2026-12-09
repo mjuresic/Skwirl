@@ -3,6 +3,7 @@ package com.mobile.skwirl.core.data.di
 import com.mobile.skwirl.core.data.weather.ForecastRemoteDataSource
 import com.mobile.skwirl.core.data.weather.openmeteo.OpenMeteoForecastClient
 import com.mobile.skwirl.core.data.weather.repository.OfflineFirstWeatherRepository
+import com.mobile.skwirl.core.domain.weather.ForecastStorage
 import com.mobile.skwirl.core.domain.weather.WeatherRepository
 import dagger.Binds
 import dagger.Module
@@ -19,6 +20,9 @@ import javax.inject.Singleton
 internal interface WeatherRepositoryModule {
     @Binds
     fun bindWeatherRepository(repository: OfflineFirstWeatherRepository): WeatherRepository
+
+    @Binds
+    fun bindForecastStorage(repository: OfflineFirstWeatherRepository): ForecastStorage
 
     companion object {
         @Provides

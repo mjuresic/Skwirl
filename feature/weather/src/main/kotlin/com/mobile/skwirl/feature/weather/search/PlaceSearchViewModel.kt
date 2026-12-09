@@ -115,7 +115,8 @@ private data class PipelineSnapshot(
  *
  * Collect [uiState] with `collectAsStateWithLifecycle()`: recent searches and active requests stay alive only while
  * collected (plus five seconds for a configuration change), while query edits keep [uiState] synchronously current even
- * if collection is paused. The current query survives process death via [SavedStateHandle].
+ * if collection is paused. After that, recent and saved places are forgotten, so rows removed meanwhile (for example
+ * cleared in Settings) are never shown again. The current query survives process death via [SavedStateHandle].
  *
  * Search results are never selected automatically; call [select] on explicit user action to emit
  * [PlaceSearchEvent.PlaceSelected] via [events].
@@ -177,6 +178,9 @@ class PlaceSearchViewModel
                     .collectLatest { command ->
                         if (command == SharingCommand.START) {
                             observeActiveSearch()
+                        } else {
+                            // Read again on the next collection.
+                            _uiState.update { it.withoutLibraryRows() }
                         }
                     }
             }
@@ -456,6 +460,14 @@ private fun previousResultsFrom(content: PlaceSearchContent): List<PlaceSearchIt
         is PlaceSearchContent.Loading -> content.previousResults
         else -> emptyList()
     }
+
+/** Without the rows read from the library. */
+private fun PlaceSearchUiState.withoutLibraryRows(): PlaceSearchUiState =
+    copy(
+        recentSearches = emptyList(),
+        savedPlaces = emptyList(),
+        content = if (content is PlaceSearchContent.Recent) PlaceSearchContent.Idle else content,
+    )
 
 private fun idleOrRecent(recentItems: List<PlaceSearchItemUi>): PlaceSearchContent =
     if (recentItems.isEmpty()) PlaceSearchContent.Idle else PlaceSearchContent.Recent(recentItems)

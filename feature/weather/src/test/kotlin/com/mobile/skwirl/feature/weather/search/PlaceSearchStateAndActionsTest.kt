@@ -508,4 +508,27 @@ class PlaceSearchStateAndActionsTest {
             val settled = viewModel.uiState.value.content as PlaceSearchContent.Results
             assertEquals(listOf(Split), settled.items.map { it.place })
         }
+
+    @Test
+    fun `history cleared while hidden is never shown again`() =
+        runTest(main.dispatcher) {
+            val harness = PlaceSearchHarness(main.dispatcher)
+            harness.recentSearches.record(KrkTown)
+            val viewModel = harness.viewModel()
+            val screen = observe(viewModel)
+            assertTrue(viewModel.uiState.value.content is PlaceSearchContent.Recent)
+
+            screen.cancel()
+            advanceTimeBy(6_000)
+            runCurrent()
+            // Settings clears the history while this state holder is retained (the expanded list pane).
+            harness.recentSearches.clear()
+
+            // What a returning screen renders first.
+            assertEquals(PlaceSearchContent.Idle, viewModel.uiState.value.content)
+            assertTrue(
+                viewModel.uiState.value.recentSearches
+                    .isEmpty(),
+            )
+        }
 }
