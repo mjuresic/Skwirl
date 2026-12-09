@@ -30,6 +30,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
+import com.mobile.skwirl.feature.weather.dashboard.FakeForecastStorage
+import com.mobile.skwirl.feature.weather.dashboard.FakeNetworkMonitor
+import com.mobile.skwirl.feature.weather.location.FakePlaceLibrary
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule

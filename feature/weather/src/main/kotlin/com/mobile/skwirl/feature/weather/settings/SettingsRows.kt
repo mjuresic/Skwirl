@@ -146,7 +146,12 @@ internal fun InfoRow(
     ) {
         Texts(title, detail)
         if (note != null) {
-            Text(text = note, style = SkwirlTheme.typography.labelLarge, color = SkwirlTheme.colorScheme.onSurface)
+            Text(
+                text = note,
+                modifier = Modifier.padding(top = SkwirlTheme.spacing.space1),
+                style = SkwirlTheme.typography.labelLarge,
+                color = SkwirlTheme.colorScheme.onSurface,
+            )
         }
     }
 }
