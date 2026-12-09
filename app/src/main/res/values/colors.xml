@@ -2,4 +2,6 @@
 <resources>
     <!-- The `background` token (docs/design/TOKENS.md §3); WindowThemeTest keeps it equal to SkwirlTheme. -->
     <color name="window_background">#F8F9FC</color>
+    <!-- Splash mark: `primary` (TOKENS.md §3), 6.44:1 on window_background. -->
+    <color name="splash_mark">#8A4B0F</color>
 </resources>

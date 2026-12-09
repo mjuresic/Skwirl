@@ -85,3 +85,13 @@ W-012; no third-party source.
 
 `feature/weather/src/main/res/drawable/weather_ic_my_location.xml`: original 24 dp vector, 1.75 dp stroke, drawn for Skwirl
 with AI assistance (Claude) in W-013; no third-party source.
+
+## Squirrel mark (D-005)
+
+**Provisional — owner review pending (B-2).** Original vector paths drawn for Skwirl with AI assistance (Opus and
+Codex). The seated profile, curled tail and acorn use filled shapes. The eye and tail opening remain visible when
+Android tints the silhouette for a themed icon. No third-party artwork was used.
+
+The launcher and native splash share the geometry in `app/src/main/res/values/skwirl_mark.xml`. The launcher pairs
+warm acorn with the deep blue clear-sky atmosphere. The splash uses the theme's primary on its window background.
+An in-app decorative copy (welcome/empty states, `contentDescription = null`) is added when a screen uses it.
