@@ -14,12 +14,21 @@ Out: invented numbers.
 - [ ] Every number backed by a benchmark JSON artifact path; pending if no hardware.
 
 ## Tests
-Benchmarks.
+The [emulator checkpoint](../PERFORMANCE.md#emulator-development-evidence) records TTID and frame
+CPU duration. TTFD and DashboardScroll with a required Baseline Profile are pending re-run.
+Physical-device measurements are pending.
 
 ## Validation
 ```bash
-./gradlew :benchmark:connectedBenchmarkAndroidTest
+./gradlew :benchmark:connectedBenchmarkAndroidTest -Pskwirl.disableFirebase=true
+
+# Emulator-only development evidence.
+./gradlew :benchmark:connectedBenchmarkAndroidTest -Pskwirl.disableFirebase=true \
+  -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR
 ```
+
+The task invokes `:benchmark:connectedBenchmarkReleaseAndroidTest`. See [the performance runbook](../PERFORMANCE.md) for
+fixture setup, device requirements and result recording.
 
 ## Commit
 `perf: benchmark critical journeys`

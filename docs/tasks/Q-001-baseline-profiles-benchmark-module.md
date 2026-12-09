@@ -14,11 +14,28 @@ Out: measurements (Q-002).
 - [ ] Generated profile committed (intentionally versioned) with generation evidence; Firebase disabled during generation.
 
 ## Tests
-Generation run on emulator API 33+ (record device).
+The checkpoint generated both profiles with Firebase disabled on the Pixel_7_Pro AVD
+(`sdk_gphone16k_arm64`, API 37). The release APK contained both compiled profile assets.
+See [performance evidence](../PERFORMANCE.md#emulator-development-evidence) for sizes and line counts.
+Repeat generation and packaging checks with the updated scroll journey. City selection exercises
+the saved-places sheet. The search screen and its offline behavior remain unverified here.
 
 ## Validation
 ```bash
-./gradlew :app:generateReleaseBaselineProfile   # verify actual task name
+./gradlew :app:generateBaselineProfile -Pskwirl.disableFirebase=true
+./gradlew :app:assembleRelease -Pskwirl.disableFirebase=true
+
+# Run from the repository root after generation.
+set -eu
+profiles=app/src/release/generated/baselineProfiles
+for kind in baseline startup; do
+  find "$profiles" -type f -name "*$kind-prof.txt" -size +0c | grep -q .
+done
+set -- app/build/outputs/apk/release/*.apk
+test "$#" -eq 1
+for asset in assets/dexopt/baseline.prof assets/dexopt/baseline.profm; do
+  unzip -Z1 "$1" | grep -Fx "$asset"
+done
 ```
 
 ## Commit
