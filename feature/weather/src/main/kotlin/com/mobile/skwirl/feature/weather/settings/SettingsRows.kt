@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import com.mobile.skwirl.core.designsystem.component.skwirlFocusRing
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.feature.weather.R
+import com.mobile.skwirl.feature.weather.buttonLabel
 
 /**
  * The frame of a tappable row: the page margin outside the focus ring, the same inset inside, at least 56 dp tall, with
@@ -184,7 +185,7 @@ internal fun InlineFailure(
         )
         TextButton(
             onClick = onRetry,
-            modifier = Modifier.skwirlFocusRing(SkwirlTheme.colorScheme.primary).semantics { contentDescription = description },
+            modifier = Modifier.skwirlFocusRing(SkwirlTheme.colorScheme.primary).buttonLabel(description, onRetry),
         ) {
             Text(stringResource(R.string.weather_action_retry))
         }

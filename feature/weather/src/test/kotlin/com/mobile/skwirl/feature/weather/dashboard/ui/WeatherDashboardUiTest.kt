@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
@@ -34,6 +35,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -128,7 +130,20 @@ class WeatherDashboardUiTest {
         shadowOf(ApplicationProvider.getApplicationContext<Application>()).checkActivities(true)
         show(DashboardSamples.content)
 
-        node("Weather data by Open-Meteo.com").performScrollTo().performClick()
+        val label = "Weather data by Open-Meteo.com"
+        val attribution = rule.onNodeWithText(label).performScrollTo()
+        val config = attribution.fetchSemanticsNode().config
+
+        assertEquals(null, config.getOrNull(SemanticsProperties.ContentDescription))
+        assertEquals(null, config.getOrNull(SemanticsProperties.Role))
+        val text = config[SemanticsProperties.Text].single()
+        assertEquals(label, text.text)
+        val link = text.getLinkAnnotations(0, text.length).single()
+        assertEquals(0, link.start)
+        assertEquals(text.length, link.end)
+        assertEquals("https://open-meteo.com/", (link.item as LinkAnnotation.Url).url)
+
+        attribution.performClick()
     }
 
     @Test
@@ -268,7 +283,7 @@ class WeatherDashboardUiTest {
         button.performClick()
         assertEquals(1, refreshes)
         rule.onNodeWithText("View as list").assertMinTouchTarget()
-        rule.onNodeWithContentDescription("Weather data by Open-Meteo.com").performScrollTo().assertMinTouchTarget()
+        rule.onNodeWithText("Weather data by Open-Meteo.com").performScrollTo().assertMinTouchTarget()
     }
 
     @Test

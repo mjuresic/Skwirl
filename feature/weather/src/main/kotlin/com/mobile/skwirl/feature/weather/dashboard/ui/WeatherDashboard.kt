@@ -104,6 +104,7 @@ internal fun WeatherDashboard(
     saveAction: (@Composable (ink: Color) -> Unit)? = null,
     welcomeLocation: @Composable () -> Unit = {},
     menu: HomeMenu? = null,
+    savedPlacesOpen: Boolean = false,
     onAttributionError: () -> Unit = {},
 ) {
     val content = state as? WeatherUiState.Content
@@ -117,9 +118,9 @@ internal fun WeatherDashboard(
     val density = LocalDensity.current
     var barHeight by remember { mutableIntStateOf(0) }
     val topSpace = with(density) { barHeight.toDp() }
-    val searchOpener = rememberSearchOpener(onSearch)
+    val searchOpener = rememberSearchOpener(onSearch, returnBlocked = savedPlacesOpen)
     val currentOnRefresh by rememberUpdatedState(onRefresh)
-    val barMenu = rememberTopBarMenu(menu)
+    val barMenu = rememberTopBarMenu(menu, savedPlacesOpen)
     val barActions =
         remember(searchOpener, searchTransition, barMenu) {
             TopBarActions({ currentOnRefresh() }, searchOpener, searchTransition, barMenu)

@@ -190,6 +190,7 @@ class SettingsUiTest {
         rule.onNodeWithContentDescription("Retry clearing recent searches").performScrollTo().performClick()
         rule.onNodeWithContentDescription("Retry clearing the cache").performScrollTo().performClick()
 
+        rule.onAllNodesWithText("Retry").assertCountEquals(0)
         assertEquals(SettingsAction.entries.map { "retry $it" }, events)
     }
 

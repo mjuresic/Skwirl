@@ -67,6 +67,7 @@ import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.weather.NetworkFailureKind
 import com.mobile.skwirl.core.domain.weather.WeatherError
 import com.mobile.skwirl.feature.weather.R
+import com.mobile.skwirl.feature.weather.buttonLabel
 import com.mobile.skwirl.feature.weather.dashboard.ui.StateIllustration
 import com.mobile.skwirl.feature.weather.search.PlaceSearchContent
 import com.mobile.skwirl.feature.weather.search.PlaceSearchItemUi
@@ -161,7 +162,7 @@ internal fun RecentHeader(
         action = {
             TextButton(
                 onClick = onClear,
-                modifier = Modifier.skwirlFocusRing(SkwirlTheme.colorScheme.primary).semantics { contentDescription = description },
+                modifier = Modifier.skwirlFocusRing(SkwirlTheme.colorScheme.primary).buttonLabel(description, onClear),
             ) {
                 Text(stringResource(R.string.search_recent_clear), style = SkwirlTheme.typography.labelLarge)
             }

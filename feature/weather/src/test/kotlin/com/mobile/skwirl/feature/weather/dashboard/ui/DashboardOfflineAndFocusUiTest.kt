@@ -349,7 +349,7 @@ class DashboardOfflineAndFocusUiTest {
             }
         }
 
-        rule.onNode(hasContentDescription("Weather data by Open-Meteo.com")).performScrollTo().performClick()
+        rule.onNodeWithText("Weather data by Open-Meteo.com").performScrollTo().performClick()
         rule.onNodeWithText("No app can open this link").assertExists()
     }
 

@@ -116,6 +116,7 @@ fun WeatherPlacesHost(
             saveAction = remember(toggle, model, host, undo) { toggle?.let { saveAction(it, model, host, undo) } },
             snackbars = host.screenSnackbars,
             menu = menu,
+            savedPlacesOpen = host.showSheet && !expanded,
         )
     }
     if (host.showSheet && !expanded) {

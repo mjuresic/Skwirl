@@ -17,9 +17,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withLink
 import com.mobile.skwirl.core.designsystem.component.SectionHeader
 import com.mobile.skwirl.core.designsystem.component.StatTile
 import com.mobile.skwirl.core.designsystem.component.skwirlFocusRing
@@ -141,7 +143,13 @@ internal fun AttributionLink(
 ) {
     val context = LocalContext.current
     val host = attribution.displayHost()
-    val text = stringResource(R.string.weather_attribution, host) + " ↗"
+    val label = stringResource(R.string.weather_attribution, host)
+    val open: () -> Unit = { if (!context.openInBrowser(attribution.url)) onOpenError() }
+    // Android exposes annotated semantics text as a link span. Keep the whole row as the touch and keyboard target.
+    val link =
+        buildAnnotatedString {
+            withLink(LinkAnnotation.Url(attribution.url, linkInteractionListener = { open() })) { append(label) }
+        }
     val action = stringResource(R.string.weather_attribution_action, host)
     val primary = SkwirlTheme.colorScheme.primary
     Row(
@@ -149,13 +157,12 @@ internal fun AttributionLink(
             modifier
                 .heightIn(min = SkwirlTheme.sizes.minTouchTarget)
                 .skwirlFocusRing(primary)
-                .clickable(role = Role.Button, onClickLabel = action) {
-                    if (!context.openInBrowser(attribution.url)) onOpenError()
-                }.semantics { contentDescription = text.removeSuffix(" ↗") }
+                .clickable(onClickLabel = action, onClick = open)
+                .clearAndSetSemantics { text = link }
                 .padding(horizontal = SkwirlTheme.spacing.space1),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text = text, style = SkwirlTheme.typography.bodySmall, color = primary)
+        Text(text = "$label ↗", style = SkwirlTheme.typography.bodySmall, color = primary)
     }
 }
 

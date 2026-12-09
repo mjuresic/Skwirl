@@ -64,6 +64,7 @@ private const val ZERO_WIDTH_SPACE = "\u200B"
  * @param snackbars where this screen's snackbars show; the host shares it for "Removed {place}".
  * @param welcomeLocation "Use my location" of the welcome block (no place yet); composed only there.
  * @param menu the app bar's "More options"; `null` for none.
+ * @param savedPlacesOpen delays keyboard focus restoration until the modal sheet has closed.
  */
 @Composable
 fun WeatherHomeScreen(
@@ -76,6 +77,7 @@ fun WeatherHomeScreen(
     viewModel: WeatherDashboardViewModel = hiltViewModel(),
     welcomeLocation: @Composable () -> Unit = { WelcomeLocation() },
     menu: HomeMenu? = null,
+    savedPlacesOpen: Boolean = false,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // Fully drawn = first meaningful screen: forecast content, or the first-run welcome (no place yet). Never Loading/Error.
@@ -122,6 +124,7 @@ fun WeatherHomeScreen(
             saveAction = saveAction,
             welcomeLocation = welcomeLocation,
             menu = menu,
+            savedPlacesOpen = savedPlacesOpen,
             onAttributionError = { scope.launch { snackbars.showSnackbar(noBrowser) } },
         )
         RefreshAnnouncement(fallbackAnnouncement)

@@ -221,6 +221,7 @@ class PlaceSearchScreenTest {
         respond = answers("Krk" to listOf(SearchSamples.krkTown))
         rule
             .onNodeWithContentDescription("Retry search")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Text))
             .assert(hasClickAction())
             .assertMinTouchTarget()
             .performClick()
@@ -286,7 +287,7 @@ class PlaceSearchScreenTest {
         // One spoken label per row: the visible name and region are not merged in a second time.
         row(SPLIT).assertExists().assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Text))
         val clear = rule.onNodeWithContentDescription("Clear recent searches")
-        clear.assertMinTouchTarget().performClick()
+        clear.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Text)).assertMinTouchTarget().performClick()
         rule.onNode(hasText("Clear recent searches?") and hasAnyAncestor(isDialog())).assertExists()
         rule.onNode(hasText("Cancel") and hasAnyAncestor(isDialog())).performClick()
         rule.waitForIdle()

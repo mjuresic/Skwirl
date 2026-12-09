@@ -4,12 +4,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalWindowInfo
+import kotlinx.coroutines.flow.first
 
 /**
  * Opens search and remembers that it did, across leaving composition (search replaces this screen) and process death,
@@ -18,39 +22,55 @@ import androidx.compose.ui.focus.FocusRequester
  * control that is not on screen, e.g. while a restored dashboard is still looking up its place. In touch mode nothing
  * takes focus and the request does nothing.
  *
- * The app bar's "More options" uses its own instance the same way for Settings.
+ * The place selector and the app bar's "More options" also use this for Saved places, which overlays the dashboard.
  */
 @Stable
 internal class SearchOpener(
-    val open: () -> Unit,
+    private val action: () -> Unit,
     private val returning: MutableState<Boolean>,
+    private val returnBlocked: State<Boolean>,
 ) {
-    /** True once after search closes; the opener that sees it takes the focus. */
+    val canReturn: Boolean get() = !returnBlocked.value
+    val isReturning: Boolean get() = returning.value
+    val open: () -> Unit = { openWith(action) }
+
+    fun openWith(action: () -> Unit) {
+        returning.value = true
+        action()
+    }
+
+    /** True once after the destination closes; the opener that sees it takes the focus. */
     fun consumeReturn(): Boolean = returning.value.also { returning.value = false }
 }
 
 @Composable
-internal fun rememberSearchOpener(onSearch: () -> Unit): SearchOpener {
+internal fun rememberSearchOpener(
+    onSearch: () -> Unit,
+    returnBlocked: Boolean = false,
+): SearchOpener {
     val returning = rememberSaveable { mutableStateOf(false) }
     val currentOnSearch by rememberUpdatedState(onSearch)
+    val blocked = rememberUpdatedState(returnBlocked)
     return remember(returning) {
         SearchOpener(
-            open = {
-                returning.value = true
-                currentOnSearch()
-            },
+            action = { currentOnSearch() },
             returning = returning,
+            returnBlocked = blocked,
         )
     }
 }
 
-/** The focus target of one opener: it takes keyboard focus back when it is the first opener shown after search. */
+/** The visible opener takes keyboard focus back once the destination has closed. */
 @Composable
 internal fun rememberReturnFocus(opener: SearchOpener): FocusRequester {
     val focus = remember { FocusRequester() }
-    // Launched after this composition is applied, so the opener's node is attached when focus is requested.
-    LaunchedEffect(opener) {
-        if (opener.consumeReturn()) focus.requestFocus()
+    val window = LocalWindowInfo.current
+    // The modal has its own window. Wait for the dashboard's window before trying to take keyboard focus.
+    LaunchedEffect(opener, opener.canReturn) {
+        if (opener.canReturn && opener.isReturning) {
+            snapshotFlow { window.isWindowFocused }.first { it }
+            if (opener.canReturn && opener.consumeReturn()) focus.requestFocus()
+        }
     }
     return focus
 }

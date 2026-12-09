@@ -2,7 +2,7 @@
 
 Accessibility is a P0 product requirement (`SPEC.md` §2.5, §10 U1, §10.1 CUJ 6), applied on every UI PR rather than audited at the end.
 
-> **Scope & Status:** This document defines engineering targets, per-component Compose checklists, and the verification plan. **No automated or manual accessibility tests have been performed yet** (audits are scheduled in `W-019` and `Q-003`).
+> **Scope & Status:** W-019 reviewed the P0 Weather screens in source. Section 5 records prior automated evidence and repairs. Section 6 lists the outstanding human device checks.
 
 ## 1. Engineering Targets (No Conformance Claim)
 
@@ -97,22 +97,50 @@ Automated checks complement — and **never replace** — manual screen-reader v
 
 ## 5. Findings Log
 
-*No audits executed yet. Populate during `W-019` and `Q-003`.*
+### W-019 · 2026-12-09
 
-| ID | Screen / Component | Issue | Guideline (WCAG / Android) | Evidence | Severity | Status |
+Source baseline `0c3b19a96c219e449ab044533f6f9a51fcc41d23`. Main at review time was `1a55d0ccf17dc095d71d150ecf135524186c30ca`, which adds the device blocker note. No new build was produced for this pass.
+
+| Existing evidence | Coverage |
+|---|---|
+| Connected Accessibility Test Framework (ATF) checks | API 37 results recorded in PROGRESS include design-system checks (W-006), Dashboard/Search ATF (17/17 in W-011), and W-018 connected feature tests (29/29, including Settings ATF coverage). The suites cover selected fixtures and actions. |
+| Robolectric Compose semantics | Dashboard, Search, Saved places, Settings, and Welcome have fixture coverage for labels, headings, grouped rows, toggle states, live regions, or touch bounds. Saved places tests also exercise move/remove custom actions. |
+| 200% font and dark goldens | W-016 and W-018 record baseline verification for Weather states, Search, Saved places, location flows and Settings. Fixtures use reduced motion. |
+| Keyboard tests | Search exercises keyboard-only interaction. Dashboard tests exercise focus across Search and refresh. Saved places tests cover focus after row actions. Earlier shell D-pad checks are recorded in W-007. |
+| W-019 validation | New Compose regressions cover sheet focus return, attribution semantics and labelled actions. `qualityCheck`, including JVM regressions and golden verification, and `connectedDebugAndroidTest` were not run in this worker sandbox. |
+
+| Screen | Checklist observations from source |
+|---|---|
+| Dashboard | Refresh and overflow icons are labelled. The place and forecast sections expose headings. The selector and attribution use 48 dp minimum-height targets. Hourly view changes have labelled actions. Text and icons convey forecast and freshness states, and load and refresh announcements are polite. Motion tokens gate decorative and entrance effects. |
+| Search | The field, Back and Clear search are labelled. Results are grouped buttons and section or status headings are marked. Material controls and full-width result rows provide the touch targets. Settled results and offline/error updates are polite. Search transitions and row motion respect reduced motion. |
+| Saved places | The sheet title is a heading and Close, Search and row options are labelled. Rows expose move and remove custom actions. The bookmark exposes saved/not-saved state. Offline, stale and relative age are conveyed in text. Row-change announcements are polite and row animations respect reduced motion. |
+| Settings | Back is labelled and sections have headings. The diagnostics row uses a single switch with platform on/off state. Large row targets, descriptive disabled text, and polite inline failure messages are present. |
+| Welcome | The title is a heading. Search and location controls use visible labels and Material button targets. Art is decorative, location feedback uses text and polite semantics, and progress motion respects reduced motion. |
+
+| ID | Screen / Component | Issue | Guideline | Evidence | Severity | Status |
 |---|---|---|---|---|---|---|
-| — | — | — | — | — | — | — |
+| W-019-1 | Dashboard → Saved places | The overflow bypassed keyboard focus restoration. The selector's search return hook also lacked a sheet close trigger. | WCAG 2.4.3 Focus Order | Both entry points now wait for the sheet to close and the dashboard window to regain focus. Compose regressions cover dismissing the modal with its Close control. | Moderate | Fixed in code. Device keyboard and AT focus verification pending. |
+| W-019-2 | Dashboard attribution | The merged node had both the displayed attribution text and its content description, and exposed a button role. | WCAG 4.1.2 Name, Role, Value | One annotated semantics label exposes the link to Android accessibility. The row preserves its 48 dp target and browser error path. Compose assertions check the single label and link span. | Moderate | Fixed in code. Verify spoken output and activation with TalkBack. |
+| W-019-3 | Search and Settings | Search Retry, Clear recent searches and Settings inline Retry exposed descriptive labels alongside generic child text. | WCAG 4.1.2 Name, Role, Value | Compose regressions check that the descriptive labels remain operable and the generic text is absent from the merged node. | Minor | Fixed in code. |
+| W-019-4 | Settings data source links | Multiline link rows expose a button role. | WCAG 4.1.2 Name, Role, Value | Settings has distinct title and URL lines and tests for the full spoken label. | Minor | Deferred. Changing the shared row needs a layout and AT pass for the displayed title, URL, and single action. |
+| W-019-5 | Shared banner and error actions | Descriptive content descriptions can coexist with visible action labels where callers set both. | WCAG 4.1.2 Name, Role, Value | `SkwirlAction.actionSemantics` serves shared banner and error controls with different label and state combinations. | Minor | Deferred. Audit callers and verify refresh, disabled and large-text layouts together. |
+| W-019-6 | All P0 screens | Traversal, announcements, focus, contrast and clipping across the real device matrix still need verification. | SPEC §2.5 | Designated API 37 emulator device session is held by another session (B-11). | Release gate | Deferred until the human device pass. |
 
-## 6. Untested Assistive Tech
+No goldens are expected to change from these semantics and focus edits. Golden verification is pending.
 
-As of this baseline, **no assistive technologies have been tested** against Skwirl builds. Explicitly untested:
-- TalkBack (manual human walkthrough on API 33 & API 37)
-- Switch Access & external switches
-- BrailleBack / refreshable Braille displays
-- Voice Access
-- External hardware keyboard / D-pad navigation
-- Color-vision deficiency / high-contrast physical device verification
-- Screen-reader + TTS interaction during live Trip Guard alerts
+## 6. Untested Assistive Technology
+
+The designated API 37 emulator's device session was unavailable to agents. TalkBack, Switch Access and Voice Access were installed on the emulator image but not exercised. An owner or human pass is required before submission.
+
+- TalkBack on API 37 and API 33, including focus after closing Saved places and a single announcement for the attribution link.
+- Switch Access and external switches.
+- Voice Access.
+- Accessibility Scanner on-device.
+- Physical keyboard / D-pad on device, including close button, Back and scrim dismissal from both Saved places openers.
+- API 33 device matrix. Verify light/dark, high contrast, 200% font and largest display size on the required configurations. Android Studio UI Check is also pending.
+- Refreshable Braille displays, physical color-vision checks, and screen-reader interaction with Trip Guard TTS.
+
+For the P0 human pass, start at Welcome, search for a fixture city, inspect dashboard headings and switch hourly views. Open and dismiss Saved places from both controls, try reorder and remove, then open Settings and inspect the diagnostics switch and data source labels. Repeat with the required font and display configurations and record the device, API level and observed result.
 
 ## 7. Demo Script Outline — CUJ 6 (`AccessibleWeatherAndJourney`)
 

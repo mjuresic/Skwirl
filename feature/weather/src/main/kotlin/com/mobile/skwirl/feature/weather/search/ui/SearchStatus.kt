@@ -66,6 +66,7 @@ import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.weather.NetworkFailureKind
 import com.mobile.skwirl.core.domain.weather.WeatherError
 import com.mobile.skwirl.feature.weather.R
+import com.mobile.skwirl.feature.weather.buttonLabel
 import com.mobile.skwirl.feature.weather.dashboard.ui.StateIllustration
 import com.mobile.skwirl.feature.weather.search.PlaceSearchContent
 import com.mobile.skwirl.feature.weather.search.PlaceSearchItemUi
@@ -226,7 +227,7 @@ internal fun RetryButton(
             modifier =
                 Modifier
                     .skwirlFocusRing(SkwirlTheme.colorScheme.primary)
-                    .semantics { contentDescription = retryDescription },
+                    .buttonLabel(retryDescription, onRetry),
         ) {
             Text(stringResource(DesignR.string.ds_action_retry), style = SkwirlTheme.typography.labelLarge)
         }

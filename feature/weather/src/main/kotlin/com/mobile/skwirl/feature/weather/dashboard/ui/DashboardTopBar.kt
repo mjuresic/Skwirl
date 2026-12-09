@@ -158,21 +158,24 @@ internal class TopBarActions(
     val menu: TopBarMenu?,
 )
 
-/** The overflow's entries; [settings] takes keyboard focus back to "More options" when Settings closes. */
+/** The overflow's entries; [opener] restores keyboard focus when Settings or Saved places closes. */
 @Stable
 internal class TopBarMenu(
-    val settings: SearchOpener,
+    val opener: SearchOpener,
     val onSavedPlaces: (() -> Unit)?,
 )
 
 @Composable
-internal fun rememberTopBarMenu(menu: HomeMenu?): TopBarMenu? {
+internal fun rememberTopBarMenu(
+    menu: HomeMenu?,
+    savedPlacesOpen: Boolean,
+): TopBarMenu? {
     val current by rememberUpdatedState(menu)
-    val settings = rememberSearchOpener { current?.onSettings?.invoke() }
+    val opener = rememberSearchOpener(onSearch = { current?.onSettings?.invoke() }, returnBlocked = savedPlacesOpen)
     val shown = menu != null
     val places = menu?.onSavedPlaces != null
-    return remember(settings, shown, places) {
-        if (shown) TopBarMenu(settings, if (places) ({ current?.onSavedPlaces?.invoke() }) else null) else null
+    return remember(opener, shown, places) {
+        if (shown) TopBarMenu(opener, if (places) ({ current?.onSavedPlaces?.invoke() }) else null) else null
     }
 }
 
@@ -182,7 +185,7 @@ private fun MoreMenu(
     ink: Color,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
-    val returnFocus = rememberReturnFocus(menu.settings)
+    val returnFocus = rememberReturnFocus(menu.opener)
     Box {
         IconButton(
             onClick = { open = true },
@@ -197,7 +200,7 @@ private fun MoreMenu(
                     text = { Text(stringResource(R.string.weather_menu_saved_places)) },
                     onClick = {
                         open = false
-                        openPlaces()
+                        menu.opener.openWith(openPlaces)
                     },
                 )
             }
@@ -205,7 +208,7 @@ private fun MoreMenu(
                 text = { Text(stringResource(R.string.weather_menu_settings)) },
                 onClick = {
                     open = false
-                    menu.settings.open()
+                    menu.opener.open()
                 },
             )
         }
