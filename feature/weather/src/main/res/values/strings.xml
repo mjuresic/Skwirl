@@ -54,8 +54,12 @@
     <string name="weather_spoken_temperature_missing">temperature not available</string>
     <string name="weather_spoken_hour">%1$s, %2$s, %3$s, %4$s.</string>
 
-    <!-- 7 days -->
-    <string name="weather_daily_title">7 days</string>
+    <!-- Daily forecast -->
+    <plurals name="weather_daily_title">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <string name="weather_daily_empty_title">Daily forecast</string>
     <string name="weather_daily_empty">No daily forecast available.</string>
     <string name="weather_today">Today</string>
     <plurals name="weather_spoken_low">
@@ -84,6 +88,7 @@
     <string name="weather_sunrise">Sunrise</string>
     <string name="weather_sunset">Sunset %1$s</string>
     <string name="weather_spoken_humidity">Humidity %1$s.</string>
+    <string name="weather_spoken_wind_missing">Wind not available.</string>
     <string name="weather_spoken_wind">Wind %1$s, gusts %2$s.</string>
     <plurals name="weather_spoken_kmh">
         <item quantity="one">%1$d kilometre per hour</item>

@@ -15,7 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -29,6 +29,7 @@ import com.mobile.skwirl.core.designsystem.theme.isLargeFont
 import com.mobile.skwirl.feature.weather.R
 import com.mobile.skwirl.feature.weather.dashboard.AttributionUi
 import com.mobile.skwirl.feature.weather.dashboard.DetailsUi
+import com.mobile.skwirl.feature.weather.settings.openInBrowser
 
 /** One detail tile's content; `value == null` renders "Not available". */
 private data class Tile(
@@ -98,8 +99,13 @@ private fun detailTiles(details: DetailsUi): List<Tile> {
             label = stringResource(R.string.weather_wind),
             value = wind?.first,
             unit = wind?.second,
-            supporting = stringResource(R.string.weather_gusts, gusts ?: missing()),
-            spoken = stringResource(R.string.weather_spoken_wind, details.wind.spoken(), details.gusts.spoken()),
+            supporting = if (wind == null && gusts == null) null else stringResource(R.string.weather_gusts, gusts ?: missing()),
+            spoken =
+                if (wind == null && gusts == null) {
+                    stringResource(R.string.weather_spoken_wind_missing)
+                } else {
+                    stringResource(R.string.weather_spoken_wind, details.wind.spoken(), details.gusts.spoken())
+                },
             icon = R.drawable.weather_ic_wind,
         ),
         Tile(
@@ -132,7 +138,7 @@ internal fun AttributionLink(
     attribution: AttributionUi,
     modifier: Modifier = Modifier,
 ) {
-    val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
     val host = attribution.displayHost()
     val text = stringResource(R.string.weather_attribution, host) + " ↗"
     val action = stringResource(R.string.weather_attribution_action, host)
@@ -142,7 +148,7 @@ internal fun AttributionLink(
             modifier
                 .heightIn(min = SkwirlTheme.sizes.minTouchTarget)
                 .skwirlFocusRing(primary)
-                .clickable(role = Role.Button, onClickLabel = action) { uriHandler.openUri(attribution.url) }
+                .clickable(role = Role.Button, onClickLabel = action) { context.openInBrowser(attribution.url) }
                 .semantics { contentDescription = text.removeSuffix(" ↗") }
                 .padding(horizontal = SkwirlTheme.spacing.space1),
         verticalAlignment = Alignment.CenterVertically,

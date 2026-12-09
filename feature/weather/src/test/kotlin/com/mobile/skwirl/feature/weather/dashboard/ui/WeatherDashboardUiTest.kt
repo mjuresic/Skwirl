@@ -1,5 +1,6 @@
 package com.mobile.skwirl.feature.weather.dashboard.ui
 
+import android.app.Application
 import android.graphics.Rect
 import android.view.View
 import androidx.compose.runtime.CompositionLocalProvider
@@ -35,6 +36,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.feature.weather.dashboard.BannerKind
 import com.mobile.skwirl.feature.weather.dashboard.WeatherUiState
@@ -44,6 +46,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
 private val isHeading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
 private val isPoliteLiveRegion = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
@@ -100,6 +103,32 @@ class WeatherDashboardUiTest {
         show(DashboardSamples.content)
 
         listOf("Next 24 hours", "7 days", "Details").forEach { rule.onNodeWithText(it).assert(isHeading) }
+    }
+
+    @Test
+    fun shortForecastUsesTheSingularDayHeading() {
+        val content = DashboardSamples.content
+        show(content.copy(daily = content.daily.copy(days = content.daily.days.take(1))))
+
+        rule.onNodeWithText("1 day").assert(isHeading)
+        rule.onNodeWithText("7 days").assertDoesNotExist()
+    }
+
+    @Test
+    fun missingWindAndGustsAreOneUnavailableReading() {
+        show(DashboardSamples.expiredCoverage)
+
+        node("Wind not available.").assertExists()
+        rule.onNodeWithText("Gusts", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("6 days").assert(isHeading)
+    }
+
+    @Test
+    fun attributionCanBeTappedWithoutAnInstalledBrowser() {
+        shadowOf(ApplicationProvider.getApplicationContext<Application>()).checkActivities(true)
+        show(DashboardSamples.content)
+
+        node("Weather data by Open-Meteo.com").performScrollTo().performClick()
     }
 
     @Test

@@ -49,7 +49,7 @@ import com.mobile.skwirl.feature.weather.dashboard.TemperatureUi
 import kotlin.math.abs
 
 /**
- * "7 days": one row per local date with icon, precipitation, low, the range bar on the week's shared scale and high.
+ * Daily forecast: one row per local date with icon, precipitation, low, the range bar on the week's shared scale and high.
  * Each row is one TalkBack node with the values in words; the bar and icons are decorative. The bars grow from their
  * low end the first time the section is seen for a place (MOTION.md §7), drawn only, and are full under reduced motion.
  */
@@ -64,7 +64,14 @@ internal fun DailySection(
     BoxWithConstraints(modifier = modifier.fillMaxWidth().onVisibilityChanged(minFractionVisible = 0f) { reveal.visible = it }) {
         val layout = dayRowLayout(maxWidth, LocalDensity.current.fontScale, SkwirlTheme.sizes.rangeMinWidth, SkwirlTheme.sizes.iconControl)
         Column {
-            SectionHeader(title = stringResource(R.string.weather_daily_title))
+            val days = daily.days.size
+            val title =
+                if (days == 0) {
+                    stringResource(R.string.weather_daily_empty_title)
+                } else {
+                    pluralStringResource(R.plurals.weather_daily_title, days, days)
+                }
+            SectionHeader(title = title)
             Spacer(Modifier.height(DashboardDimens.HeaderGap - SkwirlTheme.spacing.space2))
             if (daily.days.isEmpty()) {
                 Text(
