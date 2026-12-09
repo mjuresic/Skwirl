@@ -3,6 +3,7 @@ package com.mobile.skwirl.feature.weather
 import android.os.LocaleList
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -23,6 +24,13 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.mobile.skwirl.core.designsystem.component.AtmosphereBackground
+import com.mobile.skwirl.core.designsystem.component.WEATHER_SCENE_MILLIS
+import com.mobile.skwirl.core.designsystem.component.WeatherScene
+import com.mobile.skwirl.core.designsystem.component.WeatherSceneFrame
+import com.mobile.skwirl.core.designsystem.component.WeatherSceneSpec
+import com.mobile.skwirl.core.designsystem.theme.Atmosphere
+import com.mobile.skwirl.core.designsystem.theme.Daypart
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.feature.weather.dashboard.DashboardStateReducer
 import com.mobile.skwirl.feature.weather.dashboard.Retrieved
@@ -62,6 +70,8 @@ import java.util.TimeZone
 
 private val SettingsSample =
     SettingsUiState(DiagnosticsSetting.Choice(false), hasRecentSearches = true, hasForecasts = false)
+
+private const val SCENE_MIDPOINT = WEATHER_SCENE_MILLIS / 2_000f
 
 private val NoSettingsActions = SettingsActions({}, {}, {}, {}, {}, {}, {})
 
@@ -104,6 +114,42 @@ class WeatherScreenshotTest {
             )
         capture(states.keys, setOf("dashboard-content", "dashboard-welcome")) { name, width ->
             WeatherDashboard(states.getValue(name), {}, {}, {}, width = widthClass(width, 600.dp, 840.dp), menu = HomeMenu({}))
+        }
+    }
+
+    /**
+     * Every weather scene frozen at its midpoint over the atmosphere it plays on, light and dark. The app plays a scene
+     * once for under 5 s (and never under reduced motion, which the other fixtures use), so this is where it is seen.
+     */
+    @Test
+    @Config(qualifiers = "en-rUS-w800dp-h560dp-mdpi")
+    fun weatherScenes() {
+        val tiles =
+            listOf(
+                Triple(WeatherScene.SUN, Atmosphere.CLEAR, Daypart.DAY),
+                Triple(WeatherScene.STARS, Atmosphere.CLEAR, Daypart.NIGHT),
+                Triple(WeatherScene.CLOUDS, Atmosphere.CLOUDY, Daypart.DAY),
+                Triple(WeatherScene.RAIN, Atmosphere.RAIN, Daypart.DAY),
+                Triple(WeatherScene.STORM, Atmosphere.THUNDERSTORM, Daypart.NIGHT),
+                Triple(WeatherScene.SNOW, Atmosphere.SNOW, Daypart.DAY),
+                Triple(WeatherScene.WIND, Atmosphere.PARTLY_CLOUDY, Daypart.DAY),
+            )
+        var dark by mutableStateOf(false)
+        rule.setContent {
+            SkwirlTheme(darkTheme = dark, reduceMotion = true) {
+                FlowRow(Modifier.size(800.dp, 520.dp).testTag("frame")) {
+                    tiles.forEach { (scene, atmosphere, daypart) ->
+                        AtmosphereBackground(atmosphere, daypart, Modifier.size(200.dp, 260.dp)) {
+                            WeatherSceneFrame(WeatherSceneSpec(scene), timeSeconds = { SCENE_MIDPOINT }, Modifier.fillMaxSize())
+                        }
+                    }
+                }
+            }
+        }
+        for (theme in listOf("light", "dark")) {
+            dark = theme == "dark"
+            rule.waitForIdle()
+            rule.onNodeWithTag("frame").captureRoboImage(File(directory, "weather-scenes-$theme.png"))
         }
     }
 

@@ -44,7 +44,7 @@ internal fun mascotPoseFor(
     daypart: Daypart,
 ): MascotPose = weather.precipitationPose() ?: weather.dryPose(day = daypart == Daypart.DAY)
 
-/** What the mascot reacts to: current conditions, temperatures in °C and wind speeds in km/h. Null when unknown. */
+/** What the mascot and the sky scene react to: current conditions, temperatures in °C and wind speeds in km/h. Null when unknown. */
 internal data class MascotWeather(
     val condition: WeatherCondition?,
     val temperatureCelsius: Double? = null,
@@ -52,6 +52,10 @@ internal data class MascotWeather(
     val windKmh: Double? = null,
     val gustKmh: Double? = null,
 )
+
+/** Gusts ≥ 50 km/h or mean wind ≥ 30 km/h; unknown speeds count as calm. Shared with the sky scene. */
+internal val MascotWeather.isWindy: Boolean
+    get() = (gustKmh ?: 0.0) >= MASCOT_WINDY_GUST_KMH || (windKmh ?: 0.0) >= MASCOT_WINDY_WIND_KMH
 
 /** Rules 1–3; null without precipitation. */
 private fun MascotWeather.precipitationPose(): MascotPose? {
@@ -70,9 +74,8 @@ private fun MascotWeather.dryPose(day: Boolean): MascotPose {
     val category = condition?.category
     // NaN compares false either way, so an unknown felt temperature matches neither hot nor cold.
     val felt = feelsLikeCelsius ?: temperatureCelsius ?: Double.NaN
-    val windy = (gustKmh ?: 0.0) >= MASCOT_WINDY_GUST_KMH || (windKmh ?: 0.0) >= MASCOT_WINDY_WIND_KMH
     return when {
-        windy -> MascotPose.WINDY
+        isWindy -> MascotPose.WINDY
         day && felt >= MASCOT_HOT_CELSIUS -> MascotPose.HOT
         felt <= MASCOT_COLD_CELSIUS -> MascotPose.COLD
         day && category in SUNLIT -> MascotPose.SUNNY
@@ -82,17 +85,18 @@ private fun MascotWeather.dryPose(day: Boolean): MascotPose {
 }
 
 /** The pose for a forecast on screen: current conditions, wind and gusts, and whether it is day at the place. */
-internal fun WeatherUiState.Content.mascotPose(daypart: Daypart): MascotPose {
+internal fun WeatherUiState.Content.mascotPose(daypart: Daypart): MascotPose = mascotPoseFor(nowWeather(), daypart)
+
+/** Current conditions, wind and gusts of a forecast on screen, as the mascot and the sky scene read them. */
+internal fun WeatherUiState.Content.nowWeather(): MascotWeather {
     val now = hero.conditions
-    val weather =
-        MascotWeather(
-            condition = now?.condition,
-            temperatureCelsius = now?.temperature?.celsius,
-            feelsLikeCelsius = now?.feelsLike?.celsius,
-            windKmh = details.wind?.kilometresPerHour,
-            gustKmh = details.gusts?.kilometresPerHour,
-        )
-    return mascotPoseFor(weather, daypart)
+    return MascotWeather(
+        condition = now?.condition,
+        temperatureCelsius = now?.temperature?.celsius,
+        feelsLikeCelsius = now?.feelsLike?.celsius,
+        windKmh = details.wind?.kilometresPerHour,
+        gustKmh = details.gusts?.kilometresPerHour,
+    )
 }
 
 /** The mascot's one-line remark for [pose]: warm, short, and useful on its own (it is read by TalkBack). */

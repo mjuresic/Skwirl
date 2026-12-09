@@ -23,7 +23,7 @@ Rules for every item below:
 
 - Values never count up, interpolate or pass through numbers the forecast does not contain.
 - Nothing loops except functional progress indicators. Nothing flashes or blinks.
-- Text stays on solid surfaces. Nothing animated sits behind text.
+- Text stays on solid surfaces. Nothing animated sits behind text, except the brief V-001 weather scene (§11).
 - Content, focus and TalkBack nodes are available from the first frame; motion never gates input.
 - No motion carries information that is not also written.
 
@@ -236,3 +236,38 @@ Apache-2.0). Compatibility with the current Compose BOM and APK size impact are 
 
 **Rule (all `AnimatedContent`):** under reduced motion pass `sizeTransform = null` — zero-duration tokens alone do not stop
 the default spring size animation.
+
+## 11. Weather scene (V-001, built)
+
+The owner brief for V-001 asked for weather animation on the dashboard, so the deferred sky motion of §1 and X-004 is
+now built, in a different form. It is a full-bleed layer over the atmosphere and under the hero, not a sky window.
+
+- **Code:** `WeatherSceneLayer`, `WeatherSceneFrame` and `WeatherSceneSpec` in `core/designsystem/.../component/WeatherScene.kt`.
+  The painters are in `WeatherSceneSky.kt` (sun, stars, clouds, wind) and `WeatherSceneWet.kt` (rain, storm, snow).
+  The feature-side choice is `weatherSceneFor` in `feature/weather/.../dashboard/WeatherSceneSelector.kt`.
+- **Scenes:**
+  - Thunderstorm → storm: full rain and two short, soft flickers. A flicker is white at ≤ 22 % alpha, so there is no
+    flash hazard.
+  - Drizzle, rain, showers and freezing precipitation → rain, with density from the WMO intensity.
+  - Snow and snow showers → snow, with density from the WMO intensity.
+  - Windy (the same thresholds as the mascot) → wind streaks and acorn-coloured leaves, faster with stronger gusts.
+  - Clear or partly cloudy by day → turning sun rays around the atmosphere glow.
+  - Clear at night → twinkling stars.
+  - Partly cloudy at night, overcast and fog → drifting clouds.
+  - Unknown or no data → nothing.
+- **Timing:** one play of 4.8 s, so no pause control is needed under WCAG 2.2.2. The envelope fades in over 0.6 s and
+  out over 1.4 s, and at the end nothing is drawn and no frames are requested.
+- **What replays it:** a new place or a different scene. Refreshes, rotation and process recreation do not, because the
+  played key is saved with `rememberSaveable`.
+- **Interruptions:** in the background it pauses with the frame clock. If the layer leaves the screen, the scene ends and
+  does not resume. Under reduced motion it is never drawn.
+- **Cost:** particles are fixed `FloatArray`s seeded per scene, with at most 120 used. All drawing happens in one
+  `drawWithCache`/`onDrawBehind`, and the time is read only there. There is no allocation per frame (one cached leaf
+  `Path`), no recomposition, and no blur, `RenderEffect`, offscreen layer or AGSL. The layer is clipped to its bounds.
+- **Legibility:** streaks use `heroOnVariant`, snow and stars use white with a faint `heroOnVariant` rim, and leaves use
+  `heroAccent`, all at reduced alpha.
+  - Known limit: for those seconds a particle can pass behind hero text and lower its local contrast. This is accepted
+    because the scene is short, decorative, absent under reduced motion, and no text sits on a particle for more than a
+    few frames. Contrast was not measured during motion.
+- **Fixtures:** `WeatherScreenshotTest.weatherScenes` freezes every scene at its midpoint over its atmosphere, in light
+  and dark (`weather-scenes-{light,dark}.png`). Tests: `WeatherSceneTest` and `WeatherSceneSelectorTest`.

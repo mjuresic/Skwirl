@@ -36,6 +36,8 @@ import com.mobile.skwirl.core.designsystem.component.MascotPose
 import com.mobile.skwirl.core.designsystem.component.MascotRemark
 import com.mobile.skwirl.core.designsystem.component.SKWIRL_MASCOT_ASPECT
 import com.mobile.skwirl.core.designsystem.component.SkwirlMascot
+import com.mobile.skwirl.core.designsystem.component.WeatherSceneLayer
+import com.mobile.skwirl.core.designsystem.component.WeatherSceneSpec
 import com.mobile.skwirl.core.designsystem.component.rememberSkwirlMascotEntrance
 import com.mobile.skwirl.core.designsystem.theme.Atmosphere
 import com.mobile.skwirl.core.designsystem.theme.Daypart
@@ -46,8 +48,12 @@ import com.mobile.skwirl.feature.weather.dashboard.HourUi
 import com.mobile.skwirl.feature.weather.dashboard.WeatherUiState
 import com.mobile.skwirl.feature.weather.dashboard.mascotLineRes
 import com.mobile.skwirl.feature.weather.dashboard.mascotPose
+import com.mobile.skwirl.feature.weather.dashboard.weatherScene
 
-/** The condition × day/night atmosphere; `unknown` for loading, error and empty states. Decorative. */
+/**
+ * The condition × day/night atmosphere (`unknown` for loading, error and empty states) with a brief weather scene on
+ * top. Decorative.
+ */
 @Composable
 internal fun DashboardSky(state: WeatherUiState) {
     val content = state as? WeatherUiState.Content
@@ -59,13 +65,24 @@ internal fun DashboardSky(state: WeatherUiState) {
                     .iconType(),
             )
         } ?: Atmosphere.UNKNOWN
+    val daypart = content?.heroDaypart() ?: Daypart.DAY
+    val place = placeOf(state)?.name
     AtmosphereBackground(
         atmosphere = atmosphere,
-        daypart = content?.heroDaypart() ?: Daypart.DAY,
-        arrivalKey = placeOf(state)?.name,
+        daypart = daypart,
+        arrivalKey = place,
         modifier = Modifier.fillMaxSize(),
-    ) {}
+    ) {
+        // Plays once per place and per scene change (not on every refresh), then the sky is still.
+        WeatherSceneLayer(
+            spec = content?.weatherScene(daypart) ?: WeatherSceneSpec.None,
+            playKey = place,
+            modifier = Modifier.fillMaxSize().testTag(WEATHER_SCENE_TAG),
+        )
+    }
 }
+
+internal const val WEATHER_SCENE_TAG = "weatherScene"
 
 /**
  * Banner and hero on the atmosphere, under the pinned app bar: only `hero*` colours and solid banners.

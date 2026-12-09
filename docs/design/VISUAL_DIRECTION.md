@@ -117,9 +117,9 @@ No all-caps labels, no letter-spaced eyebrow text.
   `heroOnVariant` (local time, provenance; ≥ 4.5), `heroAccent` = `primary` (degree glyph, focus rings; ≥ 3). Status
   banners sit on it as solid containers. **Nothing else** goes on the atmosphere: no chart, no range bar, no
   onSurfaceVariant text.
-- On place or condition change the atmosphere crossfades (`motionStandard`; instant with reduced motion). No parallax, no
-  animated weather, no particles. The only other P0 motion is the one-off glow settle (MOTION.md lead decision,
-  `motionSettle`), which stays within the verified colours.
+- On place or condition change the atmosphere crossfades (`motionStandard`; instant with reduced motion). No parallax.
+  Besides the one-off glow settle (MOTION.md lead decision, `motionSettle`), the only motion is the V-001 weather scene
+  (MOTION.md §11): one play of under 5 s per place or condition, then a still sky, never with reduced motion.
 
 ### 3.3 Surface layering (tone, not shadow or translucency)
 
@@ -335,7 +335,8 @@ Do:
 
 Don't:
 - [ ] No default Material card stack, no identical cards per section, no outlined boxes around sections.
-- [ ] No photo, blur, translucency, particles or animated sky. No text over a gradient other than `hero*` roles.
+- [ ] No photo, blur or translucency. No looping or lasting sky motion; the V-001 weather scene plays once for under 5 s
+  and never with reduced motion. No text over a gradient other than `hero*` roles.
 - [ ] No chart, range bar or `onSurfaceVariant` text on the atmosphere.
 - [ ] No all-caps eyebrow labels, no ellipsised values, no system Roboto anywhere on the dashboard.
 - [ ] No colour-only meaning: H/L in words, precipitation in numbers, the now marker labelled "Now".
@@ -365,4 +366,7 @@ action sits on the title row from a 360 dp window (stacked at large font); a bus
 **V-001 amendments (2026-12-09, owner brief "Autonomous Visual Engineering & Delivery"):** the owner approved the
 official mascot sheets and asked for it on the dashboard and states, which supersedes "squirrel ≤ 64 dp, empty/error
 only". The hero mascot is 140 dp (compact) or 184 dp (wider), weather-aware, and has a localized remark bubble (solid
-`sheet` fill, `onSurface` text, so the bubble does not break the "only `hero*` on the atmosphere" rule).
+`sheet` fill, `onSurface` text, so the bubble does not break the "only `hero*` on the atmosphere" rule). The owner also
+asked for weather animation (rain, snow, wind and leaves, clouds, sun), which supersedes "no particles or animated sky"
+and pulls the X-004 sky motion into V-001 as native Canvas, with no dependency. To keep the hero legible it plays once,
+for under 5 s, and is drawn in `heroOnVariant`, white and `heroAccent` at reduced alpha (MOTION.md §11).
