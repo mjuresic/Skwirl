@@ -55,6 +55,7 @@ progress text.
 | B-7 | No API 33 system image / physical device | W-015 min-API run, Q-002 | install image; benchmarks marked pending |
 | B-8 | ~~agy writer permissions~~ resolved: owner added scoped allow rules; still no curl / out-of-cwd reads | — | inline data in briefs |
 | B-9 | ~~Android CLI update~~ done (1.1.17123800); telemetry still on unless `--no-metrics` is passed | — | always pass `--no-metrics` |
+| B-11 | Designated emulator's device-tool session `t3-c4dd40e21c5eb970e6dbed04` held by another session (2026-12-09 ~07:20Z); agents may not close it | hands-on TalkBack/visual audits (W-019, D-005/W-024 visual) | Gradle connected tests + honest untested list; owner closes the session or does a manual TalkBack pass |
 | B-10 | Programmatic quota only for agy (`agy usage --json`); Claude/Codex interactive (or T3 Usage view) | provider selection | manual selection by owner |
 
 ## Task status
