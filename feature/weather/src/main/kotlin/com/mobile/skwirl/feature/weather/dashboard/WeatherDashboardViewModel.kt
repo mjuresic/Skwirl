@@ -29,7 +29,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingCommand
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
@@ -41,7 +43,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -154,25 +155,8 @@ class WeatherDashboardViewModel
             attempt.value = null
         }
 
-        val uiState: StateFlow<WeatherUiState> =
-            selection
-                .flatMapLatest { selected ->
-                    when {
-                        selected == null -> flowOf(WeatherUiState.Loading(place = null))
-                        selected.place == null -> flowOf(WeatherUiState.NoPlace)
-                        else -> dashboard(selected)
-                    }
-                }.flowOn(presentationDispatcher)
-                .stateIn(
-                    scope = viewModelScope,
-                    started =
-                        whileSubscribedUntilCleared(storage.clears) {
-                            forgetShownForecast()
-                            // An outcome nobody has seen yet is about the forecast that is gone.
-                            outcomes.tryReceive()
-                        },
-                    initialValue = WeatherUiState.Loading(selection.value?.place?.toUi()),
-                )
+        private val dashboardState = MutableStateFlow(loadingState(selection.value))
+        val uiState: StateFlow<WeatherUiState> = dashboardState.asStateFlow()
 
         /**
          * Outcomes of refreshes, each delivered to one collector at most once, and not at all if another place was
@@ -188,6 +172,26 @@ class WeatherDashboardViewModel
                 .map { it.message }
 
         init {
+            val updates =
+                selection
+                    .flatMapLatest { selected ->
+                        if (selected?.place != null) dashboard(selected) else flowOf(loadingState(selected))
+                    }.flowOn(presentationDispatcher)
+            val sharing =
+                whileSubscribedUntilCleared(storage.clears) {
+                    forgetShownForecast()
+                    outcomes.tryReceive()
+                }
+            viewModelScope.launch {
+                sharing.command(dashboardState.subscriptionCount).collectLatest { command ->
+                    when (command) {
+                        SharingCommand.START -> updates.collect { dashboardState.value = it }
+                        SharingCommand.STOP -> Unit
+                        SharingCommand.STOP_AND_RESET_REPLAY_CACHE -> dashboardState.value = loadingState(selection.value)
+                    }
+                }
+            }
+
             val stored = persistedSelection
             if (stored != null) {
                 viewModelScope.launch {
@@ -437,9 +441,15 @@ class WeatherDashboardViewModel
         }
     }
 
+private fun loadingState(selected: Selection?): WeatherUiState =
+    when (selected) {
+        null -> WeatherUiState.Loading(place = null)
+        else -> selected.place?.let { WeatherUiState.Loading(it.toUi()) } ?: WeatherUiState.NoPlace
+    }
+
 /**
  * [SharingStarted.WhileSubscribed], except that a change of [clears] calls [onCleared], resets the retained state to its
- * initial value and stops the upstream. A collector, now or later, starts it again.
+ * loading state for the selected place and stops the upstream. A collector, now or later, starts it again.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 private fun whileSubscribedUntilCleared(

@@ -54,7 +54,7 @@ class WeatherDashboardClearedCacheTest {
             runCurrent()
 
             // What a returning screen renders first.
-            assertTrue(viewModel.uiState.value is WeatherUiState.Loading)
+            assertEquals(WeatherUiState.Loading(Zagreb.toUi()), viewModel.uiState.value)
             assertEquals(0, harness.repository.observers)
 
             observe(viewModel)
@@ -76,7 +76,7 @@ class WeatherDashboardClearedCacheTest {
             harness.storage.clear()
             runCurrent()
 
-            assertTrue(viewModel.uiState.value is WeatherUiState.Loading)
+            assertEquals(WeatherUiState.Loading(Zagreb.toUi()), viewModel.uiState.value)
             assertEquals(0, harness.repository.observers)
         }
 
