@@ -42,6 +42,18 @@ class CheckpointSamplerTest {
     }
 
     @Test
+    fun rejectsRoutesExceedingTheCheckpointBudget() {
+        val route = route(leg(0, 25_000.0 * CheckpointSampler.MAX_CHECKPOINTS, 100.0))
+        assertEquals(CheckpointError.TooManyCheckpoints, sampler.sample(route, zagreb).errorOrNull())
+    }
+
+    @Test
+    fun rejectsAnInterpolatedCheckpointWithNoRepresentableTimeAdvance() {
+        val route = route(leg(0, 100_000.0, Double.MIN_VALUE))
+        assertEquals(CheckpointError.NoProgress, sampler.sample(route, zagreb).errorOrNull())
+    }
+
+    @Test
     fun timeThenDistanceWinsAcrossUnequalSegments() {
         val leg =
             RouteLeg(
@@ -57,10 +69,12 @@ class CheckpointSamplerTest {
     @Test
     fun waypointAtThresholdAppliesDwellOnceAfterArrival() {
         val route = route(leg(0, 25_000.0, 900.0), leg(1, 1.0, 60.0), leg(2, 1.0, 60.0))
-        val stops = mapOf(0 to Duration.ofMinutes(10), 1 to Duration.ofMinutes(5))
+        val stops = mapOf(0 to Duration.ofMinutes(10), 1 to Duration.ZERO)
         val checkpoints = sampler.sample(route, zagreb, stops).getOrNull()!!
-        assertEquals(listOf(0L, 900L, 1560L, 1920L).map(start::plusSeconds), checkpoints.map { it.arrival })
-        assertEquals(listOf(0L, 1500L, 1860L, 1920L).map(start::plusSeconds), checkpoints.map { it.departure })
+        assertEquals(listOf(null, 0, 1, 2), checkpoints.map { it.completedLegIndex })
+        assertEquals("2026-03-29T03:20+02:00", checkpoints[1].localDeparture.toOffsetDateTime().toString())
+        assertEquals(listOf(0L, 900L, 1560L, 1620L).map(start::plusSeconds), checkpoints.map { it.arrival })
+        assertEquals(listOf(0L, 1500L, 1560L, 1620L).map(start::plusSeconds), checkpoints.map { it.departure })
     }
 
     @Test
@@ -87,9 +101,11 @@ class CheckpointSamplerTest {
             assertTrue(sampler.sample(route, zagreb, mapOf(0 to duration)).isSuccess)
         }
         for (duration in listOf(Duration.ofNanos(-1), max.plusNanos(1))) {
-            assertTrue(sampler.sample(route, zagreb, mapOf(0 to duration)).isFailure)
+            assertEquals(CheckpointError.InvalidStop(0), sampler.sample(route, zagreb, mapOf(0 to duration)).errorOrNull())
         }
-        for (index in listOf(-1, 1)) assertTrue(sampler.sample(route, zagreb, mapOf(index to Duration.ZERO)).isFailure)
+        for (index in listOf(-1, 1)) {
+            assertEquals(CheckpointError.InvalidStop(index), sampler.sample(route, zagreb, mapOf(index to Duration.ZERO)).errorOrNull())
+        }
     }
 
     @Test
@@ -124,6 +140,10 @@ class CheckpointSamplerTest {
             assertEquals(checkpoints, sampler.sample(route, zagreb).getOrNull())
             assertEquals(route.vertices.first(), checkpoints.first().position)
             assertEquals(route.vertices.last(), checkpoints.last().position)
+            assertEquals(
+                route.legEndIndices.map(route.vertices::get),
+                checkpoints.filter { it.completedLegIndex != null }.map { it.position },
+            )
             checkpoints.zipWithNext().forEach { (a, b) ->
                 val distance = b.position.distanceMeters - a.position.distanceMeters
                 assertTrue(distance > 0.0 && distance <= 25_000.000001)
