@@ -31,6 +31,8 @@ it clicks the button to close setup, then force-stops the app before the first n
 The app starts on Zagreb. Both fixture cities are saved, so the place selector can switch to Split
 from the saved-places sheet and return to the cached dashboard. The search screen is outside the
 profile journey. Offline query entry and fallback behavior remain unverified by these runs.
+Run the benchmark target with English as its effective app language. The UI Automator selectors
+match English screen text and content descriptions.
 
 ## Generate and verify profiles
 

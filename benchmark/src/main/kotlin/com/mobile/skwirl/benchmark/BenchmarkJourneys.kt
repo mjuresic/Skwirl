@@ -81,7 +81,8 @@ internal class BenchmarkJourneys(
     ): UiObject2 {
         find(By.desc("$from, change place")).click()
         val selector = savedPlaceSelector(city)
-        find(selector)
+        // The selector is already package-scoped; find() would add a second package filter and throw.
+        checkNotNull(device.wait(Until.findObject(selector), SELECTOR_TIMEOUT_MS)) { "Timed out waiting for $selector" }
         device.waitForIdle()
         return checkNotNull(device.findObjects(selector).singleOrNull()) {
             "Expected one saved-place row for the benchmark fixture city $city"
