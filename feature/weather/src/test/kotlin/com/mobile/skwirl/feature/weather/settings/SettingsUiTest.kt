@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -27,6 +28,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
@@ -186,9 +188,14 @@ class SettingsUiTest {
         rule.onNodeWithText("Couldn’t save your choice.").assertExists()
         rule.onNodeWithText("Couldn’t clear recent searches.").assertExists()
         rule.onNodeWithText("Couldn’t clear the cache.").assertExists()
-        rule.onNodeWithContentDescription("Retry saving your choice").performScrollTo().performClick()
-        rule.onNodeWithContentDescription("Retry clearing recent searches").performScrollTo().performClick()
-        rule.onNodeWithContentDescription("Retry clearing the cache").performScrollTo().performClick()
+        listOf("Retry saving your choice", "Retry clearing recent searches", "Retry clearing the cache").forEach { label ->
+            rule
+                .onNodeWithContentDescription(label)
+                .performScrollTo()
+                .assertHasClickAction()
+                .assert(role(Role.Button))
+                .performSemanticsAction(SemanticsActions.OnClick)
+        }
 
         rule.onAllNodesWithText("Retry").assertCountEquals(0)
         assertEquals(SettingsAction.entries.map { "retry $it" }, events)

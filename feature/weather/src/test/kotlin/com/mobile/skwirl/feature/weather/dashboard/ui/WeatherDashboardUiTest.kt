@@ -1,6 +1,5 @@
 package com.mobile.skwirl.feature.weather.dashboard.ui
 
-import android.app.Application
 import android.graphics.Rect
 import android.view.View
 import androidx.compose.runtime.CompositionLocalProvider
@@ -12,6 +11,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -19,6 +20,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
@@ -38,7 +40,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.test.core.app.ApplicationProvider
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.feature.weather.dashboard.BannerKind
 import com.mobile.skwirl.feature.weather.dashboard.WeatherUiState
@@ -48,7 +49,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 
 private val isHeading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
 private val isPoliteLiveRegion = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
@@ -126,24 +126,22 @@ class WeatherDashboardUiTest {
     }
 
     @Test
-    fun attributionCanBeTappedWithoutAnInstalledBrowser() {
-        shadowOf(ApplicationProvider.getApplicationContext<Application>()).checkActivities(true)
+    fun attributionExposesOneLabelAndALabelledClickAction() {
         show(DashboardSamples.content)
 
         val label = "Weather data by Open-Meteo.com"
-        val attribution = rule.onNodeWithText(label).performScrollTo()
+        val attribution = rule.onNodeWithText(label).performScrollTo().assertHasClickAction()
         val config = attribution.fetchSemanticsNode().config
 
         assertEquals(null, config.getOrNull(SemanticsProperties.ContentDescription))
-        assertEquals(null, config.getOrNull(SemanticsProperties.Role))
+        attribution.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        assertEquals("Open Open-Meteo.com website", config[SemanticsActions.OnClick].label)
         val text = config[SemanticsProperties.Text].single()
         assertEquals(label, text.text)
         val link = text.getLinkAnnotations(0, text.length).single()
         assertEquals(0, link.start)
         assertEquals(text.length, link.end)
         assertEquals("https://open-meteo.com/", (link.item as LinkAnnotation.Url).url)
-
-        attribution.performClick()
     }
 
     @Test

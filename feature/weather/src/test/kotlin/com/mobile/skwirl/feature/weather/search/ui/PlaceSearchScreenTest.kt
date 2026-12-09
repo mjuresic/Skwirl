@@ -7,6 +7,7 @@ import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -222,9 +224,10 @@ class PlaceSearchScreenTest {
         rule
             .onNodeWithContentDescription("Retry search")
             .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Text))
-            .assert(hasClickAction())
+            .assertHasClickAction()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
             .assertMinTouchTarget()
-            .performClick()
+            .performSemanticsAction(SemanticsActions.OnClick)
         rule.settle(presentation)
 
         row(KRK_TOWN).assertExists()
@@ -287,13 +290,18 @@ class PlaceSearchScreenTest {
         // One spoken label per row: the visible name and region are not merged in a second time.
         row(SPLIT).assertExists().assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Text))
         val clear = rule.onNodeWithContentDescription("Clear recent searches")
-        clear.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Text)).assertMinTouchTarget().performClick()
+        clear
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Text))
+            .assertHasClickAction()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .assertMinTouchTarget()
+            .performSemanticsAction(SemanticsActions.OnClick)
         rule.onNode(hasText("Clear recent searches?") and hasAnyAncestor(isDialog())).assertExists()
         rule.onNode(hasText("Cancel") and hasAnyAncestor(isDialog())).performClick()
         rule.waitForIdle()
         row(SPLIT).assertExists()
 
-        clear.performClick()
+        clear.performSemanticsAction(SemanticsActions.OnClick)
         rule.onNode(hasText("Clear") and hasAnyAncestor(isDialog())).performClick()
         rule.settle(presentation)
 

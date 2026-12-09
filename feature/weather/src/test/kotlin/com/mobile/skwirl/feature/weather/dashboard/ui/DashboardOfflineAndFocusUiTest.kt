@@ -349,7 +349,10 @@ class DashboardOfflineAndFocusUiTest {
             }
         }
 
-        rule.onNodeWithText("Weather data by Open-Meteo.com").performScrollTo().performClick()
+        rule
+            .onNodeWithText("Weather data by Open-Meteo.com")
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.OnClick)
         rule.onNodeWithText("No app can open this link").assertExists()
     }
 

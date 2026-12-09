@@ -17,7 +17,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.buildAnnotatedString
@@ -158,8 +161,14 @@ internal fun AttributionLink(
                 .heightIn(min = SkwirlTheme.sizes.minTouchTarget)
                 .skwirlFocusRing(primary)
                 .clickable(onClickLabel = action, onClick = open)
-                .clearAndSetSemantics { text = link }
-                .padding(horizontal = SkwirlTheme.spacing.space1),
+                .clearAndSetSemantics {
+                    text = link
+                    role = Role.Button
+                    onClick(label = action) {
+                        open()
+                        true
+                    }
+                }.padding(horizontal = SkwirlTheme.spacing.space1),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text = "$label ↗", style = SkwirlTheme.typography.bodySmall, color = primary)

@@ -1,7 +1,11 @@
 package com.mobile.skwirl.feature.weather.dashboard.ui
 
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
@@ -28,6 +32,7 @@ import com.mobile.skwirl.feature.weather.places.SavedPlacesUi
 import com.mobile.skwirl.feature.weather.rememberPlacesHostState
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -88,6 +93,31 @@ class DashboardMenuTest {
         assertSavedPlacesReturnsFocus(selector) {
             rule.onNodeWithContentDescription(selector).performSemanticsAction(SemanticsActions.OnClick)
         }
+    }
+
+    @Test
+    fun overflowSheetReturnDoesNotSurviveNavigationAwayFromDashboard() {
+        var dashboardVisible by mutableStateOf(true)
+        var sheetOpen by mutableStateOf(false)
+        lateinit var overflow: SearchOpener
+        val menu = HomeMenu(onSettings = {}, onSavedPlaces = { sheetOpen = true })
+        rule.setContent {
+            val holder = rememberSaveableStateHolder()
+            if (dashboardVisible) {
+                holder.SaveableStateProvider("dashboard") {
+                    overflow = checkNotNull(rememberTopBarMenu(menu, savedPlacesOpen = sheetOpen)).opener
+                }
+            }
+        }
+
+        rule.runOnIdle {
+            overflow.openSheet(checkNotNull(menu.onSavedPlaces))
+            assertTrue(overflow.isReturning)
+            sheetOpen = false
+            dashboardVisible = false
+        }
+        rule.runOnIdle { dashboardVisible = true }
+        rule.runOnIdle { assertFalse(overflow.isReturning) }
     }
 
     @OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)

@@ -99,7 +99,7 @@ Automated checks complement — and **never replace** — manual screen-reader v
 
 ### W-019 · 2026-12-09
 
-Source baseline `0c3b19a96c219e449ab044533f6f9a51fcc41d23`. Main at review time was `1a55d0ccf17dc095d71d150ecf135524186c30ca`, which adds the device blocker note. No new build was produced for this pass.
+Source baseline `0c3b19a96c219e449ab044533f6f9a51fcc41d23`. Main at review time was `1a55d0ccf17dc095d71d150ecf135524186c30ca`, which adds the device blocker note. The lead’s validation of the initial W-019 branch is recorded below.
 
 | Existing evidence | Coverage |
 |---|---|
@@ -107,7 +107,7 @@ Source baseline `0c3b19a96c219e449ab044533f6f9a51fcc41d23`. Main at review time 
 | Robolectric Compose semantics | Dashboard, Search, Saved places, Settings, and Welcome have fixture coverage for labels, headings, grouped rows, toggle states, live regions, or touch bounds. Saved places tests also exercise move/remove custom actions. |
 | 200% font and dark goldens | W-016 and W-018 record baseline verification for Weather states, Search, Saved places, location flows and Settings. Fixtures use reduced motion. |
 | Keyboard tests | Search exercises keyboard-only interaction. Dashboard tests exercise focus across Search and refresh. Saved places tests cover focus after row actions. Earlier shell D-pad checks are recorded in W-007. |
-| W-019 validation | New Compose regressions cover sheet focus return, attribution semantics and labelled actions. `qualityCheck`, including JVM regressions and golden verification, and `connectedDebugAndroidTest` were not run in this worker sandbox. |
+| W-019 validation | Lead results for the initial W-019 branch: `qualityCheck assembleDebug` and androidTest compilation exited 0. No goldens changed. Connected API 37 results: feature 29/29, app 11/13. A held UiAutomation session blocked `locationPermissionDenied` (B-11). Gradle checks for the round 1 repair were not run in the worker sandbox. |
 
 | Screen | Checklist observations from source |
 |---|---|
@@ -119,14 +119,14 @@ Source baseline `0c3b19a96c219e449ab044533f6f9a51fcc41d23`. Main at review time 
 
 | ID | Screen / Component | Issue | Guideline | Evidence | Severity | Status |
 |---|---|---|---|---|---|---|
-| W-019-1 | Dashboard → Saved places | The overflow bypassed keyboard focus restoration. The selector's search return hook also lacked a sheet close trigger. | WCAG 2.4.3 Focus Order | Both entry points now wait for the sheet to close and the dashboard window to regain focus. Compose regressions cover dismissing the modal with its Close control. | Moderate | Fixed in code. Device keyboard and AT focus verification pending. |
-| W-019-2 | Dashboard attribution | The merged node had both the displayed attribution text and its content description, and exposed a button role. | WCAG 4.1.2 Name, Role, Value | One annotated semantics label exposes the link to Android accessibility. The row preserves its 48 dp target and browser error path. Compose assertions check the single label and link span. | Moderate | Fixed in code. Verify spoken output and activation with TalkBack. |
+| W-019-1 | Dashboard → Saved places | The overflow bypassed keyboard focus restoration. The selector's search return hook also lacked a sheet close trigger. | WCAG 2.4.3 Focus Order | Both entry points now wait for the sheet to close and the dashboard window to regain focus. Compose regressions cover both Close paths and check that the overflow’s pending sheet focus is discarded when navigating away from Dashboard. | Moderate | Fixed in code. Device keyboard and AT focus verification pending. |
+| W-019-2 | Dashboard attribution | The merged node repeated the attribution label. Clearing duplicate semantics also removed the click action needed by Switch Access. | WCAG 4.1.2 Name, Role, Value | The row exposes one annotated label, a button role and a labelled semantic click action. Compose regressions check the link span and exercise the browser error path through that action. | Moderate | Switch Access path fixed in code. TalkBack and Switch Access activation remain device-unverified. |
 | W-019-3 | Search and Settings | Search Retry, Clear recent searches and Settings inline Retry exposed descriptive labels alongside generic child text. | WCAG 4.1.2 Name, Role, Value | Compose regressions check that the descriptive labels remain operable and the generic text is absent from the merged node. | Minor | Fixed in code. |
 | W-019-4 | Settings data source links | Multiline link rows expose a button role. | WCAG 4.1.2 Name, Role, Value | Settings has distinct title and URL lines and tests for the full spoken label. | Minor | Deferred. Changing the shared row needs a layout and AT pass for the displayed title, URL, and single action. |
 | W-019-5 | Shared banner and error actions | Descriptive content descriptions can coexist with visible action labels where callers set both. | WCAG 4.1.2 Name, Role, Value | `SkwirlAction.actionSemantics` serves shared banner and error controls with different label and state combinations. | Minor | Deferred. Audit callers and verify refresh, disabled and large-text layouts together. |
 | W-019-6 | All P0 screens | Traversal, announcements, focus, contrast and clipping across the real device matrix still need verification. | SPEC §2.5 | Designated API 37 emulator device session is held by another session (B-11). | Release gate | Deferred until the human device pass. |
 
-No goldens are expected to change from these semantics and focus edits. Golden verification is pending.
+Round 1 changed no goldens. Golden verification for the repair is pending.
 
 ## 6. Untested Assistive Technology
 
@@ -134,6 +134,7 @@ The designated API 37 emulator's device session was unavailable to agents. TalkB
 
 - TalkBack on API 37 and API 33, including focus after closing Saved places and a single announcement for the attribution link.
 - Switch Access and external switches.
+- TalkBack and Switch Access activation of the attribution link and the `buttonLabel` controls (Search Clear recent searches, Search Retry and Settings inline Retry).
 - Voice Access.
 - Accessibility Scanner on-device.
 - Physical keyboard / D-pad on device, including close button, Back and scrim dismissal from both Saved places openers.

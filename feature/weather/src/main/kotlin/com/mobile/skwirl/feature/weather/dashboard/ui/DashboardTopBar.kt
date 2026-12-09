@@ -200,7 +200,7 @@ private fun MoreMenu(
                     text = { Text(stringResource(R.string.weather_menu_saved_places)) },
                     onClick = {
                         open = false
-                        menu.opener.openWith(openPlaces)
+                        menu.opener.openSheet(openPlaces)
                     },
                 )
             }

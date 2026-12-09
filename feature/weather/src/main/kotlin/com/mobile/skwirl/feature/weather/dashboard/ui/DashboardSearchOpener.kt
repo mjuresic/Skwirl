@@ -28,19 +28,27 @@ import kotlinx.coroutines.flow.first
 internal class SearchOpener(
     private val action: () -> Unit,
     private val returning: MutableState<Boolean>,
+    private val sheetReturning: MutableState<Boolean>,
     private val returnBlocked: State<Boolean>,
 ) {
     val canReturn: Boolean get() = !returnBlocked.value
-    val isReturning: Boolean get() = returning.value
-    val open: () -> Unit = { openWith(action) }
-
-    fun openWith(action: () -> Unit) {
+    val isReturning: Boolean get() = returning.value || sheetReturning.value
+    val open: () -> Unit = {
         returning.value = true
         action()
     }
 
+    fun openSheet(action: () -> Unit) {
+        sheetReturning.value = true
+        action()
+    }
+
     /** True once after the destination closes; the opener that sees it takes the focus. */
-    fun consumeReturn(): Boolean = returning.value.also { returning.value = false }
+    fun consumeReturn(): Boolean =
+        isReturning.also {
+            returning.value = false
+            sheetReturning.value = false
+        }
 }
 
 @Composable
@@ -49,12 +57,16 @@ internal fun rememberSearchOpener(
     returnBlocked: Boolean = false,
 ): SearchOpener {
     val returning = rememberSaveable { mutableStateOf(false) }
+    // A sheet opened from overflow only returns focus on this dashboard visit. Search launched from the sheet
+    // can remove the dashboard from composition, so the sheet's pending focus must not be restored on navigation back.
+    val sheetReturning = remember { mutableStateOf(false) }
     val currentOnSearch by rememberUpdatedState(onSearch)
     val blocked = rememberUpdatedState(returnBlocked)
     return remember(returning) {
         SearchOpener(
             action = { currentOnSearch() },
             returning = returning,
+            sheetReturning = sheetReturning,
             returnBlocked = blocked,
         )
     }
