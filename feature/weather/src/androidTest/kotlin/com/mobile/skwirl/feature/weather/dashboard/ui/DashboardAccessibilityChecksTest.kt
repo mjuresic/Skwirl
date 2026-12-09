@@ -43,6 +43,12 @@ class DashboardAccessibilityChecksTest {
     }
 
     @Test
+    fun welcomePassesInLightTheme() = check(DashboardSamples.empty)
+
+    @Test
+    fun welcomePassesInDarkTheme() = check(DashboardSamples.empty, darkTheme = true)
+
+    @Test
     fun contentPassesInLightTheme() = check(DashboardSamples.content)
 
     @Test

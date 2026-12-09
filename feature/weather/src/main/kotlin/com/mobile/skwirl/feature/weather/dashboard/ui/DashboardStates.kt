@@ -33,6 +33,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import com.mobile.skwirl.core.designsystem.component.ErrorRetry
+import com.mobile.skwirl.core.designsystem.component.SkwirlMascot
+import com.mobile.skwirl.core.designsystem.component.rememberSkwirlMascotEntrance
 import com.mobile.skwirl.core.designsystem.component.skwirlFocusRing
 import com.mobile.skwirl.core.designsystem.icon.SkwirlIcons
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
@@ -150,10 +152,12 @@ internal fun WeatherError.messageRes(): Int =
 @Composable
 internal fun WelcomeBlock(
     onSearch: () -> Unit,
+    showMascot: Boolean,
     modifier: Modifier = Modifier,
     searchFocus: FocusRequester = remember { FocusRequester() },
     location: @Composable () -> Unit = {},
 ) {
+    val mascotProgress = rememberSkwirlMascotEntrance(showMascot)
     Column(
         modifier =
             modifier
@@ -163,8 +167,13 @@ internal fun WelcomeBlock(
                 .widthIn(max = SkwirlTheme.sizes.errorMaxWidth),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        StateIllustration(R.drawable.weather_ic_acorn)
-        Spacer(Modifier.height(SkwirlTheme.spacing.space4))
+        if (showMascot) {
+            SkwirlMascot(
+                size = SkwirlTheme.sizes.iconHero,
+                progress = mascotProgress,
+                modifier = Modifier.padding(bottom = SkwirlTheme.spacing.space4),
+            )
+        }
         Text(
             text = stringResource(R.string.weather_welcome_title),
             style = SkwirlTheme.typography.headlineSmall,
@@ -197,7 +206,7 @@ internal fun WelcomeBlock(
     }
 }
 
-/** A 48 dp outline glyph in a 96 dp `tile` circle, the interim illustration until the mascot exists (B-2). Decorative. */
+/** A decorative 48 dp outline glyph in a 96 dp `tile` circle for error and offline messages. */
 @Composable
 internal fun StateIllustration(
     icon: Int,

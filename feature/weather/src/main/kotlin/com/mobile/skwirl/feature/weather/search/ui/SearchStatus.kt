@@ -59,6 +59,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import com.mobile.skwirl.core.designsystem.component.SectionHeader
+import com.mobile.skwirl.core.designsystem.component.SkwirlMascot
 import com.mobile.skwirl.core.designsystem.component.skwirlFocusRing
 import com.mobile.skwirl.core.designsystem.icon.SkwirlIcons
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
@@ -79,12 +80,21 @@ internal const val SEARCH_STATUS_TAG = "searchStatus"
 /** Test tag of the idle offline notice line. */
 internal const val SEARCH_OFFLINE_LINE_TAG = "searchOfflineLine"
 
+internal fun LazyListScope.idleMessage(mascotProgress: (() -> Float)?) =
+    item(key = "idle", contentType = "message") {
+        SearchMessage(
+            title = stringResource(R.string.search_idle_title),
+            message = stringResource(R.string.search_idle_message),
+            mascotProgress = mascotProgress,
+        )
+    }
+
 /** A message in place of results: decorative illustration, title (a heading) and what to do. */
 @Immutable
 internal data class SearchMessageUi(
-    @param:DrawableRes val icon: Int,
     val title: String,
     val body: String,
+    @param:DrawableRes val icon: Int? = null,
 )
 
 /**
@@ -133,7 +143,6 @@ internal fun searchStatus(content: PlaceSearchContent): SearchStatus? =
                 settled = true,
                 message =
                     SearchMessageUi(
-                        icon = R.drawable.weather_ic_acorn,
                         title = stringResource(R.string.search_empty_title, content.query),
                         body = stringResource(R.string.search_empty_message),
                     ),
@@ -189,6 +198,7 @@ internal fun SearchStatusItem(
     status: SearchStatus,
     margin: Dp,
     modifier: Modifier = Modifier,
+    mascotProgress: (() -> Float)? = null,
 ) {
     val message = status.message
     Box(
@@ -203,7 +213,13 @@ internal fun SearchStatusItem(
                 },
     ) {
         if (message != null) {
-            SearchMessage(icon = message.icon, title = message.title, message = message.body, titleIsHeading = false)
+            SearchMessage(
+                title = message.title,
+                message = message.body,
+                icon = message.icon,
+                titleIsHeading = false,
+                mascotProgress = mascotProgress,
+            )
         } else {
             Text(
                 text = status.line.orEmpty(),
@@ -235,17 +251,17 @@ internal fun RetryButton(
 }
 
 /**
- * Idle, no match, offline and failure (SCREENS.md §2): the decorative illustration slot (an outline glyph in a `tile`
- * circle until the mascot exists, B-2), the title, and a plain-words message. Not a live region itself: the status
- * node around it announces the state once.
+ * Idle, no match, offline and failure (SCREENS.md §2): a decorative illustration, title and plain-words message.
+ * The surrounding status node handles live announcements.
  */
 @Composable
 internal fun SearchMessage(
-    @DrawableRes icon: Int,
     title: String,
     message: String,
     modifier: Modifier = Modifier,
+    @DrawableRes icon: Int? = null,
     titleIsHeading: Boolean = true,
+    mascotProgress: (() -> Float)? = null,
 ) {
     val spacing = SkwirlTheme.spacing
     Column(
@@ -257,8 +273,16 @@ internal fun SearchMessage(
                 .widthIn(max = SkwirlTheme.sizes.errorMaxWidth),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        StateIllustration(icon)
-        Spacer(Modifier.height(spacing.space4))
+        if (icon != null) {
+            StateIllustration(icon)
+            Spacer(Modifier.height(spacing.space4))
+        } else if (mascotProgress != null) {
+            SkwirlMascot(
+                size = SkwirlTheme.sizes.iconIllustration,
+                progress = mascotProgress,
+                modifier = Modifier.padding(bottom = spacing.space3),
+            )
+        }
         Text(
             text = title,
             style = SkwirlTheme.typography.headlineSmall,

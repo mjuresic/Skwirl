@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -77,6 +78,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import com.mobile.skwirl.core.designsystem.component.AtmosphereBackground
+import com.mobile.skwirl.core.designsystem.component.hasSkwirlMascotRoom
 import com.mobile.skwirl.core.designsystem.component.skwirlFocusRing
 import com.mobile.skwirl.core.designsystem.theme.Atmosphere
 import com.mobile.skwirl.core.designsystem.theme.Daypart
@@ -177,12 +179,13 @@ internal fun PlaceSearch(
             }
             SearchProgressLine(visible = state.content is PlaceSearchContent.Loading)
             Spacer(Modifier.height(SkwirlTheme.spacing.space2))
-            SearchSheet(transition = transition, width = width, plain = inPane, modifier = Modifier.weight(1f)) {
+            SearchSheet(transition = transition, width = width, plain = inPane, modifier = Modifier.weight(1f)) { height ->
                 SearchBody(
                     state = state,
                     actions = actions,
                     margin = margin(width),
                     listState = listState,
+                    showMascot = hasSkwirlMascotRoom(height),
                     isFieldCurrent = isFieldCurrent,
                     location = location,
                 )
@@ -387,7 +390,7 @@ private fun SearchSheet(
     width: WidthClass,
     plain: Boolean,
     modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
+    content: @Composable (Dp) -> Unit,
 ) {
     val colors = SkwirlTheme.colors
     val shape = RoundedCornerShape(topStart = DashboardDimens.SheetCorner, topEnd = DashboardDimens.SheetCorner)
@@ -395,7 +398,8 @@ private fun SearchSheet(
     val edgeWidth = SkwirlTheme.sizes.sheetEdge
     val entrance = sheetEntrance(transition)
     val rise = SearchDimens.SheetRise
-    Box(modifier.fillMaxWidth()) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val height = maxHeight
         Box(
             modifier =
                 if (plain) {
@@ -417,7 +421,7 @@ private fun SearchSheet(
                             onDrawBehind { drawPath(path, edge, style = Stroke(stroke)) }
                         }.clip(shape)
                 },
-        ) { content() }
+        ) { content(height) }
     }
 }
 

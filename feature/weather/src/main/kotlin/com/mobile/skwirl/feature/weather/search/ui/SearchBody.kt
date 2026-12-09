@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -24,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import com.mobile.skwirl.core.designsystem.component.rememberSkwirlMascotEntrance
 import com.mobile.skwirl.core.designsystem.icon.SkwirlIcons
 import com.mobile.skwirl.core.designsystem.theme.SkwirlMotion
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
@@ -41,7 +43,6 @@ internal const val SEARCH_LIST_TAG = "searchList"
 private const val STATUS_KEY = "status"
 private const val OFFLINE_NOTICE_KEY = "offlineNotice"
 private const val LOCATION_KEY = "location"
-private const val MESSAGE_TYPE = "message"
 private const val PLACE_TYPE = "place"
 private const val RECENT_HEADER_KEY = "recentHeader"
 private const val SAVED_HEADER_KEY = "savedHeader"
@@ -68,6 +69,7 @@ internal fun SearchBody(
     actions: PlaceSearchActions,
     margin: Dp,
     listState: LazyListState,
+    showMascot: Boolean,
     modifier: Modifier = Modifier,
     isFieldCurrent: () -> Boolean = { true },
     location: CurrentLocationControls? = null,
@@ -82,6 +84,7 @@ internal fun SearchBody(
     val stale = content is PlaceSearchContent.Loading
     val rowAlpha by animateFloatAsState(if (stale) STALE_RESULTS_ALPHA else 1f, motion.standard(), label = "staleResults")
     val status = searchStatus(content)
+    val mascotProgress = rememberSearchMascotProgress(state, showMascot)
     var confirmClear by rememberSaveable { mutableStateOf(false) }
     ScrollToTopOnNewResults(content, listState)
     val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues()
@@ -94,12 +97,7 @@ internal fun SearchBody(
                 bottom = SkwirlTheme.spacing.space6 + bottom.calculateBottomPadding(),
             ),
     ) {
-        if (status != null) {
-            item(
-                key = STATUS_KEY,
-                contentType = STATUS_KEY,
-            ) { SearchStatusItem(status, margin, Modifier.itemMotion(this, SkwirlTheme.motion)) }
-        }
+        if (status != null) statusEntry(status, margin, content is PlaceSearchContent.Empty, mascotProgress)
         if (state.isOffline && (content is PlaceSearchContent.Idle || content is PlaceSearchContent.Recent)) {
             item(
                 key = OFFLINE_NOTICE_KEY,
@@ -107,6 +105,7 @@ internal fun SearchBody(
             ) { SearchOfflineLine(margin, Modifier.itemMotion(this, SkwirlTheme.motion)) }
         }
         locationEntry(content, location, margin)
+        if (content == PlaceSearchContent.Idle && state.savedPlaces.isEmpty()) idleMessage(mascotProgress)
         stateItems(
             state = state,
             margin = margin,
@@ -124,6 +123,36 @@ internal fun SearchBody(
             onDismiss = { confirmClear = false },
         )
     }
+}
+
+/** Keep the entrance with the search state so scrolling a lazy item out of view cannot replay it. */
+@Composable
+private fun rememberSearchMascotProgress(
+    state: PlaceSearchUiState,
+    visible: Boolean,
+): (() -> Float)? {
+    val arrival =
+        when (val content = state.content) {
+            PlaceSearchContent.Idle -> content.takeIf { state.savedPlaces.isEmpty() }
+            is PlaceSearchContent.Empty -> content
+            else -> null
+        } ?: return null
+    val progress = key(arrival) { rememberSkwirlMascotEntrance(visible) }
+    return progress.takeIf { visible }
+}
+
+private fun LazyListScope.statusEntry(
+    status: SearchStatus,
+    margin: Dp,
+    noResults: Boolean,
+    mascotProgress: (() -> Float)?,
+) = item(key = STATUS_KEY, contentType = STATUS_KEY) {
+    SearchStatusItem(
+        status = status,
+        margin = margin,
+        modifier = if (noResults) Modifier else Modifier.itemMotion(this, SkwirlTheme.motion),
+        mascotProgress = mascotProgress,
+    )
 }
 
 /** "Use my location", above Saved and Recent while there is no query (SCREENS.md §2). */
@@ -157,18 +186,6 @@ private fun LazyListScope.stateItems(
         places(state.savedPlaces, margin, enabled = true, alpha = { 1f }, onSelect = actions.onSelect)
     }
     when (content) {
-        PlaceSearchContent.Idle -> {
-            if (state.savedPlaces.isNotEmpty()) return
-            message(MESSAGE_IDLE) {
-                SearchMessage(
-                    icon = R.drawable.weather_ic_acorn,
-                    title = stringResource(R.string.search_idle_title),
-                    message = stringResource(R.string.search_idle_message),
-                    modifier = Modifier.itemMotion(this, SkwirlTheme.motion),
-                )
-            }
-        }
-
         is PlaceSearchContent.Recent -> {
             recentPlaces(content.items, margin, actions.onSelect, onClearRecents)
         }
@@ -181,8 +198,8 @@ private fun LazyListScope.stateItems(
             places(content.items, margin, enabled = results.selectable, alpha = results.alpha, onSelect = results.onSelect)
         }
 
-        is PlaceSearchContent.Empty -> {
-            // The status item is the whole message; there is nothing to list.
+        PlaceSearchContent.Idle, is PlaceSearchContent.Empty -> {
+            // Their messages precede the library and result rows.
         }
 
         is PlaceSearchContent.Offline -> {
@@ -206,18 +223,12 @@ private class ResultRows(
     val alpha: () -> Float,
 )
 
-private const val MESSAGE_IDLE = "idle"
 private const val RETRY_KEY = "retry"
 
 private fun LazyListScope.retry(onRetry: () -> Unit) =
     item(key = RETRY_KEY, contentType = RETRY_KEY) {
         RetryButton(onRetry, Modifier.itemMotion(this, SkwirlTheme.motion))
     }
-
-private fun LazyListScope.message(
-    key: String,
-    content: @Composable LazyItemScope.() -> Unit,
-) = item(key = key, contentType = MESSAGE_TYPE, content = content)
 
 private fun LazyListScope.places(
     items: List<PlaceSearchItemUi>,

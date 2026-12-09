@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.zIndex
+import com.mobile.skwirl.core.designsystem.component.hasSkwirlMascotRoom
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.core.designsystem.theme.isLargeFont
 import com.mobile.skwirl.feature.weather.dashboard.WeatherUiState
@@ -210,6 +211,7 @@ private fun DashboardSheet(
     val edge = colors.sheetEdge
     val edgeWidth = SkwirlTheme.sizes.sheetEdge
     BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val sheetMinHeight = minHeight
         Column(
             modifier =
                 Modifier
@@ -252,6 +254,7 @@ private fun DashboardSheet(
                     WeatherUiState.NoPlace -> {
                         WelcomeBlock(
                             onSearch = actions.searchOpener.open,
+                            showMascot = hasSkwirlMascotRoom(sheetMinHeight),
                             searchFocus = rememberReturnFocus(actions.searchOpener),
                             location = actions.welcomeLocation,
                         )

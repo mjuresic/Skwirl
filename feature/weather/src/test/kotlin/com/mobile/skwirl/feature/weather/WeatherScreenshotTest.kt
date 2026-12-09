@@ -90,6 +90,7 @@ class WeatherScreenshotTest {
         val samples = DashboardSamples
         val states =
             mapOf(
+                "dashboard-welcome" to samples.empty,
                 "dashboard-content" to samples.content,
                 "dashboard-loading" to samples.loading,
                 "dashboard-error" to samples.error,
@@ -134,6 +135,7 @@ class WeatherScreenshotTest {
         val samples = SearchSamples
         val states =
             mapOf(
+                "search-idle" to samples.idle,
                 "search-results" to samples.results,
                 "search-empty" to samples.empty,
                 "search-offline" to samples.offline,

@@ -94,4 +94,8 @@ Android tints the silhouette for a themed icon. No third-party artwork was used.
 
 The launcher and native splash share the geometry in `app/src/main/res/values/skwirl_mark.xml`. The launcher pairs
 warm acorn with the deep blue clear-sky atmosphere. The splash uses the theme's primary on its window background.
-An in-app decorative copy (welcome/empty states, `contentDescription = null`) is added when a screen uses it.
+W-024 uses the same silhouette on the weather welcome and idle/no-results search states. Keep the five paths in
+`core/designsystem/src/main/res/drawable/ds_ic_skwirl_mascot.xml` in sync with `skwirl_mark.xml`. The in-app vector
+crops the launcher canvas, uses the theme's primary tint and has no content description. The 300 ms enter token fades
+the mark in as it rises 8 dp, once per arrival. Reduced motion shows the static frame. Short viewports and large text
+omit the mark.

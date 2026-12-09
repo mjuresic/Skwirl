@@ -3,7 +3,8 @@
     The provisional Skwirl squirrel mark (D-005): original geometry hand-authored for this repository, not traced or
     derived from any third-party artwork. Owner review pending (blocker B-2); replace these paths when approved artwork
     arrives. Authored on the 108 × 108 adaptive-icon canvas, unscaled; each drawable scales it with a <group>.
-    Shared by ic_launcher_foreground (launcher + themed icon) and splash_icon so the geometry has a single source.
+    Shared by ic_launcher_foreground (launcher + themed icon) and splash_icon.
+    Keep the copied paths in core/designsystem/src/main/res/drawable/ds_ic_skwirl_mascot.xml in sync.
 -->
 <resources>
     <!-- Head, ear and sitting body; the eye is a hole (evenOdd), so the mark works in a single colour. -->
