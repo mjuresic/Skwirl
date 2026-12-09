@@ -14,7 +14,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.math.roundToInt
 
-/** D-005: the platform splash shows the mark on the first frame's colour in each theme. */
+/** D-005 / V-001: the platform splash shows the official mascot on the first frame's colour in each theme. */
 @RunWith(RobolectricTestRunner::class)
 class SplashScreenTest {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
@@ -29,7 +29,7 @@ class SplashScreenTest {
     fun darkSplashBackgroundIsTheWindowBackground() = assertSplashMatchesWindow()
 
     @Test
-    fun splashIconIsTheStaticMark() {
+    fun splashIconIsTheMascotOnTheFullSplashCanvas() {
         val value = TypedValue()
         assertTrue(theme.resolveAttribute(android.R.attr.windowSplashScreenAnimatedIcon, value, true))
         assertEquals(R.drawable.splash_icon, value.resourceId)
@@ -62,6 +62,7 @@ class SplashScreenTest {
     }
 
     private companion object {
-        const val ICON_CANVAS_DP = 108
+        // A splash without an icon background: 288 dp canvas, the mascot's sky disc fills its 192 dp safe circle.
+        const val ICON_CANVAS_DP = 288
     }
 }

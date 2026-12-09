@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Launcher background (D-005): the dark "clear day" atmosphere from TOKENS.md §3 (top #163E6B to mid #132E4B, with
-    the #215287 glow at the upper left), so the warm acorn mark sits on the deep sky the app opens to. Fixed colours:
-    launcher icons do not follow the app's day/night theme.
+    Launcher background: a bright day sky (#3E8EDB → #96C8F3) with a warm sun glow in the top end corner, behind the
+    official mascot. Same sky as the splash disc; build_mascot_assets.py (SKY_*, GLOW_*) holds the source values and
+    approximates the glow falloff with these stops. Fixed colours: launcher icons do not follow the app theme.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
@@ -13,10 +13,10 @@
     <path android:pathData="M0,0h108v108h-108z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:endColor="#FF132E4B"
+                android:endColor="#FF96C8F3"
                 android:endX="54"
                 android:endY="108"
-                android:startColor="#FF163E6B"
+                android:startColor="#FF3E8EDB"
                 android:startX="54"
                 android:startY="0"
                 android:type="linear" />
@@ -24,13 +24,17 @@
     </path>
     <path android:pathData="M0,0h108v108h-108z">
         <aapt:attr name="android:fillColor">
+            <!-- Never fully transparent black at the edge: the halo would darken. -->
             <gradient
-                android:centerX="36"
-                android:centerY="30"
-                android:endColor="#00215287"
-                android:gradientRadius="56"
-                android:startColor="#FF215287"
-                android:type="radial" />
+                android:centerX="84.2"
+                android:centerY="21.6"
+                android:gradientRadius="48.6"
+                android:type="radial">
+                <item android:color="#D9FFE2B5" android:offset="0" />
+                <item android:color="#6BFFE2B5" android:offset="0.35" />
+                <item android:color="#1FFFE2B5" android:offset="0.7" />
+                <item android:color="#00FFE2B5" android:offset="1" />
+            </gradient>
         </aapt:attr>
     </path>
 </vector>

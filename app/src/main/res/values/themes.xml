@@ -7,8 +7,9 @@
         <item name="android:windowBackground">@color/window_background</item>
         <!--
             Platform splash screen (API 31+, minSdk 33; no core-splashscreen). Same colour as windowBackground and the
-            Compose background, so splash, window and first frame never flash in light or dark. Static mark, no icon
-            background (the mark has 6.4:1 / 10.9:1 contrast on its own), no keep-on-screen condition (D-005).
+            Compose background, so splash, window and first frame never flash in light or dark. Static icon: the official
+            mascot on the launcher's sky disc (drawn into the bitmap, inside the platform's 192 dp circle), so no icon
+            background colour is needed. No keep-on-screen condition, no delay (D-005, V-001).
         -->
         <item name="android:windowSplashScreenBackground">@color/window_background</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>

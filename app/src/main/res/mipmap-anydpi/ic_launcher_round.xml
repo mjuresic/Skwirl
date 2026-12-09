@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- minSdk 33: adaptive icons always apply, so no density bitmaps are needed. Monochrome = themed icon (API 33). -->
+<!--
+    minSdk 33: adaptive icons always apply. The official Skwirl mascot (waving welcome pose) on a sunny sky; foreground and
+    monochrome bitmaps come from docs/design/mascot/build_mascot_assets.py. Monochrome = themed icon (API 33).
+-->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@drawable/ic_launcher_background" />
-    <foreground android:drawable="@drawable/ic_launcher_foreground" />
-    <monochrome android:drawable="@drawable/ic_launcher_foreground" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+    <monochrome android:drawable="@mipmap/ic_launcher_monochrome" />
 </adaptive-icon>
