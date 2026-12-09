@@ -381,14 +381,16 @@ class ForecastTimeAndDstTest {
             ForecastSnapshot(place = zagreb, forecast = validForecast, freshness = null)
         }
 
-        // Snapshot invariant: forecast place must match snapshot place
-        assertThrows(IllegalArgumentException::class.java) {
-            ForecastSnapshot(
-                place = split,
-                forecast = validForecast,
-                freshness = validForecast.evaluateFreshness(clock),
-            )
-        }
+        // Snapshot failures can be reported to diagnostics without exposing either place.
+        val mismatch =
+            assertThrows(IllegalArgumentException::class.java) {
+                ForecastSnapshot(
+                    place = split,
+                    forecast = validForecast,
+                    freshness = validForecast.evaluateFreshness(clock),
+                )
+            }
+        assertEquals("Forecast place must match snapshot place", mismatch.message)
     }
 
     private fun buildForecast(

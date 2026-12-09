@@ -24,7 +24,7 @@ data class ForecastSnapshot(
             "freshness must be present if and only if forecast is present"
         }
         require(forecast == null || forecast.place == place) {
-            "Forecast place (${forecast?.place?.name}) must match snapshot place (${place.name})"
+            "Forecast place must match snapshot place"
         }
     }
 }
