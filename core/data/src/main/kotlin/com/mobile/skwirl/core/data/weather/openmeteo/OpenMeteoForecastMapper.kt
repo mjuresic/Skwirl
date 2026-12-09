@@ -86,7 +86,7 @@ internal class OpenMeteoForecastMapper(
         )
     }
 
-    private fun mapHourly(
+    internal fun mapHourly(
         dto: HourlyDto?,
         warnings: MutableList<MappingWarning>,
     ): List<HourlyForecast> {

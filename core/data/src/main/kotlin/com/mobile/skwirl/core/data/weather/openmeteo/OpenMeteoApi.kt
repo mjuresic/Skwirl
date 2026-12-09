@@ -69,17 +69,27 @@ internal object OpenMeteoRequest {
             "sunset",
         )
 
-    val fields: Map<String, String> =
+    private val unitsAndTimeFormat =
         mapOf(
-            "current" to currentVariables.joinToString(","),
-            "hourly" to hourlyVariables.joinToString(","),
-            "daily" to dailyVariables.joinToString(","),
             "temperature_unit" to "celsius",
             "wind_speed_unit" to "kmh",
             "precipitation_unit" to "mm",
             "timeformat" to "unixtime",
-            "forecast_days" to FORECAST_DAYS.toString(),
         )
+
+    val fields: Map<String, String> =
+        unitsAndTimeFormat +
+            mapOf(
+                "current" to currentVariables.joinToString(","),
+                "hourly" to hourlyVariables.joinToString(","),
+                "daily" to dailyVariables.joinToString(","),
+                "forecast_days" to FORECAST_DAYS.toString(),
+            )
+
+    private val routeHourlyVariables = hourlyVariables - setOf("apparent_temperature", "relative_humidity_2m")
+
+    fun routeFields(days: Int): Map<String, String> =
+        unitsAndTimeFormat + mapOf("hourly" to routeHourlyVariables.joinToString(","), "forecast_days" to days.toString())
 
     /** Never scientific notation, which `Double.toString` uses for values close to zero. */
     fun coordinate(degrees: Double): String = BigDecimal.valueOf(degrees).toPlainString()

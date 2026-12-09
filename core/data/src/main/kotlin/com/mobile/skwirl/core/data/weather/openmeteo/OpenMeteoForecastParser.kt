@@ -3,6 +3,7 @@ package com.mobile.skwirl.core.data.weather.openmeteo
 import com.mobile.skwirl.core.data.weather.RemoteForecast
 import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.result.DomainResult
+import com.mobile.skwirl.core.domain.weather.HourlyForecast
 import com.mobile.skwirl.core.domain.weather.WeatherError
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -10,6 +11,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import java.time.Instant
+
+internal typealias HourlyLocationResult = DomainResult<List<HourlyForecast>, WeatherError.Parse>
 
 /**
  * Parses a `/v1/forecast` body: a single object for one location, an array in request order for several.
@@ -32,6 +35,28 @@ internal class OpenMeteoForecastParser(
             locations == null -> failure("malformed forecast response")
             !matchesRequest(locations, places.size) -> failure("forecast locations do not match the request")
             else -> mapAll(locations, places, retrievedAt)
+        }
+    }
+
+    /** A valid request index stays associated even when that location has no usable hourly values. */
+    fun parseHourly(
+        body: String,
+        requested: Int,
+    ): DomainResult<List<HourlyLocationResult>, WeatherError.Parse> {
+        val locations = decode(body)
+        return when {
+            locations == null -> failure("malformed forecast response")
+            !matchesRequest(locations, requested) -> failure("forecast locations do not match the request")
+            else -> DomainResult.Success(locations.map(::mapHourlyLocation))
+        }
+    }
+
+    private fun mapHourlyLocation(dto: ForecastResponseDto): HourlyLocationResult {
+        val hours = mapper.mapHourly(dto.hourly, mutableListOf())
+        return if (hours.any { it.hasWeatherValue() }) {
+            DomainResult.Success(hours)
+        } else {
+            failure("no usable hourly forecast data")
         }
     }
 

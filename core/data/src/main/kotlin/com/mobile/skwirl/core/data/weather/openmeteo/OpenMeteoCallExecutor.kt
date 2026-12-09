@@ -31,18 +31,23 @@ internal class OpenMeteoCallExecutor(
     private val pause: suspend (Duration) -> Unit,
     private val retryPolicy: RetryPolicy = RetryPolicy(),
 ) {
-    /** @param parse turns the body of a successful response into the result; it is never retried. */
+    /**
+     * @param parse turns the body of a successful response into the result; it is never retried.
+     * @param onRateLimited observes a 429 synchronously before any retry or dispatcher handoff.
+     * When supplied, the caller owns the rate limit and this operation does not retry the 429.
+     */
     suspend fun <T> execute(
         request: suspend () -> Response<ResponseBody>,
         parse: (String) -> DomainResult<T, WeatherError>,
+        onRateLimited: ((WeatherError.RateLimited) -> Unit)? = null,
     ): DomainResult<T, WeatherError> {
         var retries = 0
-        var attempt = attempt(request, parse)
+        var attempt = attempt(request, parse, onRateLimited)
         while (attempt.isTransient) {
             val wait = retryPolicy.delayBeforeRetry(retries, attempt.retryAfter) ?: break
             pause(wait)
             retries++
-            attempt = attempt(request, parse)
+            attempt = attempt(request, parse, onRateLimited)
         }
         return attempt.result
     }
@@ -50,13 +55,18 @@ internal class OpenMeteoCallExecutor(
     private suspend fun <T> attempt(
         request: suspend () -> Response<ResponseBody>,
         parse: (String) -> DomainResult<T, WeatherError>,
+        onRateLimited: ((WeatherError.RateLimited) -> Unit)?,
     ): Attempt<T> =
         try {
             val response = request()
             if (response.isSuccessful) {
                 Attempt(parse(response.body()?.string().orEmpty()))
             } else {
-                httpFailure(response.code(), parseRetryAfter(response.headers()[RETRY_AFTER], clock.instant()))
+                httpFailure(
+                    response.code(),
+                    parseRetryAfter(response.headers()[RETRY_AFTER], clock.instant()),
+                    onRateLimited,
+                )
             }
         } catch (failure: IOException) {
             // A cancelled call can surface as an IOException; report cancellation as cancellation.
@@ -67,13 +77,15 @@ internal class OpenMeteoCallExecutor(
     private fun <T> httpFailure(
         status: Int,
         retryAfter: Duration?,
+        onRateLimited: ((WeatherError.RateLimited) -> Unit)?,
     ): Attempt<T> {
         val detail = "HTTP $status"
         return if (status == HTTP_TOO_MANY_REQUESTS) {
-            // Without a Retry-After an immediate retry would only spend more of the quota.
+            val error = WeatherError.RateLimited(retryAfter, detail)
+            onRateLimited?.invoke(error)
             Attempt(
-                result = DomainResult.Failure(WeatherError.RateLimited(retryAfter, detail)),
-                isTransient = retryAfter != null,
+                result = DomainResult.Failure(error),
+                isTransient = onRateLimited == null && retryAfter != null,
                 retryAfter = retryAfter,
             )
         } else {

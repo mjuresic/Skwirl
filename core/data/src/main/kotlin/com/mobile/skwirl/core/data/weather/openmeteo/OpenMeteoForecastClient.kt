@@ -2,6 +2,7 @@ package com.mobile.skwirl.core.data.weather.openmeteo
 
 import com.mobile.skwirl.core.data.weather.ForecastRemoteDataSource
 import com.mobile.skwirl.core.data.weather.RemoteForecast
+import com.mobile.skwirl.core.domain.place.Coordinates
 import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.result.DomainResult
 import com.mobile.skwirl.core.domain.result.map
@@ -45,6 +46,26 @@ class OpenMeteoForecastClient private constructor(
                     )
                 },
                 parse = { body -> parser.parse(body, listOf(place), clock.instant()).map { it.single() } },
+            )
+        }
+
+    internal suspend fun fetchHourlyBatch(
+        points: List<Coordinates>,
+        forecastDays: Int,
+        onRateLimited: (WeatherError.RateLimited) -> Unit,
+    ): DomainResult<List<HourlyLocationResult>, WeatherError> =
+        withContext(ioDispatcher) {
+            executor.execute(
+                request = {
+                    api.forecast(
+                        latitude = points.joinToString(",") { OpenMeteoRequest.coordinate(it.latitude) },
+                        longitude = points.joinToString(",") { OpenMeteoRequest.coordinate(it.longitude) },
+                        timezone = points.joinToString(",") { "GMT" },
+                        fields = OpenMeteoRequest.routeFields(forecastDays),
+                    )
+                },
+                parse = { body -> parser.parseHourly(body, points.size) },
+                onRateLimited = onRateLimited,
             )
         }
 

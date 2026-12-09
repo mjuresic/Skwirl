@@ -1,0 +1,13 @@
+[
+  {
+    "latitude": 45.82,
+    "longitude": 15.98,
+    "hourly": {"time": [1796673600, 1796677200], "temperature_2m": [null, null]}
+  },
+  {
+    "location_id": 1,
+    "latitude": 43.51,
+    "longitude": 16.44,
+    "hourly": {"time": [1796673600, 1796677200], "temperature_2m": [8.0, 9.0], "visibility": [null, 1000.0]}
+  }
+]

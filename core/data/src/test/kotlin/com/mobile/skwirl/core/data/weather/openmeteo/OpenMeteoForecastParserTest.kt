@@ -48,6 +48,24 @@ class OpenMeteoForecastParserTest {
     }
 
     @Test
+    fun `hourly batch keeps unusable location in its original slot`() {
+        val locations = checkNotNull(parser.parseHourly(fixture("synthetic_route_partial.json"), requested = 2).getOrNull())
+        assertTrue(locations[0].errorOrNull() is WeatherError.Parse)
+        val hours = checkNotNull(locations[1].getOrNull())
+        assertEquals(Celsius(8.0), hours.first().temperature)
+        assertNull(hours.first().visibility)
+        assertEquals(Metres(1000.0), hours.last().visibility)
+    }
+
+    @Test
+    fun `hourly batch rejects unexpected IDs and location counts`() {
+        val body = fixture("synthetic_route_partial.json")
+        val wrongId = body.replace("\"location_id\": 1", "\"location_id\": 2")
+        assertTrue(parser.parseHourly(wrongId, requested = 2).isFailure)
+        assertTrue(parser.parseHourly(body, requested = 1).isFailure)
+    }
+
+    @Test
     fun `recorded response uses the units the mapper assumes`() {
         val root = Json.parseToJsonElement(fixture("forecast_zagreb.json")).jsonObject
 
