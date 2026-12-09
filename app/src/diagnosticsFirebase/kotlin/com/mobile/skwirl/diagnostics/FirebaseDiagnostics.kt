@@ -28,7 +28,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Collection starts disabled via `AndroidManifest.xml` metadata until the user explicitly opts in via
  * [setCollectionEnabled].
  */
-internal class FirebaseDiagnosticsReporter : DiagnosticsReporter {
+private class FirebaseDiagnosticsReporter : DiagnosticsReporter {
     private val collectionEnabled = AtomicBoolean(false)
 
     override fun recordException(

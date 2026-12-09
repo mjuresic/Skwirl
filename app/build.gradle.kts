@@ -1,5 +1,4 @@
 import com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension
-import com.google.firebase.perf.plugin.FirebasePerfExtension
 import com.google.gms.googleservices.GoogleServicesTask
 
 plugins {
@@ -40,12 +39,8 @@ if (firebaseConfigured) {
                 .get()
                 .pluginId,
     )
-    apply(
-        plugin =
-            libs.plugins.firebase.perf
-                .get()
-                .pluginId,
-    )
+    // Keep Firebase Performance SDK traces manual. Applying its Gradle plugin would allow automatic HTTP
+    // instrumentation of requests whose URLs carry coordinates or search queries (SPEC §9.1, ADR-0006).
     if (externalGoogleServicesPath != null) {
         val externalConfig = googleServicesConfigFile.asFile
         // Runs after AGP's variant finalization (where GoogleServicesPlugin configures GoogleServicesTask) so an
@@ -109,14 +104,8 @@ android {
     }
 
     if (firebaseConfigured) {
-        // Privacy hard gate (SPEC §9.1, ADR-0006): automatic HTTP bytecode instrumentation cannot exclude
-        // coordinate-bearing URL paths (Mapbox Directions) or query endpoints (Open-Meteo), so disable it across
-        // all build types and rely on sanitized custom traces instead. Upload R8 mappings only for configured
-        // release builds when explicitly opted in via `-Pskwirl.crashlyticsUpload=true`.
+        // Upload R8 mappings only for configured release builds opted in via `-Pskwirl.crashlyticsUpload=true`.
         buildTypes.configureEach {
-            extensions.configure<FirebasePerfExtension> {
-                setInstrumentationEnabled(false)
-            }
             val uploadMappings = name == "release" && crashlyticsUploadEnabled
             extensions.configure<CrashlyticsExtension> {
                 mappingFileUploadEnabled = uploadMappings

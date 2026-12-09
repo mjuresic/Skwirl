@@ -65,8 +65,9 @@ build isolation and privacy constraints:
 
 4. **Disable automatic Performance HTTP instrumentation; prefer sanitized custom traces.**
    - Because Firebase Performance Monitoring on Android provides no per-host/per-URL exclusion list and Mapbox
-     Directions / Open-Meteo URLs carry coordinates and queries, `app/build.gradle.kts` configures
-     `FirebasePerfExtension.setInstrumentationEnabled(false)` across every build type in the configured path.
+     Directions / Open-Meteo URLs carry coordinates and queries, `app/build.gradle.kts` does **not apply the Firebase
+     Performance Gradle plugin** (W-017, 2026-12-09): without its bytecode transform automatic network instrumentation
+     cannot exist, and no Gradle property can re-enable it. The `firebase-perf` SDK stays for manual traces.
    - Performance timing relies on sanitized custom traces (`weather_dashboard_load`, `city_search_response`,
      `route_plan_load`, `route_weather_evaluation`, `map_ready`, `trip_monitor_initialization`) with low-cardinality
      attributes (<= 5 per trace, key <= 40 chars, value <= 100 chars).

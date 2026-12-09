@@ -277,7 +277,7 @@ class DiagnosticsTest {
                 .attributes
                 .isEmpty(),
         )
-        assertEquals(1, reporter.traces.single().stopCount)
+        assertEquals(0, reporter.traces.single().stopCount)
 
         val afterOptOut = diagnostics.startCitySearchTrace()
         afterOptOut.recordCancelled()
@@ -285,6 +285,34 @@ class DiagnosticsTest {
         diagnostics.recordNonFatal(IllegalStateException("after opt-out"), DiagnosticsErrorCategory.NETWORK)
         assertEquals(1, reporter.traces.size)
         assertTrue(reporter.exceptions.isEmpty())
+    }
+
+    @Test
+    fun revokedTraceStaysDiscardedAfterOptingBackIn() {
+        val reporter = RecordingReporter()
+        val diagnostics = SanitizingDiagnostics(reporter).apply { setCollectionEnabled(true) }
+        val revoked = diagnostics.startTrace(DiagnosticsTraceName.WEATHER_DASHBOARD_LOAD)
+        revoked.putAttribute(DiagnosticsAttribute.Source(DiagnosticsSource.CACHE))
+        val revokedWithoutWrites = diagnostics.startTrace(DiagnosticsTraceName.CITY_SEARCH_RESPONSE)
+
+        diagnostics.setCollectionEnabled(false)
+        diagnostics.setCollectionEnabled(true)
+        revoked.putAttribute(DiagnosticsAttribute.Outcome(DiagnosticsOutcome.SUCCESS))
+        revoked.stop()
+        revokedWithoutWrites.stop()
+
+        val (discardedWithWrites, discardedWithoutWrites) = reporter.traces
+        assertEquals(mapOf("source" to "cache"), discardedWithWrites.attributes)
+        assertEquals(listOf(0, 0), listOf(discardedWithWrites.stopCount, discardedWithoutWrites.stopCount))
+
+        val current = diagnostics.startTrace(DiagnosticsTraceName.WEATHER_DASHBOARD_LOAD)
+        diagnostics.setCollectionEnabled(true)
+        current.putAttribute(DiagnosticsAttribute.Outcome(DiagnosticsOutcome.SUCCESS))
+        current.stop()
+
+        val reported = reporter.traces.last()
+        assertEquals(mapOf("outcome" to "success"), reported.attributes)
+        assertEquals(1, reported.stopCount)
     }
 }
 

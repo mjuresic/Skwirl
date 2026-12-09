@@ -15,17 +15,16 @@ Firebase configuration or connectivity, and reviewers can build, test and run ev
 
 | Aspect | Unconfigured path (default) | Configured path (config file present) |
 |---|---|---|
-| Gradle plugins applied to `:app` | None (root `build.gradle.kts` declares `apply false` only, so plugins resolve on Gradle's buildscript classpath without being applied to `:app`) | `com.google.gms.google-services`, `com.google.firebase.crashlytics`, `com.google.firebase.firebase-perf` |
+| Gradle plugins applied to `:app` | None | `com.google.gms.google-services`, `com.google.firebase.crashlytics` |
 | App compile & runtime classpaths | Zero `firebase`, `analytics`, or `measurement` artifacts on `:app` compile/runtime classpaths (and all library modules) | Firebase BoM `35.2.0` + `firebase-crashlytics` + `firebase-perf` (main modules, never `-ktx`, never `firebase-analytics`) |
 | `BuildConfig.FIREBASE_CONFIGURED` | `false` | `true` |
 | Compiled Hilt binding | `app/src/diagnosticsNoOp/kotlin` → `NoOpDiagnostics` | `app/src/diagnosticsFirebase/kotlin` → `SanitizingDiagnostics(FirebaseDiagnosticsReporter())` |
 | Crashlytics R8 mapping upload | Not applicable | Disabled by default on all build types (`false`); enabled on `release` **only** when `-Pskwirl.crashlyticsUpload=true` is passed |
-| Perf automatic HTTP instrumentation | Not applicable | Disabled (`setInstrumentationEnabled(false)`) on all build types |
+| Perf automatic HTTP instrumentation | Absent | Absent on all build types |
 
 > **Scope of the isolation claim:** in unconfigured builds, zero Firebase, Analytics or Measurement dependencies appear
-> on `:app`'s compile/runtime classpaths, library classpaths, or packaged APKs. The three Firebase Gradle plugins are
-> still declared with `apply false` in root `build.gradle.kts` so Gradle resolves them on the root buildscript
-> classpath; they are never applied to `:app` unless configuration is present.
+> on `:app`'s compile/runtime classpaths, library classpaths, or packaged APKs. The root build declares the Firebase
+> plugin aliases with `apply false`. The Performance Gradle plugin stays unapplied in both build paths.
 
 ### Layering (`Diagnostics` boundary)
 
@@ -96,17 +95,11 @@ SPEC §9.1 treats telemetry privacy as a hard gate. Privacy is enforced structur
   | Open-Meteo Geocoding (`OpenMeteoGeocodingApi`) | `GET https://geocoding-api.open-meteo.com/v1/search?name=...` | Raw user search query (`name`) in query string | Do not auto-instrument; measure via `city_search_response` custom trace |
   | Mapbox Directions (M2) | `GET https://api.mapbox.com/directions/v5/.../{lon},{lat};{lon},{lat}` | Raw origin/destination/waypoint coordinates in URL **path** | Do not auto-instrument; measure via `route_plan_load` custom trace |
 
-  Firebase Performance Monitoring for Android provides **no** per-host or per-URL denylist for automatic OkHttp /
-  `HttpURLConnection` bytecode instrumentation. Per SPEC §9.1 (*"Prefer sanitized custom timing traces; do not rely on
-  URL query stripping alone"*), Skwirl confirms automatic HTTP network instrumentation is **already disabled** across
-  every build type (`debug`, `release`, `review`, `minifiedSmoke`):
-  1. In unconfigured builds (default), `com.google.firebase.firebase-perf` is not applied and `firebase-perf` is absent
-     from the classpath.
-  2. In configured builds (`app/build.gradle.kts`), `buildTypes.configureEach` configures `FirebasePerfExtension` with
-     `setInstrumentationEnabled(false)`, disabling bytecode wrapping of OkHttp/URL calls at compile time.
-  3. Debug-only HTTP logging (`RedactedHttpLoggingInterceptor` in `OpenMeteoHttpClient`) logs only HTTP method, encoded
-     path, status code or exception class simple name, and duration — never query strings, headers, bodies or exception
-     messages.
+  The Performance Gradle plugin stays unapplied across `debug`, `release`, `review`, and `minifiedSmoke`. No variant
+  gets the plugin's OkHttp or `HttpURLConnection` instrumentation, even with
+  `-PfirebasePerformanceInstrumentationEnabled=true`. Configured builds keep the `firebase-perf` SDK for sanitized
+  custom traces. Debug-only HTTP logging (`RedactedHttpLoggingInterceptor` in `OpenMeteoHttpClient`) logs only HTTP
+  method, encoded path, status code or exception class simple name, and duration.
 
   Never emit per-frame, per-keystroke or per-GPS traces; use local Macrobenchmarks for gestures and recomposition.
 - **No Firebase Analytics:** `firebase-analytics` is never added, even for Crashlytics breadcrumbs.
@@ -137,9 +130,9 @@ All custom trace attributes are built via `WeatherTraceAttributes` in `:core:dat
 | `city_search_response` | `PlaceSearchViewModel.executeSearch` after the 300 ms debounce settles (one trace per settled search request; intermediate keystrokes cancelled during debounce emit zero traces) | Search result or typed error returned, or `finally` when cancelled in flight or rejected by the cross-dispatcher generation stale guard (never left open; `CancellationException` always rethrown) | `source` (`network` \| `local` when short-circuited offline), `result_count_bucket` (`0` \| `1-5` \| `6+` on `success`), `outcome` (`success` \| `cancelled` \| `offline` \| `timeout` \| `network_error` \| `http_error` \| `parse_error` \| `rate_limited` \| `not_found` \| `unknown_error`) |
 
 - **Startup time-to-full-display (`Activity.reportFullyDrawn()`):** `WeatherHomeScreen` uses AndroidX
-  `ReportDrawn` to report the first drawn `WeatherUiState.Content`. The activity's reporter handles the one-shot
-  callback across recompositions, refreshes and navigation returns. `Loading`, `NoPlace` and `Error` skip the
-  reporting composable.
+  `ReportDrawn` when the screen first draws `WeatherUiState.Content` or `WeatherUiState.NoPlace` (the first-run
+  welcome). The activity's reporter handles the one-shot callback across recompositions, refreshes and navigation
+  returns. `Loading` and `Error` skip the reporting composable.
 
 ## 4. Consent defaults and Settings API (W-018)
 
@@ -191,7 +184,8 @@ For W-018 (Settings / privacy controls):
    - **Crashlytics:** enabling takes effect immediately; disabling calls `setCrashlyticsCollectionEnabled(false)` and
      `deleteUnsentReports()`, and takes full effect on the next app launch (Firebase SDK behaviour).
    - **Performance Monitoring:** enabling and disabling via `isPerformanceCollectionEnabled` take effect immediately and
-     persist across launches.
+     persist across launches. Revoking consent discards in-flight custom traces. A subsequent opt-in allows only new
+     traces to report.
 
 ## 5. CI and automated test behaviour
 
