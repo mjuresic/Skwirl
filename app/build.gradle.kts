@@ -1,5 +1,7 @@
 import com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension
 import com.google.gms.googleservices.GoogleServicesTask
+import java.io.StringReader
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.skwirl.android.application)
@@ -55,6 +57,19 @@ if (firebaseConfigured) {
     }
 }
 
+// Only public client tokens belong in BuildConfig. An absent value enables the offline demo provider.
+val mapboxAccessToken =
+    providers
+        .fileContents(rootProject.layout.projectDirectory.file("local.properties"))
+        .asText
+        .map { contents ->
+            val localProperties = Properties().apply { load(StringReader(contents)) }
+            localProperties.getProperty("MAPBOX_PUBLIC_TOKEN").orEmpty().trim()
+        }.getOrElse("")
+require(mapboxAccessToken.isEmpty() || mapboxAccessToken.matches(Regex("""pk\.[A-Za-z0-9._-]+"""))) {
+    "MAPBOX_PUBLIC_TOKEN must be a public Mapbox token."
+}
+
 android {
     namespace = "com.mobile.skwirl"
 
@@ -69,6 +84,7 @@ android {
         // Journey is a P1 placeholder, hidden until then (ADR-0010). `-Pskwirl.journey=true` shows it.
         val journeyEnabled = providers.gradleProperty("skwirl.journey").map(String::toBoolean).getOrElse(false)
         buildConfigField("boolean", "JOURNEY_ENABLED", journeyEnabled.toString())
+        buildConfigField("String", "MAPBOX_ACCESS_TOKEN", "\"$mapboxAccessToken\"")
         // True only when Firebase plugins and SDKs are wired into this build (ADR-0006).
         buildConfigField("boolean", "FIREBASE_CONFIGURED", firebaseConfigured.toString())
         buildConfigField("boolean", "BENCHMARK_SELECTORS", "false")

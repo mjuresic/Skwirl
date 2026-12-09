@@ -1,0 +1,2 @@
+# Optional restricted public Mapbox token. Leave empty for the built-in Journey demo routes.
+MAPBOX_PUBLIC_TOKEN=
