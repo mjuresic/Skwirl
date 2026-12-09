@@ -70,8 +70,10 @@ compilation effects with that layout held constant.
 - `StartupBenchmark` measures cold, warm and hot startup using `StartupTimingMetric`. Report TTID
   and record TTFD where the app's first meaningful dashboard draw appears in the trace (W-017).
   A hot launch can reuse the already-drawn activity and omit TTFD.
-- `DashboardScrollBenchmark` measures the forecast sheet gesture with `FrameTimingMetric`.
-- `SearchBenchmark` measures opening the saved-places sheet and selecting a saved city with `FrameTimingMetric`.
+- `DashboardScrollBenchmark` measures one forecast swipe and settling with `FrameTimingMetric`.
+  Iteration setup resolves the scroll target.
+- `PlaceSwitchBenchmark` measures selecting a saved city and returning to its forecast with
+  `FrameTimingMetric`. Iteration setup opens the saved-places sheet and resolves the destination row.
 
 Collect the AndroidX Benchmark JSON and Perfetto traces from the test's additional outputs under
 `benchmark/build/outputs/`. Use the JSON metric names and units. For startup report the median
@@ -81,8 +83,9 @@ mode, iteration count and any environmental or metric limitations with each resu
 
 ## Emulator development evidence
 
-The 2026-12-09 checkpoint at `b67c017` used the Pixel_7_Pro AVD (`sdk_gphone16k_arm64`,
-Android 17 / API 37), the `benchmarkRelease` target, offline fixtures and Firebase disabled.
+The numbers below come from the 2026-12-09 checkpoint at `b67c017`, before the journey rename and
+timing changes. It used the Pixel_7_Pro AVD (`sdk_gphone16k_arm64`, Android 17 / API 37), the
+`benchmarkRelease` target, offline fixtures and Firebase disabled.
 The run requested 10 iterations per case. The hot startup metric yielded fewer TTID samples.
 Metrics below come from `.agents/state/runs/Q-001/benchmarkData-emulator-20261209.json` in the
 lead checkout.
@@ -107,5 +110,5 @@ These results support no performance improvement claim. Physical-device runs are
 The same AVD generated `baseline-prof.txt` (27,556 lines) and `startup-prof.txt` (22,762 lines)
 under `app/src/release/generated/baselineProfiles/` with Firebase disabled. The release APK
 contained `assets/dexopt/baseline.prof` (10,497 B) and `assets/dexopt/baseline.profm` (646 B).
-Generation and APK packaging were verified at the checkpoint. Reverification on the updated
-journey is pending.
+Generation and APK packaging were verified at the checkpoint. Regenerate both profiles with the updated journeys and
+verify release APK packaging again before closing Q-001.

@@ -48,6 +48,7 @@ import com.mobile.skwirl.core.designsystem.icon.WeatherIcon
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.core.designsystem.theme.isLargeFont
 import com.mobile.skwirl.feature.weather.R
+import com.mobile.skwirl.feature.weather.benchmarkSelectorTag
 import com.mobile.skwirl.feature.weather.dashboard.AgeUi
 import com.mobile.skwirl.feature.weather.dashboard.AgeUnit
 import com.mobile.skwirl.feature.weather.dashboard.ui.display
@@ -105,7 +106,7 @@ internal fun SavedPlaceRow(
             modifier =
                 Modifier
                     .weight(1f)
-                    .testTag(SAVED_ROW_TAG + row.key)
+                    .benchmarkSelectorTag("benchmarkSavedPlace:${row.name}", fallbackTag = SAVED_ROW_TAG + row.key)
                     .focusRequester(focus)
                     .skwirlFocusRing(scheme.primary)
                     .clip(shape)

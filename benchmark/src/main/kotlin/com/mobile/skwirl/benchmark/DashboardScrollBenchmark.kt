@@ -4,6 +4,7 @@ import androidx.benchmark.macro.BaselineProfileMode
 import androidx.benchmark.macro.CompilationMode
 import androidx.benchmark.macro.FrameTimingMetric
 import androidx.benchmark.macro.junit4.MacrobenchmarkRule
+import androidx.test.uiautomator.UiObject2
 import org.junit.Rule
 import org.junit.Test
 
@@ -20,6 +21,7 @@ class DashboardScrollBenchmark {
     private fun measureScroll(compilation: CompilationMode) {
         val journeys = BenchmarkJourneys()
         journeys.seedFixtures()
+        lateinit var scrollTarget: UiObject2
         benchmarkRule.measureRepeated(
             packageName = APP_ID,
             metrics = listOf(FrameTimingMetric()),
@@ -28,9 +30,10 @@ class DashboardScrollBenchmark {
             setupBlock = {
                 journeys.forceStop()
                 launchForecast(journeys)
+                scrollTarget = journeys.forecastScrollTarget()
             },
         ) {
-            journeys.scrollForecast()
+            journeys.swipeForecast(scrollTarget)
         }
     }
 }

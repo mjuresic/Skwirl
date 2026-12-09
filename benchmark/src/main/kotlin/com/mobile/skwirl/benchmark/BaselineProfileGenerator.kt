@@ -28,12 +28,13 @@ class BaselineProfileGenerator {
         baselineProfileRule.collect(packageName = APP_ID) {
             pressHome()
             launchForecast(journeys)
-            journeys.scrollForecast()
+            journeys.scrollToDailyForecast()
             journeys.returnToTop()
-            journeys.searchAndSelect()
-            journeys.openSavedPlacesAndSettings()
+            journeys.selectPlace(journeys.openPlaceSelector())
+            journeys.visitSettings()
             // Collection can repeat the block until the profile stabilizes.
-            journeys.searchAndSelect(from = SECOND_CITY, city = START_CITY)
+            val startingPlace = journeys.openPlaceSelector(from = SECOND_CITY, city = START_CITY)
+            journeys.selectPlace(startingPlace, city = START_CITY)
         }
     }
 }

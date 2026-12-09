@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import com.mobile.skwirl.benchmark.BenchmarkHooks
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
+import com.mobile.skwirl.feature.weather.BenchmarkSelectors
 import com.mobile.skwirl.navigation.SkwirlApp
 import com.mobile.skwirl.navigation.enabledDestinations
 import dagger.hilt.android.AndroidEntryPoint
@@ -21,6 +22,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (BuildConfig.BENCHMARK_SELECTORS && BenchmarkHooks.startFixtureSetup(this)) return
 
+        BenchmarkSelectors.enabled = BuildConfig.BENCHMARK_SELECTORS
         enableEdgeToEdge()
         setContent {
             SkwirlTheme {

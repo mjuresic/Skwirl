@@ -18,6 +18,8 @@ private const val FIXTURE_TIMEOUT_MS = 30_000L
 private const val FIXTURE_STATUS_PREFIX = "Benchmark fixtures "
 private const val FIXTURES_READY = "Benchmark fixtures ready"
 
+// One cohesive UI Automator script per journey step; splitting it would scatter the shared selectors.
+@Suppress("TooManyFunctions")
 internal class BenchmarkJourneys(
     private val device: UiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()),
 ) {
@@ -53,40 +55,58 @@ internal class BenchmarkJourneys(
         find(By.descStartsWith("Forecast: "))
     }
 
-    fun scrollForecast() {
-        val scroll = find(By.res("dashboardScroll"))
-        val dailyHeading = By.text("7 days").pkg(APP_ID)
+    fun forecastScrollTarget(): UiObject2 = find(By.res("dashboardScroll"))
+
+    fun swipeForecast(scroll: UiObject2) {
         scroll.swipe(Direction.UP, SCROLL_DISTANCE)
+        device.waitForIdle()
+    }
+
+    fun scrollToDailyForecast() {
+        val scroll = forecastScrollTarget()
+        val dailyHeading = By.text("7 days").pkg(APP_ID)
+        swipeForecast(scroll)
         check(device.hasObject(dailyHeading) || scroll.scrollUntil(Direction.DOWN, Until.findObject(dailyHeading)) != null) {
             "Could not scroll to the daily forecast"
         }
     }
 
     fun returnToTop() {
-        find(By.res("dashboardScroll")).scrollUntil(Direction.UP, Until.findObject(By.descStartsWith("Forecast:")))
+        forecastScrollTarget().scrollUntil(Direction.UP, Until.findObject(By.descStartsWith("Forecast:")))
     }
 
-    fun searchAndSelect(
+    fun openPlaceSelector(
         from: String = START_CITY,
         city: String = SECOND_CITY,
-    ) {
-        // The place selector opens the saved-places sheet; both fixture cities are saved, so every pass can switch.
+    ): UiObject2 {
         find(By.desc("$from, change place")).click()
-        find(By.desc("Search for a place"))
-        find(By.descStartsWith("$city, ").clickable(true)).click()
+        val selector = savedPlaceSelector(city)
+        find(selector)
+        device.waitForIdle()
+        return checkNotNull(device.findObjects(selector).singleOrNull()) {
+            "Expected one saved-place row for the benchmark fixture city $city"
+        }
+    }
+
+    fun selectPlace(
+        destination: UiObject2,
+        city: String = SECOND_CITY,
+    ) {
+        destination.click()
+        check(device.wait(Until.gone(savedPlaceSelector(city)), SELECTOR_TIMEOUT_MS)) {
+            "Saved-places sheet stayed open after selection"
+        }
         awaitForecast(city)
     }
 
-    fun openSavedPlacesAndSettings() {
-        openMenuItem("Settings")
+    private fun savedPlaceSelector(city: String): BySelector = By.res("benchmarkSavedPlace:$city").pkg(APP_ID).clickable(true)
+
+    fun visitSettings() {
+        find(By.desc("More options")).click()
+        find(By.res("benchmarkSettingsMenuItem")).click()
         find(By.text("Privacy"))
         find(By.desc("Back")).click()
         awaitForecast(SECOND_CITY)
-    }
-
-    private fun openMenuItem(title: String) {
-        find(By.desc("More options")).click()
-        find(By.text(title)).click()
     }
 
     private fun find(selector: BySelector): UiObject2 =

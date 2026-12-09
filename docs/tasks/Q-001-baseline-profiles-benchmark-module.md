@@ -17,8 +17,8 @@ Out: measurements (Q-002).
 The checkpoint generated both profiles with Firebase disabled on the Pixel_7_Pro AVD
 (`sdk_gphone16k_arm64`, API 37). The release APK contained both compiled profile assets.
 See [performance evidence](../PERFORMANCE.md#emulator-development-evidence) for sizes and line counts.
-Repeat generation and packaging checks with the updated scroll journey. City selection exercises
-the saved-places sheet. The search screen and its offline behavior remain unverified here.
+Regenerate both profiles and verify release packaging with the updated journeys before
+closing Q-001. City selection exercises the saved-places sheet. The search screen and its offline behavior remain unverified here.
 
 ## Validation
 ```bash

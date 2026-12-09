@@ -53,6 +53,7 @@ import androidx.compose.ui.semantics.stateDescription
 import com.mobile.skwirl.core.designsystem.component.skwirlFocusRing
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.feature.weather.R
+import com.mobile.skwirl.feature.weather.benchmarkSelectorTag
 import com.mobile.skwirl.feature.weather.dashboard.WeatherUiState
 import com.mobile.skwirl.feature.weather.search.ui.SearchTransition
 import com.mobile.skwirl.feature.weather.search.ui.rememberSearchBarShared
@@ -206,6 +207,7 @@ private fun MoreMenu(
             }
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.weather_menu_settings)) },
+                modifier = Modifier.benchmarkSelectorTag("benchmarkSettingsMenuItem"),
                 onClick = {
                     open = false
                     menu.opener.open()

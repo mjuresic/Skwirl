@@ -16,7 +16,8 @@ Out: invented numbers.
 ## Tests
 The [emulator checkpoint](../PERFORMANCE.md#emulator-development-evidence) records TTID and frame
 CPU duration. TTFD and DashboardScroll with a required Baseline Profile are pending re-run.
-Physical-device measurements are pending.
+The checkpoint's saved-place switch preceded the rename to `PlaceSwitchBenchmark` and the move
+of sheet opening into iteration setup. Physical-device measurements are pending.
 
 ## Validation
 ```bash
