@@ -80,8 +80,9 @@ was completed in T-012 (verified against `services.gradle.org`, wrapper upgraded
 | Roborazzi | 1.79.0 | JVM screenshot tests and Gradle plugin, ADR-0004 | W-016 ✅ (`:feature:weather` record + verify with AGP 9.5.3, Gradle 9.9.3 configuration cache, Robolectric 4.18.1 SDK 33; a missing or wrong golden fails the gate) |
 | Compose Preview Screenshot Testing plugin | none stable (0.0.1-alpha16) | rejected, ADR-0004 | — |
 | ATF accessibility-test-framework | 4.1.1 (transitive) | used by `enableAccessibilityChecks()`; version comes from `ui-test-junit4-accessibility` 1.13.1, not pinned by us | W-006 ✅ (instrumented) |
-| Benchmark macro / baselineprofile plugin | 1.5.0 / 1.5.0 | | — |
-| profileinstaller | 1.4.1 | | — |
+| AndroidX Macrobenchmark `androidx.benchmark:benchmark-macro-junit4` | 1.5.0 | Stable 2026-09-09. Test APK only. [AndroidX Benchmark release notes](https://developer.android.com/jetpack/androidx/releases/benchmark#1.5.0) | Q-001/Q-002 build and device validation pending |
+| Baseline Profile Gradle plugin `androidx.baselineprofile` | 1.5.0 | Stable 2026-09-09. The Benchmark train supports the AGP 9 DSL. [AndroidX Benchmark release notes](https://developer.android.com/jetpack/androidx/releases/benchmark#1.5.0), [plugin marker](https://dl.google.com/dl/android/maven2/androidx/baselineprofile/group-index.xml) | Q-001 build and generation pending |
+| AndroidX ProfileInstaller `androidx.profileinstaller:profileinstaller` | 1.4.1 | Stable 2024-10-02. App runtime. [AndroidX ProfileInstaller release notes](https://developer.android.com/jetpack/androidx/releases/profileinstaller#1.4.1) | Q-001 release packaging pending |
 | LeakCanary | 2.14 | debug only; 3.0 is alpha (the metadata `<release>` points at `3.0-alpha-9`) | T-008 ✅ (starts on API 37; absent from release dex and manifest) |
 
 **T-006 re-verification (2026-12-07)**, `maven-metadata.xml` read for each:

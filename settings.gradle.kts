@@ -26,6 +26,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "Skwirl"
 include(":app")
+include(":benchmark")
 include(":core:data")
 include(":core:designsystem")
 include(":core:domain")

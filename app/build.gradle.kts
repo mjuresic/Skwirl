@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.skwirl.android.compose)
     alias(libs.plugins.skwirl.hilt)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.androidx.baselineprofile)
 }
 
 // Conditional Firebase wiring (SPEC §9.1, ADR-0006): active only when app/google-services.json exists or when an
@@ -18,7 +19,8 @@ val googleServicesConfigFile =
     } else {
         layout.projectDirectory.file("google-services.json")
     }
-val firebaseConfigured = providers.fileContents(googleServicesConfigFile).asBytes.isPresent
+val firebaseDisabled = providers.gradleProperty("skwirl.disableFirebase").map(String::toBoolean).getOrElse(false)
+val firebaseConfigured = !firebaseDisabled && providers.fileContents(googleServicesConfigFile).asBytes.isPresent
 // Explicit opt-in for Crashlytics R8 mapping upload so local or synthetic-config release builds never upload to Google.
 val crashlyticsUploadEnabled =
     providers
@@ -69,6 +71,7 @@ android {
         buildConfigField("boolean", "JOURNEY_ENABLED", journeyEnabled.toString())
         // True only when Firebase plugins and SDKs are wired into this build (ADR-0006).
         buildConfigField("boolean", "FIREBASE_CONFIGURED", firebaseConfigured.toString())
+        buildConfigField("boolean", "BENCHMARK_SELECTORS", "false")
     }
 
     buildFeatures {
@@ -85,6 +88,21 @@ android {
             optimization {
                 enable = true
             }
+        }
+        // AndroidX configures these release extensions for measurement and unminified profile capture.
+        create("benchmarkRelease") {
+            initWith(getByName("release"))
+            optimization.enable = true
+            buildConfigField("boolean", "BENCHMARK_SELECTORS", "true")
+            applicationIdSuffix = ".benchmark"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+        }
+        create("nonMinifiedRelease") {
+            buildConfigField("boolean", "BENCHMARK_SELECTORS", "true")
+            applicationIdSuffix = ".benchmark"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
         }
         // The release build, installable next to debug on any machine: signed with the local debug key.
         val review =
@@ -131,6 +149,35 @@ android {
     }
 }
 
+// Only release has a producer variant. Review and smoke keep their original build variants.
+androidComponents {
+    // Benchmark-only seeding hooks, registered per variant: build-type source sets of the AndroidX profile build types
+    // leaked into each other (both hook twins compiled into one variant), the variant API cannot.
+    onVariants { variant ->
+        val benchmarkVariant = variant.buildType in setOf("benchmarkRelease", "nonMinifiedRelease")
+        variant.sources.kotlin?.addStaticSourceDirectory(if (benchmarkVariant) "src/benchmark/kotlin" else "src/benchmarkNoOp/kotlin")
+        if (benchmarkVariant) variant.sources.assets?.addStaticSourceDirectory("../core/data/src/test/resources/openmeteo")
+    }
+    val unusedProfileBuildTypes = setOf("benchmarkReview", "nonMinifiedReview", "benchmarkMinifiedSmoke", "nonMinifiedMinifiedSmoke")
+    beforeVariants { variant ->
+        if (variant.buildType in unusedProfileBuildTypes) {
+            variant.enable = false
+        }
+    }
+}
+
+baselineProfile {
+    automaticGenerationDuringBuild = false
+    saveInSrc = true
+    mergeIntoMain = false
+    dexLayoutOptimization = true
+    variants {
+        create("release") {
+            from(project(":benchmark"))
+        }
+    }
+}
+
 dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:designsystem"))
@@ -150,6 +197,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.navigation3.ui)
+    implementation(libs.androidx.profileinstaller)
     implementation(libs.kotlinx.serialization.core)
     if (firebaseConfigured) {
         // Main Firebase modules only (BoM 35.2.0); no discontinued -ktx modules and never firebase-analytics (SPEC §9.1).

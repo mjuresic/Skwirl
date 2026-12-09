@@ -4,6 +4,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import com.mobile.skwirl.benchmark.BenchmarkHooks
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.navigation.SkwirlApp
 import com.mobile.skwirl.navigation.enabledDestinations
@@ -11,12 +16,23 @@ import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (BuildConfig.BENCHMARK_SELECTORS && BenchmarkHooks.startFixtureSetup(this)) return
+
         enableEdgeToEdge()
         setContent {
             SkwirlTheme {
-                SkwirlApp(destinations = enabledDestinations(BuildConfig.JOURNEY_ENABLED))
+                SkwirlApp(
+                    destinations = enabledDestinations(BuildConfig.JOURNEY_ENABLED),
+                    modifier =
+                        if (BuildConfig.BENCHMARK_SELECTORS) {
+                            Modifier.semantics { testTagsAsResourceId = true }
+                        } else {
+                            Modifier
+                        },
+                )
             }
         }
     }
