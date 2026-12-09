@@ -115,7 +115,7 @@ roles:
 
 # Measured quota only. Never dispatch to an exhausted provider. Keep ~20% of each weekly budget for final validation (Dec 11).
 quota:
-  codex:       {state: exhausted, observed: "weekly limit hit during W-016 (2026-12-09)", resets: "2026-12-10 14:02", source: "Codex error message"}
+  codex:       {state: available, remaining: unknown, observed: "weekly limit hit during W-016 (2026-12-09); owner reported the weekly reset 2026-12-09", source: "owner message; check T3 Usage view"}
   antigravity_gemini: {weekly_remaining: 0.40, five_hour_remaining: 0.85, weekly_reset: "2026-12-14T02:29Z", measured: "2026-12-09 agy usage --json", reserve_floor: 0.20}
   antigravity_hosted_claude: {weekly_remaining: 1.00, measured: "2026-12-09 agy usage --json"}
   claude:      {state: available, remaining: unknown, observed: "5-hour limit hit 2026-12-08 and during W-013", source: "interactive /usage only"}

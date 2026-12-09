@@ -13,7 +13,7 @@ Single source of truth for status. Update in the same commit as each task. Statu
 
 ## Next eligible tasks (dependencies done)
 
-Now: W-009…W-014, W-016, W-018 done (main 574b453). In progress: W-017, T-011 (2026-12-09). Remaining P0 per `docs/PLAN.md`: W-015 (CUJ tests; UI Automator would be a new dependency → owner approval), W-017, W-019, W-020, T-011; W-022 EN+HR is P2. Codex quota resets 2026-12-10 14:02. Routing-v2 adopted (config.yaml `tiers`, `quota`, `routing.log`).
+Now: W-009…W-014, W-016, W-018 done (main 574b453). In progress: W-017, T-011 (2026-12-09). Remaining P0 per `docs/PLAN.md`: W-015 (CUJ tests; UI Automator would be a new dependency → owner approval), W-017, W-019, W-020, T-011; W-022 EN+HR is P2. Codex weekly quota reset (owner, 2026-12-09). Routing-v2 adopted (config.yaml `tiers`, `quota`, `routing.log`).
 
 ## Environment facts (verified 2026-12-07)
 
