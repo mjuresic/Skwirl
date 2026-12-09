@@ -172,8 +172,8 @@ internal class RefreshCoordinator(
                 completions++
                 statuses.value += key to RefreshStatus(lastError = error, hold = hold, completion = completions)
             } else if (hold != null) {
-                // Forgotten meanwhile: only the provider's wait still counts, not the outcome.
-                statuses.value += key to currentStatus(key).copy(hold = hold)
+                // Keep the reason for the hold without changing a newer refresh's lifecycle.
+                statuses.value += key to currentStatus(key).copy(lastError = error, hold = hold)
             }
             dropUnusedStatuses()
         }

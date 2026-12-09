@@ -35,6 +35,23 @@ class RefreshCoordinatorTest {
     ) = refresh(key, RefreshTrigger.EXPLICIT) { DomainResult.Failure(error) }.result.await()
 
     @Test
+    fun `a rate limit that arrives after clear still explains the hold`() =
+        runTest {
+            val coordinator = coordinator()
+            val gate = CompletableDeferred<DomainResult<Forecast, WeatherError>>()
+            val running = coordinator.refresh(held, RefreshTrigger.EXPLICIT) { gate.await() }
+            runCurrent()
+
+            coordinator.forget()
+            gate.complete(DomainResult.Failure(limited))
+            running.result.await()
+
+            val retained = coordinator.refresh(held, RefreshTrigger.AUTOMATIC) { error("Hold should block refresh") }
+            assertEquals(limited, retained.status.lastError)
+            assertEquals(false, retained.status.isRefreshing)
+        }
+
+    @Test
     fun `unobserved failures are dropped while a live hold survives`() =
         runTest {
             val coordinator = coordinator()
