@@ -5,14 +5,13 @@ Single source of truth for status. Update in the same commit as each task. Statu
 
 ## Current state — coordinator recovery, 2026-12-09
 
-The canonical checkout is on local `main` with W-022 (`f5256f4`) and J-005 (`a991663`) integrated. The benchmark selector and regenerated profiles are checkpointed in `5e6902a` on their original branch. See the [recovery checkpoint](COORDINATOR_RECOVERY.md). Delivery is Friday, December 11, end of day Zagreb time.
+The canonical checkout is on local `main` with W-022 (`f5256f4`), J-005 (`a991663`) J-006 (`306c231`) and J-007 integrated. The benchmark selector and regenerated profiles are checkpointed in `5e6902a` on their original branch. See the [recovery checkpoint](COORDINATOR_RECOVERY.md). Delivery is Friday, December 11, end of day Zagreb time.
 
 ## Next eligible tasks (dependencies done)
 
 1. Complete remaining Weather release evidence. Native Android per-app language selection passed on API 37.
-2. J-006: the HTTP-boundary repair passed the full gate. Await approval for the final scoped review before local integration.
-3. J-007 can build against the verified J-006 candidate in a separate worktree. Integrate in dependency order. Journey stays off in the submission build until complete.
-4. Replace provisional artwork with the official owner-supplied illustrations when available. Preserve existing startup, accessibility, motion and adaptive-layout behavior.
+2. Continue the J-008 and J-011 worktrees from their existing checkpoints. Journey stays off in the submission build until complete.
+3. Replace provisional artwork with the official owner-supplied illustrations when available. Preserve existing startup, accessibility, motion and adaptive-layout behavior.
 
 ## Environment facts (verified 2026-12-07)
 
@@ -114,10 +113,10 @@ progress text.
 | W-021 | done (2026-12-08, on `overnight/integration`) | T3: writer claude-opus-5-5 high (resumed after Claude limit): bundled subset Fraunces + Inter (OFL 1.1, google/fonts @1179807583d5, 386,772 B, reproducible script), v2 type roles + hero text styles, hero/sheet/tile/chart roles, 16 condition × day/night atmospheres, `AtmosphereBackground` (crossfade, one-off glow settle, reduced motion, pause off-screen), refined components, night icons, previews + opt-in Robolectric capture (71 PNGs/iteration, 4 iterations). Reviews: codex code r1 (3 major) + antigravity visual critique (4 must) → writer repair; codex r2 (1 major, glow-less arrival) → lead fix with mutation-checked test → codex r3 approve. Dark day glows changed to cool azure (contrast 6440/0 failing). Gate on integration: `qualityCheck assembleDebug assembleRelease assembleReview assembleMinifiedSmoke` exit 0. 65 designsystem tests. |
 | J-001 – J-004 | done (2026-12-09) | Integrated at `b553079`; route geometry, timed checkpoints, hazard evaluation and zone merging, including J-001/J-002 repairs and accepted ADR-0012. See run routing logs. |
 | J-005 | integrated (2026-12-09) | `a991663`; independent fresh Codex review approved after automatic review denied external source access. Candidate Gradle gate passed and three synthetic routes were found in the debug APK. Live Mapbox is pending credentials. ADR-0013 remains proposed. |
-| J-006 | in-progress (orchestrator: t3code) | Two independent rounds identified the cross-load 429 hold, adjacent empty bucket and cancelled-wave race. The owner-authorized third review found a short 429 retry race upstream in the HTTP executor. Its repair passed the full gate; further review requires owner disposition. |
-| J-007 | in-progress (orchestrator: t3code; validation and review) | Isolated writer finished nine files and passed standalone checks. Gradle validation and independent review are in progress. J-006 remains a separate patch dependency. |
-| J-008 | in-progress (orchestrator: t3code; dispatch pending) | Use the completed J-007 interfaces as a staged build dependency. Integrate in dependency order. |
-| J-011 | in-progress (orchestrator: t3code; dispatch pending) | Use the completed J-007 offline evaluation contract as a staged build dependency. Integrate in dependency order. |
+| J-006 | integrated (2026-12-09) | `306c231`; owner-authorized final Codex review approved the exact patch. The HTTP-boundary 429 hold preserves Weather retry behavior and survives cancellation. Full gate passed in a fresh Gradle process; route repository 13/13 and sampler 3/3. |
+| J-007 | integrated (2026-12-09) | Planning orchestrates route, checkpoints, forecast prefetch and hazard assessment. Offline reevaluation makes zero provider calls. Independent round 2 approved after input-only Android saved-state restoration moved to J-008. Full Gradle gate and debug assembly passed in a fresh process. |
+| J-008 | in-progress (orchestrator: t3code; isolated writer) | Quota interruption preserved eight J-008 files. Resumed in the same worktree after reset using the completed J-007 contracts as a staged dependency. |
+| J-011 | in-progress (orchestrator: t3code; isolated writer) | Quota interruption preserved the slot tests. Resumed in the same worktree after reset using the completed J-007 offline evaluation contract. |
 | J-009, J-010, J-012–J-014 | todo | Start after task dependencies. Submission flag defaults off. |
 | G-001 – G-007 | deferred (owner 2026-12-09: optional backlog, not scheduled) | |
 | X-001 – X-006 | deferred (owner 2026-12-09) | |
