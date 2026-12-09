@@ -74,7 +74,7 @@ was completed in T-012 (verified against `services.gradle.org`, wrapper upgraded
 | Turbine `app.cash.turbine:turbine` | 1.2.1 | | T-006 ✅ |
 | Truth | 1.4.5 | optional; not adopted in T-006, JUnit assertions suffice | — |
 | AndroidX Test core / runner / ext-junit / espresso | 1.7.0 / 1.7.0 / 1.3.0 / 3.7.0 | ext-junit + espresso in catalog since T-002 (template had 1.1.5 / 3.5.1); core + runner added in T-006. 1.8.0 / 1.4.0 / 3.8.0 lines are alpha only | T-006 ✅ (instrumented launch smoke test 1/1 on Pixel_7_Pro AVD, Android 17; API 33 not tested) |
-| UI Automator | 2.4.1 | | — |
+| `androidx.test.uiautomator:uiautomator` | 2.4.1 | `:app` androidTest only. Released 2026-11-04, verified 2026-12-09. [AndroidX release notes](https://developer.android.com/jetpack/androidx/releases/test-uiautomator#2.4.1) | W-015 |
 | Robolectric | 4.18.1 | JVM Compose tests in `:core:designsystem` (also Roborazzi later) and Room in-memory tests in `:core:data`. Runs SDK 33: the test JVM is the JDK 17 toolchain and SDK 36+ needs Java 21. Downloads its `android-all` jar from Maven Central on first run | W-006 ✅ (JVM Compose tests, native graphics); W-004 ✅ (`:core:data` Room in-memory tests) |
 | Compose UI test (`ui-test-junit4`, `ui-test-junit4-accessibility`, `ui-test-manifest`), `foundation` | BOM (1.13.1) | `enableAccessibilityChecks()` needs API 34+ **and a device**: under Robolectric ATF stops at `AndroidComposeView` and reports every check NOT_RUN | W-006 ✅ (JVM semantics tests; ATF checks 4/4 on Pixel_7_Pro AVD, Android 17) |
 | Roborazzi | 1.79.0 | JVM screenshot tests and Gradle plugin, ADR-0004 | W-016 ✅ (`:feature:weather` record + verify with AGP 9.5.3, Gradle 9.9.3 configuration cache, Robolectric 4.18.1 SDK 33; a missing or wrong golden fails the gate) |
