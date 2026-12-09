@@ -9,6 +9,8 @@ import com.mobile.skwirl.core.domain.weather.WeatherError
 import com.mobile.skwirl.core.testing.place.FakePlaceSearchRepository
 import com.mobile.skwirl.core.testing.place.PlaceSearchRequest
 import com.mobile.skwirl.feature.weather.dashboard.FakeNetworkMonitor
+import com.mobile.skwirl.feature.weather.diagnostics.FakeWeatherTraces
+import com.mobile.skwirl.feature.weather.diagnostics.WeatherTraces
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -120,6 +122,7 @@ internal class PlaceSearchHarness(
     val repository = FakePlaceSearchRepository(handler)
     val recentSearches = ObservedRecentSearches(InMemoryRecentSearches(maxEntries = maxRecents))
     val network = FakeNetworkMonitor(initialOnline)
+    val traces = FakeWeatherTraces()
     var language: String? = initialLanguage
     val store = ViewModelStore()
 
@@ -128,6 +131,7 @@ internal class PlaceSearchHarness(
         presentationDispatcher: CoroutineDispatcher = dispatcher,
         key: String = "search",
         recents: RecentSearches = recentSearches,
+        weatherTraces: WeatherTraces = traces,
     ): PlaceSearchViewModel =
         PlaceSearchViewModel(
             savedState = savedState,
@@ -136,6 +140,7 @@ internal class PlaceSearchHarness(
             networkMonitor = network,
             languageProvider = { language },
             presentationDispatcher = presentationDispatcher,
+            traces = weatherTraces,
         ).also { store.put(key, it) }
 }
 

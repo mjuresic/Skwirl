@@ -12,6 +12,8 @@ import com.mobile.skwirl.core.domain.weather.WeatherError
 import com.mobile.skwirl.core.domain.weather.WeatherRepository
 import com.mobile.skwirl.core.testing.time.MutableClock
 import com.mobile.skwirl.core.testing.weather.FakeWeatherRepository
+import com.mobile.skwirl.feature.weather.diagnostics.FakeWeatherTraces
+import com.mobile.skwirl.feature.weather.diagnostics.WeatherTraces
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -98,12 +100,14 @@ internal class DashboardHarness(
     val network = FakeNetworkMonitor(initialOnline)
     val storage = FakeForecastStorage()
     val clock = MutableClock(Retrieved)
+    val traces = FakeWeatherTraces()
     val store = ViewModelStore()
 
     fun viewModel(
         savedState: SavedStateHandle = SavedStateHandle(),
         defaultPlace: DefaultPlaceProvider = DefaultPlaceProvider { Zagreb },
         presentationDispatcher: CoroutineDispatcher = dispatcher,
+        weatherTraces: WeatherTraces = traces,
     ): WeatherDashboardViewModel =
         WeatherDashboardViewModel(
             savedState = savedState,
@@ -114,6 +118,7 @@ internal class DashboardHarness(
             localeProvider = { Locale.UK },
             defaultPlaceProvider = defaultPlace,
             presentationDispatcher = presentationDispatcher,
+            traces = weatherTraces,
         ).also { store.put("dashboard", it) }
 }
 

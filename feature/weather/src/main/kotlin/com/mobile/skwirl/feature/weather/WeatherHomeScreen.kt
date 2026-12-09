@@ -1,5 +1,6 @@
 package com.mobile.skwirl.feature.weather
 
+import androidx.activity.compose.ReportDrawn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.mobile.skwirl.feature.weather.dashboard.WeatherDashboardViewModel
 import com.mobile.skwirl.feature.weather.dashboard.WeatherMessage
+import com.mobile.skwirl.feature.weather.dashboard.WeatherUiState
 import com.mobile.skwirl.feature.weather.dashboard.ui.DashboardDimens
 import com.mobile.skwirl.feature.weather.dashboard.ui.HomeMenu
 import com.mobile.skwirl.feature.weather.dashboard.ui.WeatherDashboard
@@ -75,6 +77,8 @@ fun WeatherHomeScreen(
     menu: HomeMenu? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    // Fully drawn = first meaningful screen: forecast content, or the first-run welcome (no place yet). Never Loading/Error.
+    if (state is WeatherUiState.Content || state is WeatherUiState.NoPlace) ReportDrawn()
     val updated = stringResource(R.string.weather_forecast_updated)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var fallbackAnnouncement by remember { mutableStateOf<String?>(null) }

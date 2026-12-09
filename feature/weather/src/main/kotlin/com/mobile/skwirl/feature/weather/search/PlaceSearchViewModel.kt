@@ -11,7 +11,11 @@ import com.mobile.skwirl.core.domain.result.DomainResult
 import com.mobile.skwirl.core.domain.weather.NetworkFailureKind
 import com.mobile.skwirl.core.domain.weather.WeatherError
 import com.mobile.skwirl.feature.weather.dashboard.PresentationDispatcher
+import com.mobile.skwirl.feature.weather.diagnostics.CitySearchTrace
+import com.mobile.skwirl.feature.weather.diagnostics.NoOpWeatherTraces
+import com.mobile.skwirl.feature.weather.diagnostics.WeatherTraces
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -125,6 +129,7 @@ private data class PipelineSnapshot(
 @HiltViewModel
 class PlaceSearchViewModel
     @Inject
+    @Suppress("LongParameterList")
     constructor(
         private val savedState: SavedStateHandle,
         private val repository: PlaceSearchRepository,
@@ -132,6 +137,7 @@ class PlaceSearchViewModel
         private val networkMonitor: NetworkMonitor,
         private val languageProvider: SearchLanguageProvider,
         @PresentationDispatcher private val presentationDispatcher: CoroutineDispatcher,
+        private val traces: WeatherTraces = NoOpWeatherTraces,
     ) : ViewModel() {
         private val initialQuery: String = savedState.get<String>(SEARCH_QUERY_KEY).orEmpty()
         private val generationCounter = AtomicLong(0L)
@@ -371,36 +377,23 @@ class PlaceSearchViewModel
             }
 
         private suspend fun executeSearch(request: SearchRequest): SearchPhase {
-            if (!online.value && !request.explicitRetry) {
-                return SearchPhase.Offline(
-                    generation = request.generation,
-                    query = request.normalizedQuery,
-                    error = WeatherError.Network(NetworkFailureKind.OFFLINE),
-                )
-            }
-            val language = languageProvider.language()?.trim()?.takeIf { it.isNotEmpty() }
-            return when (
-                val result =
-                    repository.search(
-                        query = request.normalizedQuery,
-                        limit = PlaceSearchRepository.DEFAULT_LIMIT,
-                        language = language,
-                    )
-            ) {
-                is DomainResult.Success -> {
-                    if (result.value.isEmpty()) {
-                        SearchPhase.Empty(request.generation, request.normalizedQuery)
+            currentCoroutineContext().ensureActive()
+            if (requests.value.generation != request.generation) return SearchPhase.Idle(request.generation)
+            return traces.startCitySearch().measure { trace ->
+                if (!online.value && !request.explicitRetry) {
+                    val offlineError = WeatherError.Network(NetworkFailureKind.OFFLINE)
+                    trace.onResult(DomainResult.Failure(offlineError), fromNetwork = false)
+                    SearchPhase.Offline(request.generation, request.normalizedQuery, offlineError)
+                } else {
+                    val language = languageProvider.language()?.trim()?.takeIf { it.isNotEmpty() }
+                    val result = repository.search(request.normalizedQuery, PlaceSearchRepository.DEFAULT_LIMIT, language)
+                    currentCoroutineContext().ensureActive()
+                    if (requests.value.generation != request.generation) {
+                        trace.onCancelled()
+                        SearchPhase.Idle(request.generation)
                     } else {
-                        SearchPhase.Results(request.generation, request.normalizedQuery, result.value.toSearchItems())
-                    }
-                }
-
-                is DomainResult.Failure -> {
-                    val error = result.error
-                    if (error is WeatherError.Network && error.kind == NetworkFailureKind.OFFLINE) {
-                        SearchPhase.Offline(request.generation, request.normalizedQuery, error)
-                    } else {
-                        SearchPhase.Error(request.generation, request.normalizedQuery, error)
+                        trace.onResult(result, fromNetwork = true)
+                        toSettledPhase(request, result)
                     }
                 }
             }
@@ -443,6 +436,43 @@ internal fun reduceSearchState(
         recentSearches = recentItems,
     )
 }
+
+@Suppress("TooGenericExceptionCaught")
+private inline fun <T> CitySearchTrace.measure(block: (CitySearchTrace) -> T): T =
+    try {
+        block(this)
+    } catch (cancellation: CancellationException) {
+        onCancelled()
+        throw cancellation
+    } catch (unexpected: Throwable) {
+        onResult(DomainResult.Failure(WeatherError.Unknown()), fromNetwork = true)
+        throw unexpected
+    } finally {
+        stop()
+    }
+
+private fun toSettledPhase(
+    request: SearchRequest,
+    result: DomainResult<List<Place>, WeatherError>,
+): SearchPhase =
+    when (result) {
+        is DomainResult.Success -> {
+            if (result.value.isEmpty()) {
+                SearchPhase.Empty(request.generation, request.normalizedQuery)
+            } else {
+                SearchPhase.Results(request.generation, request.normalizedQuery, result.value.toSearchItems())
+            }
+        }
+
+        is DomainResult.Failure -> {
+            val error = result.error
+            if (error is WeatherError.Network && error.kind == NetworkFailureKind.OFFLINE) {
+                SearchPhase.Offline(request.generation, request.normalizedQuery, error)
+            } else {
+                SearchPhase.Error(request.generation, request.normalizedQuery, error)
+            }
+        }
+    }
 
 private fun SearchPhase.toContent(recentItems: List<PlaceSearchItemUi>): PlaceSearchContent =
     when (this) {

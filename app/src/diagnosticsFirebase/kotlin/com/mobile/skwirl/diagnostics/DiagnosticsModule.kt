@@ -1,6 +1,7 @@
 package com.mobile.skwirl.diagnostics
 
 import com.mobile.skwirl.core.data.diagnostics.Diagnostics
+import com.mobile.skwirl.feature.weather.diagnostics.WeatherTraces
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -17,4 +18,8 @@ object DiagnosticsModule {
     @Provides
     @Singleton
     fun provideDiagnostics(): Diagnostics = createFirebaseDiagnostics()
+
+    @Provides
+    @Singleton
+    fun provideWeatherTraces(diagnostics: Diagnostics): WeatherTraces = createFirebaseWeatherTraces(diagnostics)
 }

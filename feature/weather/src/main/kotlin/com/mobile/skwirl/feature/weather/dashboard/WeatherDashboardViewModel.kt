@@ -11,7 +11,11 @@ import com.mobile.skwirl.core.domain.weather.ForecastSnapshot
 import com.mobile.skwirl.core.domain.weather.ForecastStorage
 import com.mobile.skwirl.core.domain.weather.WeatherError
 import com.mobile.skwirl.core.domain.weather.WeatherRepository
+import com.mobile.skwirl.feature.weather.diagnostics.DashboardLoadTrace
+import com.mobile.skwirl.feature.weather.diagnostics.NoOpWeatherTraces
+import com.mobile.skwirl.feature.weather.diagnostics.WeatherTraces
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -19,6 +23,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingCommand
@@ -60,6 +65,12 @@ private class Outcome(
     val message: WeatherMessage,
 )
 
+/** Marks that [selection] at [clearCount] has already settled its initial dashboard load trace. */
+private class SettledLoad(
+    val selection: Selection,
+    val clearCount: Long,
+)
+
 /** A deferred automatic reconnect refresh tied to the connectivity [generation] whose debounce armed it. */
 private data class PendingReconnect(
     val selection: Selection,
@@ -98,6 +109,7 @@ class WeatherDashboardViewModel
         private val localeProvider: LocaleProvider,
         defaultPlaceProvider: DefaultPlaceProvider,
         @PresentationDispatcher presentationDispatcher: CoroutineDispatcher,
+        private val traces: WeatherTraces = NoOpWeatherTraces,
     ) : ViewModel() {
         private val persistedSelection = defaultPlaceProvider.selections
         private val selection =
@@ -126,6 +138,9 @@ class WeatherDashboardViewModel
          */
         private var rendered: Pair<Place, Long>? = null
 
+        @Volatile
+        private var settledLoad: SettledLoad? = null
+
         // Only the latest matters: an outcome nobody saw is not replayed after newer ones.
         private val outcomes = Channel<Outcome>(capacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
@@ -133,6 +148,7 @@ class WeatherDashboardViewModel
         private val forgetShownForecast: () -> Unit = {
             pendingReconnect = null
             activeSnapshot.value = null
+            settledLoad = null
             refreshJob?.cancel()
             refreshJob = null
             attempt.value = null
@@ -207,6 +223,7 @@ class WeatherDashboardViewModel
         /** The action of the error state and the banner; the same request as [refresh]. */
         fun retry() = refresh()
 
+        @Suppress("TooGenericExceptionCaught")
         private fun startRefresh(
             selected: Selection,
             place: Place,
@@ -217,14 +234,33 @@ class WeatherDashboardViewModel
                 viewModelScope.launch {
                     val job = coroutineContext[Job]
                     val running = RefreshAttempt(place, isRunning = true)
+                    val hadCachedForecast = activeSnapshot.value?.forecast != null
+                    val trace = traces.startDashboardLoad()
                     attempt.value = running
                     var recordedFailure: WeatherError? = null
                     var succeeded = false
                     try {
                         val result = if (automatic) repository.refreshAutomatically(place) else repository.refresh(place)
-                        succeeded = result is DomainResult.Success
+                        coroutineContext.ensureActive()
+                        when (result) {
+                            is DomainResult.Success -> {
+                                trace.onSuccess(fromCache = false)
+                                succeeded = true
+                            }
+
+                            is DomainResult.Failure -> {
+                                trace.onFailure(result.error, hadCachedForecast = hadCachedForecast)
+                            }
+                        }
                         recordedFailure = handleRefreshResult(selected, result, automatic)
+                    } catch (cancellation: CancellationException) {
+                        trace.onCancelled()
+                        throw cancellation
+                    } catch (unexpected: Throwable) {
+                        trace.onFailure(WeatherError.Unknown(), hadCachedForecast = hadCachedForecast)
+                        throw unexpected
                     } finally {
+                        trace.stop()
                         // Also on cancellation, so the screen is never left refreshing.
                         attempt.compareAndSet(running, RefreshAttempt(place, false, recordedFailure, clock.instant()))
                         if (refreshJob === job) refreshJob = null
@@ -263,48 +299,62 @@ class WeatherDashboardViewModel
         private fun dashboard(selected: Selection): Flow<WeatherUiState> =
             channelFlow {
                 val place = checkNotNull(selected.place)
-                val building = place to storage.clears.value
+                val clearsAtStart = storage.clears.value
+                val building = place to clearsAtStart
                 if (rendered != building) {
                     rendered = building
                     send(WeatherUiState.Loading(place.toUi()))
                 }
-
-                val latestSnapshot = MutableStateFlow<ForecastSnapshot?>(null)
-                val supersededOffline = MutableStateFlow<ForecastSnapshot?>(null)
-                val connectivity =
-                    observeReconnects(this, selected) {
-                        latestSnapshot.value?.takeIf { it.lastError?.isOffline == true }?.let { supersededOffline.value = it }
-                        clearOfflineAttempt(place)
+                val alreadySettled = settledLoad?.let { it.selection === selected && it.clearCount == clearsAtStart } == true
+                val activeLoad =
+                    ActiveDashboardLoad(if (alreadySettled) null else traces.startDashboardLoad()) {
+                        settledLoad = SettledLoad(selected, clearsAtStart)
                     }
 
-                var refreshBaseline: Instant? = null
-                val snapshots =
-                    repository.observeForecast(place).onEach { snapshot ->
-                        latestSnapshot.value = snapshot
-                        activeSnapshot.value = snapshot
-                        if (snapshot !== supersededOffline.value) supersededOffline.value = null
-                        if (!snapshot.isRefreshing) {
-                            viewModelScope.launch { consumePendingReconnectIfIdle(selected) }
+                activeLoad.execute {
+                    val latestSnapshot = MutableStateFlow<ForecastSnapshot?>(null)
+                    val supersededOffline = MutableStateFlow<ForecastSnapshot?>(null)
+                    val connectivity =
+                        observeReconnects(this, selected) {
+                            latestSnapshot.value?.takeIf { it.lastError?.isOffline == true }?.let { supersededOffline.value = it }
+                            clearOfflineAttempt(place)
                         }
-                        refreshBaseline =
-                            advanceBackgroundRefresh(refreshBaseline, snapshot) { updatedAt ->
-                                viewModelScope.launch {
-                                    if (selection.value === selected && attempt.value?.isRunning != true) {
-                                        emitForecastUpdatedOnce(selected, updatedAt)
+                    var refreshBaseline: Instant? = null
+                    val snapshots =
+                        repository.observeForecast(place).onEach { snapshot ->
+                            activeLoad.onSnapshot(snapshot)
+                            latestSnapshot.value = snapshot
+                            activeSnapshot.value = snapshot
+                            if (snapshot !== supersededOffline.value) supersededOffline.value = null
+                            if (!snapshot.isRefreshing) viewModelScope.launch { consumePendingReconnectIfIdle(selected) }
+                            refreshBaseline =
+                                advanceBackgroundRefresh(refreshBaseline, snapshot) { updatedAt ->
+                                    viewModelScope.launch {
+                                        if (selection.value === selected && attempt.value?.isRunning != true) {
+                                            emitForecastUpdatedOnce(selected, updatedAt)
+                                        }
                                     }
                                 }
-                            }
-                    }
+                        }
 
-                combine(
-                    snapshots.repeatedAsTimePasses(clock),
-                    attempt,
-                    connectivity,
-                    supersededOffline,
-                ) { snapshot, latestAttempt, online, superseded ->
-                    val effective = effectiveSnapshot(snapshot, online, superseded)
-                    reducer.reduce(effective, latestAttempt, clock.instant(), localeProvider.locale(), online)
-                }.collect { send(it) }
+                    combine(
+                        snapshots.repeatedAsTimePasses(clock),
+                        attempt,
+                        connectivity,
+                        supersededOffline,
+                    ) { snapshot, latest, online, superseded ->
+                        reducer.reduce(
+                            effectiveSnapshot(snapshot, online, superseded),
+                            latest,
+                            clock.instant(),
+                            localeProvider.locale(),
+                            online,
+                        )
+                    }.collect { state ->
+                        activeLoad.onState(state)
+                        send(state)
+                    }
+                }
             }
 
         private fun observeReconnects(
@@ -452,3 +502,71 @@ private fun advanceBackgroundRefresh(
             null
         }
     }
+
+private class ActiveDashboardLoad(
+    private val trace: DashboardLoadTrace?,
+    private val onSettled: () -> Unit,
+) {
+    private var open = trace != null
+    private var firstSnapshotSeen = false
+    private var firstSnapshotHadForecast = false
+
+    @Suppress("TooGenericExceptionCaught")
+    inline fun execute(block: () -> Unit) {
+        try {
+            block()
+        } catch (cancellation: CancellationException) {
+            closeIfOpen()
+            throw cancellation
+        } catch (unexpected: Throwable) {
+            onFailure(WeatherError.Unknown())
+            throw unexpected
+        } finally {
+            closeIfOpen()
+        }
+    }
+
+    fun onSnapshot(snapshot: ForecastSnapshot) {
+        if (!firstSnapshotSeen) {
+            firstSnapshotSeen = true
+            firstSnapshotHadForecast = snapshot.forecast != null
+        }
+    }
+
+    fun onState(state: WeatherUiState) {
+        if (!open) return
+        when (state) {
+            is WeatherUiState.Content -> {
+                open = false
+                trace?.onSuccess(fromCache = firstSnapshotHadForecast)
+                trace?.stop()
+                onSettled()
+            }
+
+            is WeatherUiState.Error -> {
+                open = false
+                trace?.onFailure(error = state.error, hadCachedForecast = false)
+                trace?.stop()
+                onSettled()
+            }
+
+            is WeatherUiState.Loading,
+            WeatherUiState.NoPlace,
+            -> {}
+        }
+    }
+
+    fun onFailure(error: WeatherError) {
+        if (!open) return
+        open = false
+        trace?.onFailure(error = error, hadCachedForecast = false)
+        trace?.stop()
+    }
+
+    fun closeIfOpen() {
+        if (!open) return
+        open = false
+        trace?.onCancelled()
+        trace?.stop()
+    }
+}

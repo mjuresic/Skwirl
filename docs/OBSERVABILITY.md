@@ -30,11 +30,15 @@ Firebase configuration or connectivity, and reviewers can build, test and run ev
 ### Layering (`Diagnostics` boundary)
 
 - `com.mobile.skwirl.core.data.diagnostics.Diagnostics` (with `DiagnosticsTrace`, `DiagnosticsTraceName`,
-  `DiagnosticsAttribute`, inline `trace(...)`, `DiagnosticsSanitizer`, `DiagnosticsReporter`, `SanitizingDiagnostics`,
-  and `NoOpDiagnostics`) lives in `:core:data` with **zero** Firebase dependencies.
+  `DiagnosticsAttribute`, `WeatherTraceAttributes`, `WeatherDashboardTrace`, `CitySearchDiagnosticsTrace`, inline
+  `trace(...)`, `DiagnosticsSanitizer`, `DiagnosticsReporter`, `SanitizingDiagnostics`, and `NoOpDiagnostics`) lives in
+  `:core:data` with **zero** Firebase dependencies.
 - `:core:domain` stays pure Kotlin with no Android, Hilt or Firebase references (ADR-0002, ADR-0006).
-- `:app` is the only module that conditionally applies Firebase plugins or depends on Firebase SDKs, and binds
-  `Diagnostics` via Hilt (`DiagnosticsModule`).
+- `:feature:weather` depends on `:core:domain` and `:core:designsystem` only (never `:core:data`, ADR-0002) and
+  exposes a minimal, domain-typed `WeatherTraces` seam (`NoOpWeatherTraces` by default) that accepts no free-form
+  strings, coordinates, queries, place names or identifiers.
+- `:app` is the only module that conditionally applies Firebase plugins or depends on Firebase SDKs, and binds both
+  `Diagnostics` and `WeatherTraces` via Hilt (`DiagnosticsModule` in `diagnosticsNoOp` vs `diagnosticsFirebase`).
 
 ## 2. Local setup (owner-provided Firebase project)
 
@@ -71,19 +75,40 @@ SPEC §9.1 treats telemetry privacy as a hard gate. Privacy is enforced structur
 - **Allow-listed trace names and attributes:** `Diagnostics.startTrace(...)` only accepts the six SPEC §9.1
   `DiagnosticsTraceName` enum values (`weather_dashboard_load`, `city_search_response`, `route_plan_load`,
   `route_weather_evaluation`, `map_ready`, `trip_monitor_initialization`). Attributes are restricted to the sealed
-  `DiagnosticsAttribute` hierarchy (`Outcome`, `Source`, `CacheHit`, `Category`, `Stage`) with low-cardinality enum /
-  boolean values, plus runtime allow-list filtering and a 5-attribute cap in `DiagnosticsSanitizer` (unapproved keys
-  or values are dropped before reaching `DiagnosticsReporter`).
+  `DiagnosticsAttribute` hierarchy (`Outcome`, `Source`, `CacheHit`, `Category`, `Stage`, `ResultCountBucket`) with
+  low-cardinality enum / boolean values, plus runtime allow-list filtering and a 5-attribute cap in
+  `DiagnosticsSanitizer` (unapproved keys or values are dropped before reaching `DiagnosticsReporter`).
+- **Consent enforced before any SDK call (`TelemetryConsent`, W-018):** both `SanitizingDiagnostics` and
+  `FirebaseDiagnosticsReporter` default in-memory collection to `false` until `setCollectionEnabled(true)` is applied
+  from `TelemetryConsent`. When disabled, `startTrace(...)` returns an inert no-op trace without allocating or starting
+  a Firebase `Trace`, `recordNonFatal(...)` drops exceptions before reaching Crashlytics, and opting out while a trace
+  is in flight drops subsequent attributes before stopping the underlying handle.
 - **Sanitized non-fatal exceptions:** `SanitizingDiagnostics.recordNonFatal(...)` ignores `CancellationException` and
   rebuilds the throwable and its cause chain into `SanitizedNonFatalException` instances containing **only** the
   low-cardinality `DiagnosticsErrorCategory`, original exception class names, and stack frames. Original exception
   messages, cause messages, and suppressed exceptions are stripped so HTTP URLs with coordinates or queries can never
   leak into Crashlytics.
-- **No automatic HTTP/HTTPS network instrumentation:** Firebase Performance Monitoring for Android provides no per-host
-  or per-URL denylist for automatic bytecode network instrumentation. Because Mapbox Directions URLs carry coordinates
-  in URL paths and Open-Meteo URLs carry coordinates/queries in query parameters, `FirebasePerfExtension` disables
-  automatic bytecode instrumentation (`setInstrumentationEnabled(false)`) across every build type. Never emit
-  per-frame or per-GPS traces; use local Macrobenchmarks for gestures and recomposition.
+- **Endpoint audit and disabled automatic HTTP/HTTPS network instrumentation (W-017):**
+
+  | Endpoint | Request shape | Sensitive data in URL | Decision |
+  |---|---|---|---|
+  | Open-Meteo Forecast & Metadata (`OpenMeteoApi`) | `GET https://api.open-meteo.com/v1/forecast?latitude=...&longitude=...` | Raw coordinates (`latitude`, `longitude`) in query string | Do not auto-instrument; measure via `weather_dashboard_load` custom trace |
+  | Open-Meteo Geocoding (`OpenMeteoGeocodingApi`) | `GET https://geocoding-api.open-meteo.com/v1/search?name=...` | Raw user search query (`name`) in query string | Do not auto-instrument; measure via `city_search_response` custom trace |
+  | Mapbox Directions (M2) | `GET https://api.mapbox.com/directions/v5/.../{lon},{lat};{lon},{lat}` | Raw origin/destination/waypoint coordinates in URL **path** | Do not auto-instrument; measure via `route_plan_load` custom trace |
+
+  Firebase Performance Monitoring for Android provides **no** per-host or per-URL denylist for automatic OkHttp /
+  `HttpURLConnection` bytecode instrumentation. Per SPEC §9.1 (*"Prefer sanitized custom timing traces; do not rely on
+  URL query stripping alone"*), Skwirl confirms automatic HTTP network instrumentation is **already disabled** across
+  every build type (`debug`, `release`, `review`, `minifiedSmoke`):
+  1. In unconfigured builds (default), `com.google.firebase.firebase-perf` is not applied and `firebase-perf` is absent
+     from the classpath.
+  2. In configured builds (`app/build.gradle.kts`), `buildTypes.configureEach` configures `FirebasePerfExtension` with
+     `setInstrumentationEnabled(false)`, disabling bytecode wrapping of OkHttp/URL calls at compile time.
+  3. Debug-only HTTP logging (`RedactedHttpLoggingInterceptor` in `OpenMeteoHttpClient`) logs only HTTP method, encoded
+     path, status code or exception class simple name, and duration — never query strings, headers, bodies or exception
+     messages.
+
+  Never emit per-frame, per-keystroke or per-GPS traces; use local Macrobenchmarks for gestures and recomposition.
 - **No Firebase Analytics:** `firebase-analytics` is never added, even for Crashlytics breadcrumbs.
   - Unconfigured builds have zero `firebase`, `analytics` or `measurement` dependencies on `:app`'s compile/runtime
     classpaths.
@@ -99,6 +124,22 @@ SPEC §9.1 treats telemetry privacy as a hard gate. Privacy is enforced structur
     low-cardinality attributes.
   - Firebase Installations ID: managed by the Firebase SDK solely for telemetry transport/delivery, not linked to any
     user account or location history.
+
+### Weather & search custom traces and `reportFullyDrawn()` (W-017)
+
+All custom trace attributes are built via `WeatherTraceAttributes` in `:core:data` and validated against
+`DiagnosticsSanitizer`. Coordinates, query text, place names, region/country strings, identifiers, HTTP status codes and
+`WeatherError.detail` strings are never read when constructing attributes.
+
+| Trace (`DiagnosticsTraceName`) | Start | Stop | Allow-listed attributes |
+|---|---|---|---|
+| `weather_dashboard_load` | (1) `WeatherDashboardViewModel` starts observing an unsettled `(Selection, clearsCount)` load, or (2) `startRefresh` starts an explicit/retry/reconnect refresh | First `WeatherUiState.Content` or `WeatherUiState.Error` emitted for initial load; repository return for refresh; `finally` on cancellation/superseding by a newer place selection or cache clear (never left open; `CancellationException` always rethrown) | `source` (`cache` \| `network`), `cache_hit` (`true` \| `false`), `outcome` (`success` \| `cancelled` \| `offline` \| `timeout` \| `network_error` \| `http_error` \| `parse_error` \| `rate_limited` \| `not_found` \| `unknown_error`) |
+| `city_search_response` | `PlaceSearchViewModel.executeSearch` after the 300 ms debounce settles (one trace per settled search request; intermediate keystrokes cancelled during debounce emit zero traces) | Search result or typed error returned, or `finally` when cancelled in flight or rejected by the cross-dispatcher generation stale guard (never left open; `CancellationException` always rethrown) | `source` (`network` \| `local` when short-circuited offline), `result_count_bucket` (`0` \| `1-5` \| `6+` on `success`), `outcome` (`success` \| `cancelled` \| `offline` \| `timeout` \| `network_error` \| `http_error` \| `parse_error` \| `rate_limited` \| `not_found` \| `unknown_error`) |
+
+- **Startup time-to-full-display (`Activity.reportFullyDrawn()`):** `WeatherHomeScreen` uses AndroidX
+  `ReportDrawn` to report the first drawn `WeatherUiState.Content`. The activity's reporter handles the one-shot
+  callback across recompositions, refreshes and navigation returns. `Loading`, `NoPlace` and `Error` skip the
+  reporting composable.
 
 ## 4. Consent defaults and Settings API (W-018)
 
@@ -175,9 +216,12 @@ For W-018 (Settings / privacy controls):
     echo "ok: no firebase/analytics/measurement on $cfg"
   done
   ```
-- Unit tests (`DiagnosticsTest`, `DiagnosticsSelectionTest`) verify `NoOpDiagnostics` selection, `trace(...)`
-  start/stop/error/cancellation semantics, nested exception message/URL/coordinate stripping via `DiagnosticsReporter`,
-  unapproved attribute rejection/dropping, absence of Firebase classes on the unconfigured classpath, and the manifest
+- Unit tests (`DiagnosticsTest`, `WeatherDiagnosticsTracesTest`, `DiagnosticsSelectionTest`,
+  `WeatherDashboardTracesTest`, `PlaceSearchTracesTest`, `WeatherFullyDrawnTest`) verify `NoOpDiagnostics` /
+  `NoOpWeatherTraces` selection, `TelemetryConsent` off-by-default gating, hostile-input rejection on
+  `WeatherTraceAttributes`, matched `start`/`stop` pairs across success/typed-error/cancellation/superseding flows
+  without swallowing `CancellationException`, one-shot `reportFullyDrawn()`, nested exception message/URL/coordinate
+  stripping via `DiagnosticsReporter`, absence of Firebase classes on the unconfigured classpath, and the manifest
   opt-out defaults.
 - Unit, UI, benchmark, and replay builds never send external telemetry. If a release CI pipeline later builds signed
   configured artifacts, mount `google-services.json` from the CI secret store outside the checkout, pass

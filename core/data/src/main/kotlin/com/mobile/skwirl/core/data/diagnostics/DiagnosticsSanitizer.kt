@@ -35,6 +35,8 @@ object DiagnosticsSanitizer {
                 DiagnosticsErrorCategory.entries.mapTo(linkedSetOf(), DiagnosticsErrorCategory::wireValue),
             DiagnosticsAttributeKey.STAGE.wireKey to
                 DiagnosticsStage.entries.mapTo(linkedSetOf(), DiagnosticsStage::wireValue),
+            DiagnosticsAttributeKey.RESULT_COUNT_BUCKET.wireKey to
+                DiagnosticsResultCountBucket.entries.mapTo(linkedSetOf(), DiagnosticsResultCountBucket::wireValue),
         )
 
     /**

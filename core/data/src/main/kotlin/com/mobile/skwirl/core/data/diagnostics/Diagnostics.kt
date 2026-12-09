@@ -67,6 +67,7 @@ enum class DiagnosticsAttributeKey(
     CACHE_HIT("cache_hit"),
     CATEGORY("category"),
     STAGE("stage"),
+    RESULT_COUNT_BUCKET("result_count_bucket"),
 }
 
 /** Approved low-cardinality outcome values. */
@@ -79,7 +80,33 @@ enum class DiagnosticsOutcome(
     ERROR("error"),
     TIMEOUT("timeout"),
     OFFLINE("offline"),
+    NETWORK_ERROR("network_error"),
+    HTTP_ERROR("http_error"),
+    PARSE_ERROR("parse_error"),
     RATE_LIMITED("rate_limited"),
+    NOT_FOUND("not_found"),
+    UNKNOWN_ERROR("unknown_error"),
+}
+
+/** Approved low-cardinality search result count buckets. */
+enum class DiagnosticsResultCountBucket(
+    val wireValue: String,
+) {
+    ZERO("0"),
+    ONE_TO_FIVE("1-5"),
+    SIX_PLUS("6+"),
+    ;
+
+    companion object {
+        private const val SMALL_RESULT_MAX = 5
+
+        fun fromCount(count: Int): DiagnosticsResultCountBucket =
+            when {
+                count <= 0 -> ZERO
+                count <= SMALL_RESULT_MAX -> ONE_TO_FIVE
+                else -> SIX_PLUS
+            }
+    }
 }
 
 /** Approved low-cardinality data source values. */
@@ -160,6 +187,13 @@ sealed interface DiagnosticsAttribute {
         val value: DiagnosticsStage,
     ) : DiagnosticsAttribute {
         override val key: DiagnosticsAttributeKey = DiagnosticsAttributeKey.STAGE
+        override val wireValue: String = value.wireValue
+    }
+
+    data class ResultCountBucket(
+        val value: DiagnosticsResultCountBucket,
+    ) : DiagnosticsAttribute {
+        override val key: DiagnosticsAttributeKey = DiagnosticsAttributeKey.RESULT_COUNT_BUCKET
         override val wireValue: String = value.wireValue
     }
 }

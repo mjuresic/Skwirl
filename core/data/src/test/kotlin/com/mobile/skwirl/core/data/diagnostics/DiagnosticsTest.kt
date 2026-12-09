@@ -39,7 +39,7 @@ class DiagnosticsTest {
     @Test
     fun traceStartsAppliesApprovedAttributesAndStopsOnSuccess() {
         val reporter = RecordingReporter()
-        val diagnostics = SanitizingDiagnostics(reporter)
+        val diagnostics = SanitizingDiagnostics(reporter).apply { setCollectionEnabled(true) }
 
         val result =
             diagnostics.trace(
@@ -60,7 +60,7 @@ class DiagnosticsTest {
     @Test
     fun traceStopsAndRethrowsException() {
         val reporter = RecordingReporter()
-        val diagnostics = SanitizingDiagnostics(reporter)
+        val diagnostics = SanitizingDiagnostics(reporter).apply { setCollectionEnabled(true) }
 
         try {
             diagnostics.trace(DiagnosticsTraceName.ROUTE_PLAN_LOAD) { trace ->
@@ -82,7 +82,7 @@ class DiagnosticsTest {
     fun traceStopsAndNeverSwallowsCancellation() =
         runTest {
             val reporter = RecordingReporter()
-            val diagnostics = SanitizingDiagnostics(reporter)
+            val diagnostics = SanitizingDiagnostics(reporter).apply { setCollectionEnabled(true) }
 
             try {
                 diagnostics.trace(DiagnosticsTraceName.WEATHER_DASHBOARD_LOAD) { trace ->
@@ -102,7 +102,7 @@ class DiagnosticsTest {
     @Test
     fun explicitCategoryWinsOverConflictingCategoryAttribute() {
         val reporter = RecordingReporter()
-        SanitizingDiagnostics(reporter).recordNonFatal(
+        SanitizingDiagnostics(reporter).apply { setCollectionEnabled(true) }.recordNonFatal(
             throwable = IllegalStateException("x"),
             category = DiagnosticsErrorCategory.NETWORK,
             attributes = setOf(DiagnosticsAttribute.Category(DiagnosticsErrorCategory.DATABASE)),
@@ -114,7 +114,7 @@ class DiagnosticsTest {
     @Test
     fun recordNonFatalStripsNestedExceptionMessagesUrlsAndCoordinates() {
         val reporter = RecordingReporter()
-        val diagnostics = SanitizingDiagnostics(reporter)
+        val diagnostics = SanitizingDiagnostics(reporter).apply { setCollectionEnabled(true) }
 
         val rootCause =
             RuntimeException(
@@ -172,7 +172,7 @@ class DiagnosticsTest {
     @Test
     fun recordNonFatalHandlesCauseCyclesAndIgnoresCancellation() {
         val reporter = RecordingReporter()
-        val diagnostics = SanitizingDiagnostics(reporter)
+        val diagnostics = SanitizingDiagnostics(reporter).apply { setCollectionEnabled(true) }
 
         diagnostics.recordNonFatal(CancellationException("cancelled"))
         assertTrue(reporter.exceptions.isEmpty())
@@ -206,7 +206,7 @@ class DiagnosticsTest {
         assertEquals(mapOf("outcome" to "success", "cache_hit" to "true"), filtered)
 
         val reporter = RecordingReporter()
-        val diagnostics = SanitizingDiagnostics(reporter)
+        val diagnostics = SanitizingDiagnostics(reporter).apply { setCollectionEnabled(true) }
 
         diagnostics.recordNonFatalInternal(
             throwable = IOException("https://api.open-meteo.com/v1/forecast?latitude=45.8150"),
@@ -246,6 +246,45 @@ class DiagnosticsTest {
         diagnostics.setCollectionEnabled(false)
 
         assertEquals(listOf(true, false), reporter.collectionStates)
+    }
+
+    @Test
+    fun tracesAndNonFatalsRespectConsentAndDoNotCollectWhenDisabled() {
+        val reporter = RecordingReporter()
+        val diagnostics = SanitizingDiagnostics(reporter)
+
+        // Default is disabled until user opt-in (TelemetryConsent / W-018).
+        val unconsented = diagnostics.startWeatherDashboardTrace()
+        unconsented.recordSuccess(fromCache = true)
+        unconsented.stop()
+        diagnostics.recordNonFatal(IllegalStateException("before consent"), DiagnosticsErrorCategory.NETWORK)
+        assertTrue(reporter.traces.isEmpty())
+        assertTrue(reporter.exceptions.isEmpty())
+
+        // Opting in enables collection.
+        diagnostics.setCollectionEnabled(true)
+        val consented = diagnostics.startCitySearchTrace()
+
+        // Opting out while a trace is in flight drops subsequent attributes and prevents future traces.
+        diagnostics.setCollectionEnabled(false)
+        consented.recordCancelled()
+        consented.stop()
+
+        assertEquals(1, reporter.traces.size)
+        assertTrue(
+            reporter.traces
+                .single()
+                .attributes
+                .isEmpty(),
+        )
+        assertEquals(1, reporter.traces.single().stopCount)
+
+        val afterOptOut = diagnostics.startCitySearchTrace()
+        afterOptOut.recordCancelled()
+        afterOptOut.stop()
+        diagnostics.recordNonFatal(IllegalStateException("after opt-out"), DiagnosticsErrorCategory.NETWORK)
+        assertEquals(1, reporter.traces.size)
+        assertTrue(reporter.exceptions.isEmpty())
     }
 }
 
