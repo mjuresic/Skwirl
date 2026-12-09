@@ -107,7 +107,7 @@ Source baseline `0c3b19a96c219e449ab044533f6f9a51fcc41d23`. Main at review time 
 | Robolectric Compose semantics | Dashboard, Search, Saved places, Settings, and Welcome have fixture coverage for labels, headings, grouped rows, toggle states, live regions, or touch bounds. Saved places tests also exercise move/remove custom actions. |
 | 200% font and dark goldens | W-016 and W-018 record baseline verification for Weather states, Search, Saved places, location flows and Settings. Fixtures use reduced motion. |
 | Keyboard tests | Search exercises keyboard-only interaction. Dashboard tests exercise focus across Search and refresh. Saved places tests cover focus after row actions. Earlier shell D-pad checks are recorded in W-007. |
-| W-019 validation | Lead results for the initial W-019 branch: `qualityCheck assembleDebug` and androidTest compilation exited 0. No goldens changed. Connected API 37 results: feature 29/29, app 11/13. A held UiAutomation session blocked `locationPermissionDenied` (B-11). Gradle checks for the round 1 repair were not run in the worker sandbox. |
+| W-019 validation | Lead results for the initial W-019 branch: `qualityCheck assembleDebug` and androidTest compilation exited 0. No goldens changed. Connected API 37 results: feature 29/29, app 11/13. A held UiAutomation session blocked `locationPermissionDenied` (B-11). Round 1 repair: lead gate `qualityCheck assembleDebug` + androidTest compile exit 0, no goldens changed; mutation check — removing `onClick` from `buttonLabel` fails 3 tests. |
 
 | Screen | Checklist observations from source |
 |---|---|
