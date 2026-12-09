@@ -142,7 +142,8 @@ class WeatherJourneysTest {
             show(currentTemperature(INITIAL_TEMPERATURE))
             show(hasText(string(WeatherR.string.weather_hourly_title)))
             show(hasContentDescription(degrees(HOURLY_TEMPERATURE), substring = true))
-            show(hasText(string(WeatherR.string.weather_daily_title)))
+            // The daily heading counts the days shown (W-023); the fixture has one day.
+            show(hasText(quantity(WeatherR.plurals.weather_daily_title, 1)))
             show(hasContentDescription(quantity(WeatherR.plurals.weather_spoken_high, DAILY_HIGH), substring = true))
             show(currentTemperature(INITIAL_TEMPERATURE))
         }
