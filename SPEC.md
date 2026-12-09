@@ -40,6 +40,8 @@ The home screen must immediately satisfy the original assignment. Route features
 
 **Owner scope decision 2026-12-09:** the live foreground trip guard and deterministic replay (§7) are deferred to the optional backlog for the December 11 submission. P1 delivery is the Journey Planner + Smart Departure slice, closed by a Journey checkpoint (J-014); the full P1 gate is not claimed. Essential Lottie/motion is part of P0 visual quality.
 
+**Owner delivery decision 2026-12-09:** Weather P0 is the highest priority for Friday, December 11, end of day Zagreb time. Journey Planner and Smart Departure may proceed while owner-dependent P0 validation is pending. Keep unfinished Journey off through `JOURNEY_ENABLED`. Replace provisional mascot artwork with the official owner-supplied illustrations and use their expressions to refine the Weather visual identity.
+
 P0 is the contractual minimum. P1 is the intended differentiator, not a promise to ship every stretch feature. Benchmarking, accessibility, tests, documentation and Git hygiene apply across tiers, not as optional features.
 
 ## 2. Research and design workflow
@@ -60,7 +62,7 @@ Discover the configured Lottie MCP and use it only if it can help source or crea
 
 ### 2.4 Design direction
 
-Premium weather utility meets friendly explorer identity. Not a children's app. Warm squirrel/acorn accent against deep ink/slate backgrounds, legible weather typography, carefully controlled semantic hazard colors, light theme as a first-class experience. Material 3 Expressive where stable and appropriate; design tokens for color, spacing, type, shape and motion. Avoid a wall of identical cards, excessive glass blur, unnecessary gradients or arbitrary iconography. Mascot is a small contextual character (welcome, empty search, weather mood), not a distracting driver alert. Original app icon and launcher assets. Use vector weather icons or appropriately licensed assets. English default; externalize strings and units for future localization, Croatian optional.
+Premium weather utility meets friendly explorer identity. Not a children's app. Warm squirrel/acorn accent against deep ink/slate backgrounds, legible weather typography, carefully controlled semantic hazard colors, light theme as a first-class experience. Material 3 Expressive where stable and appropriate; design tokens for color, spacing, type, shape and motion. Avoid a wall of identical cards, excessive glass blur, unnecessary gradients or arbitrary iconography. Mascot is a small contextual character (welcome, empty search, weather mood), not a distracting driver alert. Original app icon and launcher assets. Use vector weather icons or appropriately licensed assets. English and Croatian are required. Follow the device language by default, fall back to English, and support native Android per-app language selection. Localize strings, units, numbers, dates and plurals. Use lightweight native Compose weather animation where practical, honoring reduced motion.
 
 Screen inventory: Weather home, search/results, saved places, journey map with route input and departure sheet, trip guard active view, settings/about/data sources. Prefer dialogs/sheets for small tasks; avoid needless destinations. Two top-level destinations Weather/Journey; live guard is journey state. Compact phones use bottom navigation; larger widths use adaptive rail/list-detail or map/detail arrangement if justified. Handle edge-to-edge, insets, keyboard, rotation, resizing and process recreation.
 

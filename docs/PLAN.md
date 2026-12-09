@@ -7,7 +7,7 @@ Roadmap derived from `SPEC.md` (2026-12-07). SPEC wins on conflict. Status lives
 
 | Gate | Opens when | Blocks |
 |---|---|---|
-| **P0 gate** (assignment) | All P0 rows done with evidence: city search, GPS option, current/hourly/daily, cache, loading/error/empty, original design, accessibility, tests, quality gates, observability (no-op verified; live pending allowed), README, CI. Closed by **W-020**. | Every `J-`, `G-` task |
+| **P0 gate** (assignment) | All P0 rows done with evidence: city search, GPS option, current/hourly/daily, cache, loading/error/empty, English and Croatian, original design with owner-supplied illustrations, accessibility, tests, quality gates, observability (no-op verified; live pending allowed), README, CI. Closed by **W-020**. | Every `J-`, `G-` task |
 | **Gate exception** (owner 2026-12-09, revised authorization) | J-series may start before the P0 gate closes; remaining P0 device validation, CI execution and owner approvals no longer block Journey. P0 stays the mandatory baseline and is not marked complete until its items close. Journey stays behind `JOURNEY_ENABLED` (off) until complete. | — |
 | **Journey checkpoint** (owner 2026-12-09) | Mapbox planning (or documented fallback), timed checkpoints, hazard engine, departure slider, Smart Departure, accessible adaptive journey UI. Closed by **J-014**. Unfinished Journey stays behind `JOURNEY_ENABLED` (off) in the submission build. | Q-005 journey part |
 | ~~P1 gate~~ (signature, **deferred**) | Full P1 incl. Trip Guard + replay; closed by G-007. Trip Guard (G-001…G-007) is in the deferred optional backlog (owner 2026-12-09) → the full P1 gate is **not** claimed. | Every `X-` task (also deferred) |
@@ -172,8 +172,6 @@ Q-001/Q-002 start after W-015 (weather CUJs) and are extended with Journey journ
 - **Mapbox**: credentials (public token + likely secret downloads token) not available → J-005/J-010 fallback path mandatory.
 - **Firebase project** not available → no-op path ships, live verification pending (Q-005).
 - **Devices**: only API 37 emulator image; API 33 testing needs a new system image; no physical device for representative benchmarks.
-- **Mascot artwork** not in repo → D-005 needs owner input.
+- **Official squirrel illustrations** are pending from the owner. D-005/W-024 currently use the provisional mark.
 - **No Git remote / `gh`** → CI cannot be executed until the owner pushes (T-011).
-- **Squad tooling**: Codex and agy not installed; agy has no documented explicit read-only mode (plan mode must be proven
-  non-writing in S-007); quota is visible only interactively → manual provider selection. Squad can degrade to Claude-only
-  with fresh-session review.
+- **Provider quota** varies during delivery. Native Claude and Antigravity-hosted Claude/GPT are exhausted at takeover, and Gemini is below the weekly reserve. See the [recovery checkpoint](COORDINATOR_RECOVERY.md) for measured availability and current review constraints.
