@@ -1,6 +1,6 @@
 # ADR-0012 — RiskProfile v1 for hourly forecast hazards
 
-Status: Proposed
+Status: Accepted (owner, 2026-12-09)
 
 ## Context
 
@@ -41,4 +41,4 @@ Use wording such as “No elevated forecast hazards detected”, “Forecast gus
   relevance, not taken from a standard; revisit with real-route feedback.
 - v1 deliberately gates freezing-precipitation codes (56, 57, 66, 67) on air temperature ≤ 1 °C. With a missing temperature
   such a code yields UNKNOWN/CAUTION rather than HIGH; a later profile version may escalate these codes unconditionally.
-- Status stays **Proposed** until the owner accepts it (ADR acceptance needs owner approval).
+- Accepted by the owner on 2026-12-09.
