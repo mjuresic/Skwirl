@@ -13,7 +13,7 @@ Single source of truth for status. Update in the same commit as each task. Statu
 
 ## Next eligible tasks (dependencies done)
 
-Now: W-009…W-014 done. W-016 done. Next: remaining P0 per `docs/PLAN.md` (W-015 UI Automator CUJs, W-017…W-020); W-022 EN+HR localization is P2. Follow-ups: network-independent W-012 Undo survival, width-change UI test, TalkBack manual pass (W-019).
+Now: W-009…W-014, W-016, W-018 done (main 574b453). **Paused 2026-12-09 for owner changes** — no task claimed, no worktrees. Remaining P0 per `docs/PLAN.md`: W-015 (CUJ tests; UI Automator would be a new dependency → owner approval), W-017, W-019, W-020, T-011; W-022 EN+HR is P2. Codex quota resets 2026-12-10 14:02.
 
 ## Environment facts (verified 2026-12-07)
 
