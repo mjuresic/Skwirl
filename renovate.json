@@ -1,0 +1,61 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "automerge": false,
+  "platformAutomerge": false,
+  "minimumReleaseAge": "14 days",
+  "minimumReleaseAgeBehaviour": "timestamp-required",
+  "internalChecksFilter": "strict",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "ktlint version: catalog entry without a library, read by the Spotless block",
+      "managerFilePatterns": ["/^gradle/libs\\.versions\\.toml$/"],
+      "matchStrings": ["\\nktlint = \"(?<currentValue>[^\"]+)\""],
+      "depNameTemplate": "com.pinterest.ktlint:ktlint-cli",
+      "datasourceTemplate": "maven"
+    },
+    {
+      "customType": "regex",
+      "description": "Compose rules for ktlint: catalog entry without a library, read by the Spotless block",
+      "managerFilePatterns": ["/^gradle/libs\\.versions\\.toml$/"],
+      "matchStrings": ["\\ncomposeRules = \"(?<currentValue>[^\"]+)\""],
+      "depNameTemplate": "io.nlopez.compose.rules:ktlint",
+      "datasourceTemplate": "maven"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "AndroidX libraries, Compose BOM and AndroidX Gradle plugins",
+      "matchPackageNames": ["/^androidx\\./"],
+      "groupName": "AndroidX"
+    },
+    {
+      "description": "Android Gradle Plugin",
+      "matchPackageNames": ["/^com\\.android\\./"],
+      "groupName": "Android Gradle Plugin"
+    },
+    {
+      "description": "Kotlin, KSP and the Compose compiler move together (ADR-0001). kotlinx libraries are not included.",
+      "matchPackageNames": ["/^org\\.jetbrains\\.kotlin[.:]/", "/^com\\.google\\.devtools\\.ksp[.:]/"],
+      "groupName": "Kotlin, KSP and Compose compiler"
+    },
+    {
+      "description": "GitHub Actions, pinned by commit SHA",
+      "matchManagers": ["github-actions"],
+      "matchDepTypes": ["action"],
+      "groupName": "GitHub Actions"
+    },
+    {
+      "description": "ADR-0005: compose-rules 0.5+ targets Detekt 2.x and Detekt 1.x silently ignores it",
+      "matchPackageNames": ["io.nlopez.compose.rules:detekt"],
+      "allowedVersions": "/^0\\.4\\./"
+    },
+    {
+      "description": "ADR-0001: JDK major versions in CI change only together with the toolchain decision",
+      "matchDatasources": ["java-version"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    }
+  ]
+}
