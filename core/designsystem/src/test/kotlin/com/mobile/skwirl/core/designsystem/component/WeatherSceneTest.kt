@@ -190,6 +190,17 @@ class WeatherSceneTest {
     }
 
     @Test
+    fun cloudIsOneOutlineCoveringEveryPuffAndTheBase() {
+        // The union spans the left puff's edge to the right puff's edge and the middle puff's top to the base.
+        val bounds = cloudPath().getBounds()
+        assertEquals(8f, bounds.left, BOUNDS_TOLERANCE)
+        assertEquals(-12f, bounds.top, BOUNDS_TOLERANCE)
+        assertEquals(110f, bounds.right, BOUNDS_TOLERANCE)
+        assertEquals(48f, bounds.bottom, BOUNDS_TOLERANCE)
+        assertFalse(cloudPath().isEmpty)
+    }
+
+    @Test
     fun isDecorative() {
         rule.setContent {
             SkwirlTheme(darkTheme = false) {
@@ -200,5 +211,9 @@ class WeatherSceneTest {
             .onNodeWithTag("scene")
             .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
             .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Role))
+    }
+
+    private companion object {
+        const val BOUNDS_TOLERANCE = 0.5f
     }
 }

@@ -2,12 +2,16 @@ package com.mobile.skwirl.core.designsystem.component
 
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.dp
 import kotlin.math.cos
@@ -26,7 +30,7 @@ internal fun DrawScope.drawScene(
         WeatherScene.NONE -> Unit
         WeatherScene.SUN -> drawSun(t, envelope)
         WeatherScene.STARS -> drawStars(p, t, envelope)
-        WeatherScene.CLOUDS -> drawClouds(p, t, envelope)
+        WeatherScene.CLOUDS -> drawClouds(p, ink, t, envelope)
         WeatherScene.RAIN -> drawRain(p, ink, t, envelope, spec.intensity)
         WeatherScene.STORM -> drawStorm(p, ink, t, envelope)
         WeatherScene.SNOW -> drawSnow(p, ink, t, envelope, spec.intensity)
@@ -55,35 +59,49 @@ private fun DrawScope.drawStars(
 
 private fun DrawScope.drawClouds(
     p: WeatherParticles,
+    ink: SceneInk,
     t: Float,
     envelope: Float,
 ) {
     val unit = 1.dp.toPx()
     val span = size.width + CLOUD_WIDTH_DP * unit * 2
     for (i in 0 until CLOUD_COUNT) {
-        val scale = CLOUD_SCALE_MIN + CLOUD_SCALE_RANGE * p.size[i]
+        val scale = (CLOUD_SCALE_MIN + CLOUD_SCALE_RANGE * p.size[i]) * unit
         val drift = (CLOUD_SPEED_MIN + CLOUD_SPEED_RANGE * p.speed[i]) * t * unit
         val x = fract(p.x[i] + drift / span) * span - CLOUD_WIDTH_DP * unit
         val y = (CLOUD_TOP_DP + CLOUD_BAND_DP * p.y[i]) * unit
-        translate(x, y) { drawCloud(scale * unit, CLOUD_ALPHA * envelope) }
+        translate(x, y) {
+            scale(scale, pivot = Offset.Zero) { drawPath(ink.cloud, Color.White, alpha = CLOUD_ALPHA * envelope) }
+        }
     }
 }
 
-/** A cloud of three puffs on a rounded base, [u] px per design unit (about 120 × 50 units). */
-private fun DrawScope.drawCloud(
-    u: Float,
-    alpha: Float,
-) {
-    drawCircle(Color.White, PUFF_LEFT_R * u, Offset(PUFF_LEFT_X * u, PUFF_LEFT_Y * u), alpha = alpha)
-    drawCircle(Color.White, PUFF_MID_R * u, Offset(PUFF_MID_X * u, PUFF_MID_Y * u), alpha = alpha)
-    drawCircle(Color.White, PUFF_RIGHT_R * u, Offset(PUFF_RIGHT_X * u, PUFF_RIGHT_Y * u), alpha = alpha)
-    drawRoundRect(
-        Color.White,
-        topLeft = Offset(CLOUD_BASE_X * u, CLOUD_BASE_Y * u),
-        size = Size(CLOUD_BASE_WIDTH * u, CLOUD_BASE_HEIGHT * u),
-        cornerRadius = CornerRadius(CLOUD_BASE_HEIGHT / 2 * u),
-        alpha = alpha,
-    )
+/**
+ * A cloud of three puffs on a rounded base, in design units (about 120 × 50). One unioned outline, so the translucent
+ * fill has an even alpha with no darker rings where the puffs overlap. Built once per layer size in `drawWithCache`.
+ */
+internal fun cloudPath(): Path {
+    fun puff(
+        x: Float,
+        y: Float,
+        r: Float,
+    ) = Path().apply { addOval(Rect(Offset(x, y), r)) }
+    val base =
+        Path().apply {
+            addRoundRect(
+                RoundRect(
+                    Rect(Offset(CLOUD_BASE_X, CLOUD_BASE_Y), Size(CLOUD_BASE_WIDTH, CLOUD_BASE_HEIGHT)),
+                    CornerRadius(CLOUD_BASE_HEIGHT / 2),
+                ),
+            )
+        }
+    val puffs =
+        Path.combine(
+            PathOperation.Union,
+            Path.combine(PathOperation.Union, puff(PUFF_LEFT_X, PUFF_LEFT_Y, PUFF_LEFT_R), puff(PUFF_MID_X, PUFF_MID_Y, PUFF_MID_R)),
+            puff(PUFF_RIGHT_X, PUFF_RIGHT_Y, PUFF_RIGHT_R),
+        )
+    return Path.combine(PathOperation.Union, puffs, base)
 }
 
 private fun DrawScope.drawSun(

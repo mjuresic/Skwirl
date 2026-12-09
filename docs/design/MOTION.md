@@ -262,8 +262,8 @@ now built, in a different form. It is a full-bleed layer over the atmosphere and
 - **Interruptions:** in the background it pauses with the frame clock. If the layer leaves the screen, the scene ends and
   does not resume. Under reduced motion it is never drawn.
 - **Cost:** particles are fixed `FloatArray`s seeded per scene, with at most 120 used. All drawing happens in one
-  `drawWithCache`/`onDrawBehind`, and the time is read only there. There is no allocation per frame (one cached leaf
-  `Path`), no recomposition, and no blur, `RenderEffect`, offscreen layer or AGSL. The layer is clipped to its bounds.
+  `drawWithCache`/`onDrawBehind`, and the time is read only there. There is no allocation per frame (a leaf and a
+  unioned cloud `Path`, cached per size), no recomposition, and no blur, `RenderEffect`, offscreen layer or AGSL. The layer is clipped to its bounds.
 - **Legibility:** streaks use `heroOnVariant`, snow and stars use white with a faint `heroOnVariant` rim, and leaves use
   `heroAccent`, all at reduced alpha.
   - Known limit: for those seconds a particle can pass behind hero text and lower its local contrast. This is accepted

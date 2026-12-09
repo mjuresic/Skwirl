@@ -151,7 +151,7 @@ fun WeatherSceneFrame(
     Spacer(
         modifier =
             modifier.clipToBounds().drawWithCache {
-                val ink = SceneInk(streak, accent, leaf = leafPath(LEAF_LENGTH_DP.dp.toPx()))
+                val ink = SceneInk(streak, accent, leaf = leafPath(LEAF_LENGTH_DP.dp.toPx()), cloud = cloudPath())
                 onDrawBehind {
                     val t = timeSeconds()
                     val envelope = weatherSceneEnvelope(t)
@@ -161,11 +161,12 @@ fun WeatherSceneFrame(
     )
 }
 
-/** Colours and the leaf shape, built once per size and theme in `drawWithCache`. */
+/** Colours and the leaf and cloud shapes, built once per size and theme in `drawWithCache`. */
 internal class SceneInk(
     val streak: Color,
     val accent: Color,
     val leaf: Path,
+    val cloud: Path,
 )
 
 /** Fixed random particle attributes in 0..1, one entry per particle; generated once per scene. */
