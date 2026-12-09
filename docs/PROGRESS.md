@@ -160,8 +160,8 @@ Expand a range row into individual rows when its first task starts.
 - 2026-12-09 — Routing-v2 (owner): four tiers (light/efficient/balanced/high) with effort separate from model id (verified in
   T3 catalog); lead default balanced; reviewer tier by risk, low-risk reviews may be batched; Antigravity first for routine
   features/data/QA; Astra/Opus reserved for algorithms, architecture, complex defects, key design, final verification;
-  Fable/Claude for UI/UX + motion. Quota measured: Codex exhausted until 2026-12-10 14:02; agy Gemini weekly 40% (reset
-  12-14, floor 20%); Claude unknown. LottieFiles MCP verified from Claude; creator-mcp failed to load. Routing is procedural;
+  Fable/Claude for UI/UX + motion. Quota measured: Codex exhausted until 2026-12-10 14:02; Claude weekly 87% used (reset 12-10 05:59), agy Gemini weekly 40% (reset
+  12-14, floor 20%). UI Automator approved for W-015 (owner). LottieFiles MCP verified from Claude; creator-mcp failed to load. Routing is procedural;
   tool-enforced: auth/env, sandbox/permission modes, worktree isolation, Gradle gates.
 - 2026-12-07/08 — Provider limits: Codex usage limit and Claude 5-hour limit both hit ~22:40–00:30, reset 01:00. Reviews were
   re-routed to the remaining provider (W-007 → Antigravity); interrupted W-004 review and W-003 writer re-dispatched after reset.

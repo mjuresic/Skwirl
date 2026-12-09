@@ -115,11 +115,12 @@ roles:
 
 # Measured quota only. Never dispatch to an exhausted provider. Keep ~20% of each weekly budget for final validation (Dec 11).
 quota:
-  codex:       {state: available, remaining: unknown, observed: "weekly limit hit during W-016 (2026-12-09); owner reported the weekly reset 2026-12-09", source: "owner message; check T3 Usage view"}
+  codex:       {state: available, remaining: unknown, efficient_models: "gpt-6.1-sol, gpt-6.2-sol, gpt-6.1-terra (low..ultra); light gpt-6-luna (low..max); premium gpt-6.2-astra, gpt-6-astra — T3 catalog 2026-12-09", observed: "weekly limit hit during W-016 (2026-12-09); owner reported the weekly reset 2026-12-09", source: "owner message; check T3 Usage view"}
   antigravity_gemini: {weekly_remaining: 0.40, five_hour_remaining: 0.85, weekly_reset: "2026-12-14T02:29Z", measured: "2026-12-09 agy usage --json", reserve_floor: 0.20}
   antigravity_hosted_claude: {weekly_remaining: 1.00, measured: "2026-12-09 agy usage --json"}
-  claude:      {state: available, remaining: unknown, observed: "5-hour limit hit 2026-12-08 and during W-013", source: "interactive /usage only"}
-  refresh: "re-run `agy usage --json` before each dispatch to agy; check T3 Usage view for Claude/Codex; log events in runs/provider-events.log"
+  claude:      {state: scarce, session_used: 0.14, weekly_used: 0.87, weekly_reset: "2026-12-10 05:59 Europe/Zagreb", measured: "2026-12-09 `claude -p /usage` (headless works)", rule: "until reset: lead + already-running work only; new writers/reviewers go to Codex/agy"}
+  balance: "Codex: routine features/tests/CI + critical algorithms (astra) while Claude is scarce; agy Gemini: QA, reviews, visual critique (stop at 20% weekly); Claude: lead, UI/UX/motion, final verification after reset"
+  refresh: "re-run `agy usage --json` and `claude -p /usage` before dispatching to them; T3 Usage view for Codex; log events in runs/provider-events.log"
 
 # Run evidence: append one line per dispatch to .agents/state/runs/<TASK>/routing.log:
 #   <utc> role=<r> provider=<p> model=<id> effort=<lvl> tier=<t> risk=<low|medium|high|critical> reason="<why>" policy=<routing_policy> fallback="<none|why>"
@@ -133,7 +134,7 @@ mcp:
   rule: "assign Mobbin/Lottie-dependent work only to a provider session where a real tool call succeeded in the current session"
   mobbin:   {status: available, providers: [claude], note: "verified S-003 (search_screens returned results); Codex/agy would need https://api.mobbin.com/mcp + OAuth — not configured, UI/UX role stays on Claude"}
   lottie:   {status: available, providers: [claude], verified: "2026-12-09 claude.ai LottieFiles connector: searchPublicAnimations query returned results (authenticated by owner)", note: "Codex/agy not configured"}
-  creator:  {status: unavailable, note: "creator-mcp connected but tool listing failed 2026-12-09; do not assign Creator-dependent work"}
+  creator:  {status: unavailable, note: "creator-mcp connected but tool listing failed 2026-12-09; troubleshooting deferred until after delivery (owner); do not assign Creator-dependent work"}
   android_studio: {status: not_configured, note: "android studio subcommands need Android Studio Quail 2+; verify installed version"}
 
 android:
