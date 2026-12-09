@@ -13,7 +13,7 @@ Single source of truth for status. Update in the same commit as each task. Statu
 
 ## Next eligible tasks (dependencies done)
 
-Now: W-009…W-014, W-016, W-018 done (main 574b453). In progress: W-023 (review), D-005 (visual check), Q-001/Q-002 (profile generation), W-019 (audit pending agy 07:02Z); W-015, T-011, W-017 done (main 94ba84f). Remaining P0 per `docs/PLAN.md`: W-015 (CUJ tests; UI Automator would be a new dependency → owner approval), W-017, W-019, W-020, T-011; W-022 EN+HR is P2. Codex weekly quota reset (owner, 2026-12-09). Routing-v2 adopted (config.yaml `tiers`, `quota`, `routing.log`).
+Now: W-009…W-014, W-016, W-018 done (main 574b453). Checkpoint 2026-12-09 03:25Z (all providers limited: Codex until ~06:46Z, agy-hosted Claude until 07:02Z, agy Gemini weekly 18% below floor, native Claude weekly 91%): W-017 done (main 94ba84f). W-023 on branch `squad/w-023-weather-defects-polish` (6 commits, gate green) needs repair r1 (review: eager OkHttp in Location/Search modules, late 429, silent attribution) → Codex. D-005 on `squad/squirrel-launcher-splash-1` 880c168 (gate green) needs emulator screenshots + review. Q-001/Q-002 WIP b67c017 on `squad/baseline-profile-benchmarks-1`: profiles generated + packaged, emulator benchmarks run (run dir checkpoint). W-019 audit → agy-hosted Claude after 07:02Z. Remaining P0 per `docs/PLAN.md`: W-015 (CUJ tests; UI Automator would be a new dependency → owner approval), W-017, W-019, W-020, T-011; W-022 EN+HR is P2. Codex weekly quota reset (owner, 2026-12-09). Routing-v2 adopted (config.yaml `tiers`, `quota`, `routing.log`).
 
 ## Environment facts (verified 2026-12-07)
 
