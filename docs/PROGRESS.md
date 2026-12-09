@@ -105,7 +105,7 @@ progress text.
 | W-015 | todo | |
 | W-016 | done (2026-12-09) | T3: writer codex gpt-6.2-astra (stopped by the Codex weekly limit; lead finished recording/validation): Roborazzi 1.79.0 (owner-approved new dependency; latest stable ≥ 2 weeks, verified at source) via `skwirl.screenshot` convention, which adds `verifyRoborazziDebug` to each module's quality gate; 48 deterministic goldens (dashboard content/loading/error/offline/expired, search results/empty/offline, saved-places sheet, location states; light/dark, compact/expanded, 200% font) with bundled fonts, en-US, UTC, fixed clock, reduced motion. ADR-0004 Accepted. Reviews antigravity: r0 approve + 4 minor/2 nit (gate wiring, silent skip, incoherent expired sample, saved-row H/L wrap, dark sheet scrim, docs) → claude-sonnet-5-5 fixes 1065ec6 → approve, 0 findings. Determinism: verify ×2 + --rerun-tasks pass, byte-identical re-record, swapped golden fails the gate. Gate exit 0. Fast-forwarded 1065ec6 with owner approval. Note: goldens recorded on macOS arm64; Linux CI may need a small threshold. |
 | W-017 | todo | |
-| W-018 | in-progress (orchestrator: t3code; 2026-12-09) | |
+| W-018 | done (2026-12-09) | T3: writer claude-sonnet-5-5: Settings from a top-bar 'More options' menu — telemetry opt-in (off by default, backup-excluded SharedPreferences behind domain TelemetryConsent, applied at start and on change; 'Not available in this build' without Firebase), clear recent searches / clear cached forecasts (confirmed, saved places kept; dashboard drops retained state, in-flight refresh cannot write cleared data back, 429 holds survive), accurate provider disclosure, data sources, version, licences placeholder. 12 settings goldens; dashboard goldens re-recorded for the menu button. Review antigravity: approve + 1 minor + 2 nit (recorded as follow-ups). Gate exit 0 incl. verifyRoborazziDebug; writer: connected feature 29 + app 9, emulator walkthrough. Fast-forwarded 75da313 with owner approval. Not run: live Firebase collection (Q-005), TalkBack manual (W-019). |
 | W-019 – W-020 | todo | |
 | W-022 | todo (P2) | English + Croatian localization, planned 2026-12-08 |
 | W-021 | done (2026-12-08, on `overnight/integration`) | T3: writer claude-opus-5-5 high (resumed after Claude limit): bundled subset Fraunces + Inter (OFL 1.1, google/fonts @1179807583d5, 386,772 B, reproducible script), v2 type roles + hero text styles, hero/sheet/tile/chart roles, 16 condition × day/night atmospheres, `AtmosphereBackground` (crossfade, one-off glow settle, reduced motion, pause off-screen), refined components, night icons, previews + opt-in Robolectric capture (71 PNGs/iteration, 4 iterations). Reviews: codex code r1 (3 major) + antigravity visual critique (4 must) → writer repair; codex r2 (1 major, glow-less arrival) → lead fix with mutation-checked test → codex r3 approve. Dark day glows changed to cool azure (contrast 6440/0 failing). Gate on integration: `qualityCheck assembleDebug assembleRelease assembleReview assembleMinifiedSmoke` exit 0. 65 designsystem tests. |
@@ -213,6 +213,17 @@ Expand a range row into individual rows when its first task starts.
 
 - 2026-12-09 — Follow-ups (from W-016): the "7 days" header is static even when an old cache has ≤ 6 days; the Wind card can show
   "Not available" with "Gusts —" underneath. Codex is out of quota until 2026-12-10 14:02; use Claude/Antigravity pairs meanwhile.
+
+- 2026-12-09 — W-018 decisions: telemetry consent in SharedPreferences (no DataStore; no new deps); no switch in builds without
+  Firebase; no in-app reduce-motion row (system setting honoured); providers and data sources inline on one settings page.
+  SCREENS.md §4 still lists a Display/Reduce motion row and sub-pages — update it or open a task if the owner wants them.
+- 2026-12-09 — Follow-ups (W-018): (1) review minor — a pre-clear refresh settling with 429 after "Clear cached forecasts" shows
+  "No forecast is available" instead of the rate-limit message (`RefreshCoordinator.kt:176`, keep lastError with the hold);
+  (2) nits — dashboard briefly resets to Loading(place = null) after returning from a cache clear; settings link-error snackbars
+  queue instead of replacing; 4 dp gap above "Not available in this build."; (3) OkHttpClient built on the main thread when the
+  dashboard VM is created (~0.5 s StrictMode on emulator debug) → perf task; (4) before Q-005 enables Crashlytics: sanitize
+  fatal-crash messages (ForecastSnapshot require() includes place names); (5) dashboard attribution link uses
+  LocalUriHandler.openUri (throws without a browser) → reuse the guarded openInBrowser.
 
 ## Handoff notes
 

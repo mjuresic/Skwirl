@@ -139,7 +139,9 @@ interface Diagnostics {
 
 For W-018 (Settings / privacy controls):
 
-1. Store the user's opt-in choice in DataStore (default `false`, off by default).
+1. Store the user's opt-in choice in backup-excluded SharedPreferences `skwirl_privacy` behind the domain `TelemetryConsent`
+   (default `false`, off by default; W-018), applied at process start by `TelemetryStartupModule`. A failed opt-out still
+   disables collection for the running process.
 2. On Settings toggle change (and when applying saved preferences on startup), call:
    `diagnostics.setCollectionEnabled(enabled)`.
 3. Optionally read `diagnostics.isConfigured` to indicate whether this build includes Firebase telemetry or is a

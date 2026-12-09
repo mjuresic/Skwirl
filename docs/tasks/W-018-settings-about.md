@@ -16,7 +16,7 @@ Out: units/localisation selection (optional later).
 - [ ] All controls accessible, labelled, ≥48dp.
 
 ## Tests
-State holder + UI tests; DataStore tests for preference.
+State holder + UI tests; SharedPreferences consent tests (DataStore is not in the catalog).
 
 ## Validation
 ```bash
