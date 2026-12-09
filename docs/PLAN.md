@@ -41,7 +41,7 @@ M1 Weather (P0)    T-007 → W-001 → W-002 → W-003
                    W-009 + W-011 → W-016, W-017 (needs T-009) ;  W-012 + T-009 → W-018
                    D-003 → D-005 (+ native splash, adaptive/monochrome icon) ;  W-014 + W-016 + W-018 → W-019
                    W-015 → Q-001 → Q-002 (weather startup/TTID/TTFD/frames, before Journey)
-                   W-015..W-019 + T-011 + D-005 → W-020  ══ P0 GATE ══
+                   W-015..W-019 + W-023 + T-011 + D-005 → W-020  ══ P0 GATE ══
 M2 Journey engine  J-001 → J-002 ;  W-001 → J-003 ;  J-002 + J-003 → J-004
                    J-001 → J-005 ;  W-002 + J-002 → J-006 ;  J-004 + J-005 + J-006 → J-007
                    J-007 → J-008 → J-009 → J-010
@@ -92,6 +92,7 @@ Q-001/Q-002 start after W-015 (weather CUJs) and are extended with Journey journ
 | W-005 | Offline-first WeatherRepository | P0 | W-004 |
 | W-006 | Design system foundation | P0 | D-003, T-007 |
 | W-021 | Design system v2 refinement (visual direction v2) | P0 | W-006 |
+| W-023 | P0 defect and polish batch (recorded follow-ups) | P0 | W-017, W-018 |
 | W-022 | Localization: English + Croatian (per-app language) | P2 | W-020 |
 | W-007 | Navigation 3 adaptive shell | P0 | W-006, T-008 |
 | W-008 | Dashboard state holder | P0 | W-005, W-007 |
