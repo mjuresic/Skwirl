@@ -46,8 +46,10 @@ class RouteTest {
         assertEquals(200.0, route.totalMeters, 1e-10)
         assertEquals(12.0, route.totalDriveSeconds, 1e-10)
         val byRoad = route(leg.copy(segmentMeters = annotated.segmentMeters))
+        assertTrue(byRoad.degradedEta)
         assertEquals(2.4, byRoad.vertices[1].driveSeconds, 1e-10)
         val withTimes = route(leg.copy(segmentSeconds = annotated.segmentSeconds))
+        assertTrue(withTimes.degradedEta)
         assertEquals(8.0, withTimes.vertices[1].driveSeconds, 0.0)
     }
 
@@ -55,6 +57,9 @@ class RouteTest {
     fun dateLineUsesShortArcAndRetainsLatitudeLongitudeOrder() {
         val points = listOf(RoutePoint.of(10.0, 179.0), RoutePoint.of(12.0, -179.0))
         val route = route(RouteLeg(points, legMeters = 15.0, legSeconds = 4.0))
+        val reverse = route(RouteLeg(points.reversed(), legMeters = 15.0, legSeconds = 4.0))
+        assertEquals(-179.5, route.atDriveSeconds(3.0).point.longitude, 0.0)
+        assertEquals(179.5, reverse.atDriveSeconds(3.0).point.longitude, 0.0)
         val middle = route.atDistanceMeters(7.5)
         assertEquals(11.0, middle.point.latitude, 0.0)
         assertEquals(180.0, kotlin.math.abs(middle.point.longitude), 0.0)
@@ -74,6 +79,14 @@ class RouteTest {
         assertTrue(Route.create(listOf(annotated, annotated)).errorOrNull() is RouteError.DisconnectedLeg)
         assertTrue(error(annotated.copy(segmentMeters = null)) is RouteError.InvalidMetric)
         for (value in listOf(0.0, -1.0, Double.NaN, Double.POSITIVE_INFINITY)) {
+            assertEquals(
+                RouteError.InvalidMetric(0, RouteMetric.METERS, null),
+                error(annotated.copy(segmentMeters = null, legMeters = value)),
+            )
+            assertEquals(
+                RouteError.InvalidMetric(0, RouteMetric.SECONDS, null),
+                error(annotated.copy(segmentSeconds = null, legSeconds = value)),
+            )
             assertTrue(error(annotated.copy(segmentMeters = listOf(value, 1.0))) is RouteError.InvalidMetric)
             assertTrue(error(annotated.copy(segmentSeconds = listOf(1.0, value))) is RouteError.InvalidMetric)
         }
@@ -96,7 +109,9 @@ class RouteTest {
     fun rejectsCumulativeOverflowOrLostIncrementAtTheOffendingSegment() {
         for (next in listOf(1.0, Double.MAX_VALUE)) {
             val leg = annotated.copy(segmentMeters = listOf(Double.MAX_VALUE, next))
-            assertEquals(RouteError.InvalidMetric(0, RouteMetric.METERS, 1), Route.create(listOf(leg)).errorOrNull())
+            for (input in listOf(leg, leg.copy(segmentSeconds = null, legSeconds = 10.0))) {
+                assertEquals(RouteError.InvalidMetric(0, RouteMetric.METERS, 1), Route.create(listOf(input)).errorOrNull())
+            }
         }
     }
 

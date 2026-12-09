@@ -57,5 +57,6 @@ internal fun interpolatePoint(
             lon < -HALF_TURN -> lon + FULL_TURN
             else -> lon
         }
-    return RoutePoint.of(interpolate(a.latitude, b.latitude, fraction), wrapped)
+    val latitude = interpolate(a.latitude, b.latitude, fraction).coerceIn(RoutePoint.MIN_LATITUDE, RoutePoint.MAX_LATITUDE)
+    return RoutePoint.of(latitude, wrapped)
 }

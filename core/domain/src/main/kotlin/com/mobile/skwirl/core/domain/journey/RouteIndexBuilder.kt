@@ -3,6 +3,7 @@ package com.mobile.skwirl.core.domain.journey
 /** Missing distances divide provider leg meters by angular length. Missing times divide provider
  * leg seconds by road distance (constant speed within that leg). Present annotations take priority.
  */
+@Suppress("ReturnCount") // one early typed error per validation stage
 internal fun appendLeg(
     index: Int,
     leg: RouteLeg,
@@ -23,6 +24,11 @@ internal fun appendLeg(
             DoubleArray(count) { segmentAngle(points[it], points[it + 1]) }.toPrefixes(),
             leg.legMeters!!,
         )
+    var previousDistance = 0.0
+    for (i in distances.indices) {
+        if (!distances[i].isFinite() || distances[i] <= previousDistance) return RouteError.InvalidMetric(index, RouteMetric.METERS, i)
+        previousDistance = distances[i]
+    }
     val times = seconds?.toPrefixes() ?: scalePrefixes(distances, leg.legSeconds!!)
     if (vertices.isEmpty()) vertices.add(RoutePosition(points.first(), 0.0, 0.0))
     return appendSegments(index, points, vertices, distances, times)
