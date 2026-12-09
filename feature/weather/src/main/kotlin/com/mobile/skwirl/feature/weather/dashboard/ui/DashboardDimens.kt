@@ -25,6 +25,9 @@ internal object DashboardDimens {
 
     /** Space between the provenance line and the sheet. */
     val HeroBottom = 32.dp
+
+    // How far the hero mascot's feet overlap the sheet's top edge.
+    val MascotFooting = 6.dp
     val SheetTopPadding = 24.dp
     val SectionGap = 32.dp
     val HeaderGap = 12.dp

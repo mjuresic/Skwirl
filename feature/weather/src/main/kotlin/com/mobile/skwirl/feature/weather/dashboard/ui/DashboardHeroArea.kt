@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,13 +30,22 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.mobile.skwirl.core.designsystem.component.AtmosphereBackground
+import com.mobile.skwirl.core.designsystem.component.MascotPose
+import com.mobile.skwirl.core.designsystem.component.MascotRemark
+import com.mobile.skwirl.core.designsystem.component.SKWIRL_MASCOT_ASPECT
+import com.mobile.skwirl.core.designsystem.component.SkwirlMascot
+import com.mobile.skwirl.core.designsystem.component.rememberSkwirlMascotEntrance
 import com.mobile.skwirl.core.designsystem.theme.Atmosphere
 import com.mobile.skwirl.core.designsystem.theme.Daypart
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
+import com.mobile.skwirl.core.designsystem.theme.isLargeFont
 import com.mobile.skwirl.feature.weather.R
 import com.mobile.skwirl.feature.weather.dashboard.HourUi
 import com.mobile.skwirl.feature.weather.dashboard.WeatherUiState
+import com.mobile.skwirl.feature.weather.dashboard.mascotLineRes
+import com.mobile.skwirl.feature.weather.dashboard.mascotPose
 
 /** The condition × day/night atmosphere; `unknown` for loading, error and empty states. Decorative. */
 @Composable
@@ -71,50 +81,112 @@ internal fun HeroArea(
     val content = state as? WeatherUiState.Content
     val daypart = content?.heroDaypart() ?: Daypart.DAY
     val heroFocus = remember { FocusRequester() }
+    val mascot = heroMascot(state, daypart, width)
+    val endInset = mascot?.let { it.height * SKWIRL_MASCOT_ASPECT + SkwirlTheme.spacing.space2 } ?: 0.dp
     Box(Modifier.fillMaxWidth()) {
-        Column(
+        Box(
             modifier =
                 Modifier
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                     .align(Alignment.TopCenter)
                     .widthIn(max = contentMaxWidth(width))
                     .fillMaxWidth()
-                    .padding(horizontal = margin(width))
-                    .padding(bottom = DashboardDimens.HeroBottom + DashboardDimens.AtmosphereUnderSheet),
+                    .padding(horizontal = margin(width)),
         ) {
-            Spacer(Modifier.height(top.space))
-            LoadStatus(top.status)
-            if (content != null) {
-                // The banner's busy action already says "Refreshing…"; the line is only for when there is no banner.
-                if (content.isRefreshing && content.bannerMessage == null) RefreshingText()
-                Spacer(Modifier.height(SkwirlTheme.spacing.space2))
-                DashboardBanner(
-                    banner = content.bannerMessage,
-                    refreshing = content.isRefreshing,
-                    onRefresh = onRefresh,
-                    onFocusedBannerDismiss = { heroFocus.requestFocus() },
-                )
-                EntranceGroup(entrance, index = 0) {
-                    HeroBlock(
-                        place = content.place,
-                        hero = content.hero,
-                        attribution = content.attribution,
-                        daypart = daypart,
-                        wide = width != WidthClass.COMPACT,
-                        heroFocus = heroFocus,
+            Column(Modifier.padding(bottom = DashboardDimens.HeroBottom + DashboardDimens.AtmosphereUnderSheet)) {
+                Spacer(Modifier.height(top.space))
+                LoadStatus(top.status)
+                if (content != null) {
+                    // The banner's busy action already says "Refreshing…"; the line is only for when there is no banner.
+                    if (content.isRefreshing && content.bannerMessage == null) RefreshingText()
+                    Spacer(Modifier.height(SkwirlTheme.spacing.space2))
+                    DashboardBanner(
+                        banner = content.bannerMessage,
+                        refreshing = content.isRefreshing,
+                        onRefresh = onRefresh,
+                        onFocusedBannerDismiss = { heroFocus.requestFocus() },
+                    )
+                    EntranceGroup(entrance, index = 0) {
+                        HeroBlock(
+                            place = content.place,
+                            hero = content.hero,
+                            attribution = content.attribution,
+                            daypart = daypart,
+                            wide = width != WidthClass.COMPACT,
+                            heroFocus = heroFocus,
+                            remark = mascotRemark(content, daypart),
+                            endInset = endInset,
+                        )
+                    }
+                } else if (state is WeatherUiState.Loading) {
+                    Spacer(Modifier.height(SkwirlTheme.spacing.space2))
+                    Text(
+                        text = stringResource(R.string.weather_loading),
+                        style = SkwirlTheme.textStyles.heroCondition,
+                        color = SkwirlTheme.colors.heroOnVariant,
+                        modifier = Modifier.clearAndSetSemantics {},
                     )
                 }
-            } else if (state is WeatherUiState.Loading) {
-                Spacer(Modifier.height(SkwirlTheme.spacing.space2))
-                Text(
-                    text = stringResource(R.string.weather_loading),
-                    style = SkwirlTheme.textStyles.heroCondition,
-                    color = SkwirlTheme.colors.heroOnVariant,
-                    modifier = Modifier.clearAndSetSemantics {},
-                )
             }
+            if (mascot != null) StandingMascot(mascot, placeOf(state)?.name, Modifier.align(Alignment.BottomEnd))
         }
     }
+}
+
+/** The mascot's line under the hero summary, only with current conditions (that is what it comments on). */
+private fun mascotRemark(
+    content: WeatherUiState.Content,
+    daypart: Daypart,
+): (@Composable () -> Unit)? {
+    if (content.hero.conditions == null) return null
+    val line = mascotLineRes(content.mascotPose(daypart))
+    return { MascotRemark(stringResource(line), Modifier.testTag(MASCOT_REMARK_TAG)) }
+}
+
+/** Stands on the sheet: the feet overlap its top edge a little (the hero draws above it). One entrance per place. */
+@Composable
+private fun StandingMascot(
+    mascot: HeroMascot,
+    placeKey: String?,
+    modifier: Modifier = Modifier,
+) {
+    val progress = key(placeKey) { rememberSkwirlMascotEntrance(visible = true) }
+    SkwirlMascot(
+        pose = mascot.pose,
+        height = mascot.height,
+        progress = progress,
+        modifier =
+            modifier
+                .testTag(HERO_MASCOT_TAG)
+                .padding(bottom = DashboardDimens.AtmosphereUnderSheet - DashboardDimens.MascotFooting),
+    )
+}
+
+/** Test tag of the mascot standing on the sheet, and of its remark. */
+internal const val HERO_MASCOT_TAG = "heroMascot"
+internal const val MASCOT_REMARK_TAG = "mascotRemark"
+
+@Immutable
+private data class HeroMascot(
+    val pose: MascotPose,
+    val height: Dp,
+)
+
+/**
+ * The weather-aware mascot beside the hero, only with current conditions: the hero is then always taller than the
+ * mascot, so it never reaches the top bar. None with large text (the hero stacks and needs the width), while loading,
+ * for an error or the welcome state (short heroes; the welcome sheet has its own mascot).
+ */
+@Composable
+private fun heroMascot(
+    state: WeatherUiState,
+    daypart: Daypart,
+    width: WidthClass,
+): HeroMascot? {
+    if (isLargeFont() || state !is WeatherUiState.Content || state.hero.conditions == null) return null
+    val pose = state.mascotPose(daypart)
+    val height = if (width == WidthClass.COMPACT) SkwirlTheme.sizes.mascotHero else SkwirlTheme.sizes.mascotHeroWide
+    return HeroMascot(pose, height)
 }
 
 /**

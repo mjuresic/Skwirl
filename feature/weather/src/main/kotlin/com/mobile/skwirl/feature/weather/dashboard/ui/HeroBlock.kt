@@ -9,12 +9,14 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
@@ -38,6 +40,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.mobile.skwirl.core.designsystem.component.skwirlFocusRing
@@ -71,6 +75,8 @@ internal const val HERO_COMPACT_TAG = "heroCompact"
  * temperature change is never read, and the provenance.
  *
  * @param wide medium and expanded windows: a 136 sp numeral with the condition stack beside it.
+ * @param remark the mascot's remark, between the summary and the provenance; read as its own node.
+ * @param endInset room kept free at the end of the remark and provenance for the mascot standing beside them.
  */
 @Composable
 internal fun HeroBlock(
@@ -81,6 +87,8 @@ internal fun HeroBlock(
     wide: Boolean,
     modifier: Modifier = Modifier,
     heroFocus: FocusRequester = remember { FocusRequester() },
+    remark: (@Composable () -> Unit)? = null,
+    endInset: Dp = 0.dp,
 ) {
     val summary = heroSummary(hero)
     Column(modifier = modifier.fillMaxWidth().testTag(if (wide) HERO_WIDE_TAG else HERO_COMPACT_TAG)) {
@@ -104,8 +112,12 @@ internal fun HeroBlock(
                 else -> CompactHero(hero, daypart)
             }
         }
+        if (remark != null) {
+            Spacer(Modifier.height(SkwirlTheme.spacing.space4))
+            Box(Modifier.padding(end = endInset)) { remark() }
+        }
         Spacer(Modifier.height(SkwirlTheme.spacing.space4))
-        Provenance(place, hero, attribution)
+        Box(Modifier.padding(end = endInset)) { Provenance(place, hero, attribution) }
     }
 }
 

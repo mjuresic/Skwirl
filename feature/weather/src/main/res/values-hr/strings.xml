@@ -359,4 +359,14 @@
     <string name="settings_licences">Licencije otvorenog koda</string>
     <string name="settings_licences_pending">Cjelovit popis još nije dostupan.</string>
     <string name="settings_version">Verzija %1$s</string>
+    <!-- Maskotina rečenica uz glavni prikaz (V-001); jedna po pozi. -->
+    <string name="weather_mascot_calm">Vani je mirno.</string>
+    <string name="weather_mascot_sunny">Sunce je vani. Uživaj!</string>
+    <string name="weather_mascot_windy">Drži kapu, puše jak vjetar.</string>
+    <string name="weather_mascot_snow">Snijeg! Toplo se obuci i hodaj oprezno.</string>
+    <string name="weather_mascot_ice">Vani je klizavo. Pazi kako hodaš.</string>
+    <string name="weather_mascot_cloudy">Sivo nebo, ali dan je i dalje dobar.</string>
+    <string name="weather_mascot_rain">Pada kiša. Uzmi kišobran.</string>
+    <string name="weather_mascot_hot">Vruće je. Potraži hlad i pij vodu.</string>
+    <string name="weather_mascot_cold">Hladno je! Toplo se obuci.</string>
 </resources>

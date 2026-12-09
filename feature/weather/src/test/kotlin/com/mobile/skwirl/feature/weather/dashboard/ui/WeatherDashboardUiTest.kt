@@ -510,6 +510,40 @@ class WeatherDashboardUiTest {
         assertEquals(settled, firstFrame)
     }
 
+    @Test
+    fun theMascotStandsBesideAForecastAndSaysWhatItShows() {
+        show(DashboardSamples.content)
+
+        // Partly cloudy at 18 °C by day: the sunny pose, and its line is read as plain text.
+        rule.onNodeWithText("Sun's out. Enjoy it!").assertExists()
+        rule.onNodeWithTag(HERO_MASCOT_TAG, useUnmergedTree = true).assertExists()
+        // The artwork itself is decorative: nothing under it is announced.
+        val mascot = rule.onNodeWithTag(HERO_MASCOT_TAG, useUnmergedTree = true).fetchSemanticsNode()
+        assertTrue(mascot.children.none { it.config.contains(SemanticsProperties.ContentDescription) })
+        // The remark sits clear of the mascot, which stands on the sheet's top edge.
+        val remark = rule.onNodeWithTag(MASCOT_REMARK_TAG, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue(remark.right <= mascot.boundsInRoot.left)
+    }
+
+    @Test
+    fun withLargeTextTheMascotStepsAsideButItsLineStays() {
+        show(DashboardSamples.content, fontScale = 2f)
+
+        rule.onNodeWithTag(HERO_MASCOT_TAG, useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithTag(MASCOT_REMARK_TAG, useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun noHeroMascotWhileLoadingOrOnAnError() {
+        var state by mutableStateOf(DashboardSamples.loading)
+        rule.setContent { SkwirlTheme(reduceMotion = true) { WeatherDashboard(state, onRefresh = {}, onRetry = {}, onSearch = {}) } }
+
+        rule.onNodeWithTag(HERO_MASCOT_TAG, useUnmergedTree = true).assertDoesNotExist()
+        state = DashboardSamples.error
+        rule.waitForIdle()
+        rule.onNodeWithTag(HERO_MASCOT_TAG, useUnmergedTree = true).assertDoesNotExist()
+    }
+
     private companion object {
         const val LOADED_STATUS_TEST_MILLIS = 6_000L
         const val SETTLED_MILLIS = 2_000L

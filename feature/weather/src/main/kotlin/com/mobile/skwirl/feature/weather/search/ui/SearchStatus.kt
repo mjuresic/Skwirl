@@ -58,6 +58,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import com.mobile.skwirl.core.designsystem.component.MascotPose
 import com.mobile.skwirl.core.designsystem.component.SectionHeader
 import com.mobile.skwirl.core.designsystem.component.SkwirlMascot
 import com.mobile.skwirl.core.designsystem.component.skwirlFocusRing
@@ -219,6 +220,8 @@ internal fun SearchStatusItem(
                 icon = message.icon,
                 titleIsHeading = false,
                 mascotProgress = mascotProgress,
+                // No results: the cloudy pose, a little puzzled.
+                mascotPose = MascotPose.CLOUDY,
             )
         } else {
             Text(
@@ -262,6 +265,7 @@ internal fun SearchMessage(
     @DrawableRes icon: Int? = null,
     titleIsHeading: Boolean = true,
     mascotProgress: (() -> Float)? = null,
+    mascotPose: MascotPose = MascotPose.WELCOME,
 ) {
     val spacing = SkwirlTheme.spacing
     Column(
@@ -278,7 +282,8 @@ internal fun SearchMessage(
             Spacer(Modifier.height(spacing.space4))
         } else if (mascotProgress != null) {
             SkwirlMascot(
-                size = SkwirlTheme.sizes.iconIllustration,
+                pose = mascotPose,
+                height = SkwirlTheme.sizes.mascotState,
                 progress = mascotProgress,
                 modifier = Modifier.padding(bottom = spacing.space3),
             )

@@ -189,8 +189,9 @@ private fun AtmosphereAndSheet(
         val page = sheetMeasurables.first().measure(loose.copy(minHeight = minSheet))
         layout(constraints.maxWidth, sheetTop + page.height) {
             skyPlaceable.place(0, 0)
-            heroPlaceable.place(0, 0)
             page.place(0, sheetTop)
+            // Above the sheet, so the mascot can stand on its top edge; the hero is still first for TalkBack and focus.
+            heroPlaceable.place(0, 0, zIndex = 1f)
         }
     }
 }

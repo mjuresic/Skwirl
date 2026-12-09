@@ -373,4 +373,14 @@
     <string name="settings_licences">Open-source licences</string>
     <string name="settings_licences_pending">The full list is not included yet.</string>
     <string name="settings_version">Version %1$s</string>
+    <!-- The mascot's one-line remark beside the hero (V-001); one per pose, chosen by mascotPoseFor. -->
+    <string name="weather_mascot_calm">All calm out there.</string>
+    <string name="weather_mascot_sunny">Sun\'s out. Enjoy it!</string>
+    <string name="weather_mascot_windy">Hold on to your hat, it\'s windy.</string>
+    <string name="weather_mascot_snow">Snow! Dress warm and tread carefully.</string>
+    <string name="weather_mascot_ice">Icy out there. Watch your step.</string>
+    <string name="weather_mascot_cloudy">Grey skies, still a good day.</string>
+    <string name="weather_mascot_rain">Rain about. Take an umbrella.</string>
+    <string name="weather_mascot_hot">It\'s hot. Find some shade and drink water.</string>
+    <string name="weather_mascot_cold">Chilly! Wrap up warm.</string>
 </resources>

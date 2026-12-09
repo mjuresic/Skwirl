@@ -38,8 +38,9 @@ day/night gradient tints the top of the screen and fades into the page. It is ne
 data. (3) **Two colour meanings only**: acorn always means temperature (degree, curve, range bars) and blue always means
 precipitation. Hazard colours stay reserved for hazards. (4) **One sheet, not a card wall**: a single white (dark-ink in
 dark theme) sheet rises over the sky and holds the data. Sections are divided by space and serif headings. (5) **The
-squirrel is a light touch**: artwork is pending (owner B-2). It appears only in empty/welcome and error illustrations,
-at 64 dp or less, and never next to values.
+squirrel is a guide, not decoration** (V-001, owner brief 2026-12-09): the official mascot stands on the sheet's top
+edge beside the hero, in a pose chosen by the weather, with one short line in a speech bubble. It never covers values,
+steps aside for large text, and appears on welcome and empty states (`docs/design/mascot/README.md`).
 
 ## 2. Typography
 
@@ -341,7 +342,7 @@ Don't:
 - [ ] Hazard colours do not appear on the Weather home (except a HazardBadge, which P0 does not show). Acorn is never
       used for status.
 - [ ] Dark mode is not a simple inversion of light (compare atmosphere hues).
-- [ ] No mascot next to values, and not larger than 64 dp.
+- [ ] The mascot never overlaps values or actions; it sits beside the hero, on welcome and on empty states only (V-001).
 
 ## 8. Decisions and deviations (lead: record in PROGRESS "Decisions")
 
@@ -360,3 +361,8 @@ Don't:
 **W-021 amendments (2026-12-08, after independent visual critique):** dark clear-day/partly-cloudy-day glows are cool
 azure (`#215287`, `#2A4C6D`) instead of warm amber; StatTile unit is Inter 500 15 sp in `onSurfaceVariant`; StatusBanner
 action sits on the title row from a 360 dp window (stacked at large font); a busy disabled action shows "Refreshing…".
+
+**V-001 amendments (2026-12-09, owner brief "Autonomous Visual Engineering & Delivery"):** the owner approved the
+official mascot sheets and asked for it on the dashboard and states, which supersedes "squirrel ≤ 64 dp, empty/error
+only". The hero mascot is 140 dp (compact) or 184 dp (wider), weather-aware, and has a localized remark bubble (solid
+`sheet` fill, `onSurface` text, so the bubble does not break the "only `hero*` on the atmosphere" rule).
