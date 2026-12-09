@@ -19,7 +19,7 @@ plus `.agents/state/runs/<TASK>/` (git-ignored). Solo mode (one agent, no squad)
 | Mode | Writers | Review | Tiers | Use when |
 |---|---|---|---|---|
 | economy | 1 | light review (efficient tier, same or other provider) | efficient everywhere except algorithms | quota low, docs/mechanical tasks |
-| **balanced (default)** | ≤2 | full cross-provider review | high: lead, architect, algorithms, reviewer, hard defects · efficient: features, data, QA, docs | normal work |
+| **balanced (default)** | ≤2 | cross-provider review, tier by risk (`roles.reviewer.tier_by_risk`) | routing-v2 tiers light/efficient/balanced/high in `.agents/config.yaml`: lead balanced; architect, algorithms, complex defects, final verification high; UI/UX + motion balanced (visual model); features, data, QA efficient (Antigravity first) | normal work |
 | quality | ≤2 | cross-provider + second opinion on algorithms | high for writers of P1 algorithm tasks | J-003, J-011, J-013, G-001, gates |
 
 Rules:
@@ -31,6 +31,11 @@ Rules:
 - **No paid API fallback.** Forbidden env vars: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `CODEX_API_KEY`, `GEMINI_API_KEY`,
   `GOOGLE_API_KEY`, `AGY_ADC_AUTH`. Codex config must contain `forced_login_method = "chatgpt"`. Antigravity must use
   `oauth-personal` without `modelProvider` override. Claude Code must show subscription login in `/status`.
+- Routing-v2 (2026-12-09): model id and reasoning effort are chosen separately; escalate a tier only for complexity or an
+  observed failure. Log every dispatch in `runs/<TASK>/routing.log` (format in config.yaml). Targeted validation (affected
+  module tasks) while developing; full `qualityCheck assembleDebug assembleMinifiedSmoke` once at integration on the final
+  SHA — never re-run on unchanged code, no `clean` unless a cache problem is shown. Batch low-risk related reviews.
+  Never dispatch to a provider recorded as exhausted in `quota:`; keep ~20% of measured budgets for final validation.
 - Quota: use real numbers only where a CLI shows them (Claude `/status`/`/usage`, Codex `/status`, agy `/usage`, all interactive).
   Otherwise the human picks the provider. Context compaction does **not** reset subscription limits.
 
@@ -165,6 +170,7 @@ the task · enabling any provider auth or billing change. The lead asks with `.a
 | Quota visibility | interactive `/status`, `/usage` | interactive `/status` (verify) | interactive `/usage` |
 | Native instruction file | CLAUDE.md (imports AGENTS.md) | AGENTS.md | AGENTS.md + GEMINI.md |
 | Mobbin MCP | yes | not configured | not configured |
+| LottieFiles MCP | yes (claude.ai connector, query verified 2026-12-09) | not configured | not configured |
 
 Verified 2026-12-07 (Claude + Codex): schema-valid structured results, skill discovery (incl. Claude symlinks, Codex
 `.agents/skills`), read-only write refusal, parallel worktrees, cross-provider handoff and crash recovery.
@@ -172,7 +178,8 @@ Constraints found: Codex `workspace-write` cannot write `.agents/**` or a worktr
 Claude plan mode may write plan notes to `~/.claude/plans/` (outside the repo); merge gate is procedural, not enforced by Git.
 agy (2026-12-07): headless auto-denies `command`, `write_file` and out-of-cwd `read_file` in plan mode and exits 0 with an
 empty response — the lead must check stderr for "auto-denied". Inline diffs/spec into agy review briefs.
-Still unverified: programmatic quota for any provider; a real usage-limit error; agy as a writer running gradle.
+Verified since: agy as a T3 writer running Gradle (W-011…W-018); real usage-limit errors (Codex 2026-12-07/09, Claude 2026-12-08); `agy usage --json` gives programmatic quota.
+Still unverified: programmatic quota for Claude/Codex (T3 Usage view / interactive only).
 
 ## 9. Validation plan (before production code) — tasks S-001…S-009
 Each S-task records real evidence in PROGRESS; nothing below has been executed yet.

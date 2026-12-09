@@ -1,6 +1,7 @@
 # Skwirl agent squad configuration (provider-independent). Read by humans and agents; no tool parses it yet.
 # Values marked `verify: true` were not confirmed on this machine; S-001 confirms them and records evidence in PROGRESS.
 version: 1
+routing_policy: routing-v2-2026-12-09   # record this id in run evidence (routing.log); procedural, see §enforcement
 status: validated           # S-001..S-008 passed 2026-12-07; agy limited to read-only roles (see providers.antigravity.constraints)
 
 orchestrators:
@@ -11,15 +12,17 @@ orchestrators:
 
 execution:
   mode: balanced            # balanced (default) | economy | quality — see docs/AGENT_WORKFLOW.md §Token management
-  max_parallel_writers: 2
+  max_parallel_writers: 2           # enforced procedurally by the lead (T3 does not cap it)
   max_parallel_readonly: 2  # researchers/reviewers in addition to writers
   max_review_rounds: 2      # implement → review → repair → re-review; then escalate to human
   max_repair_attempts_per_failure: 1
   paid_api_fallback: forbidden
+  delivery_scope: "P0 per docs/PLAN.md for submission 2026-12-11; routine selection/delegation/testing/task-branch commits need no approval"
   human_approval_required_for: [merge_to_main, push, new_dependency_family, adr_acceptance, deleting_files_outside_task, installing_tools]
 
 paths:
-  worktree_root: ../skwirl-wt          # one subdirectory per task, outside the repo
+  worktree_root: ../skwirl-wt          # CLI-fallback worktrees only (cli-lead creates them by hand)
+  t3_worktrees: "managed by T3 delegate_task isolation:worktree (T3 chooses the path; list with t3_worktree_list)"
   run_state: .agents/state/runs        # git-ignored; brief, checkpoints, results, reviews per task
   branch_pattern: "squad/{task}-{provider}"
 
@@ -35,7 +38,9 @@ providers:
     writer_flags: '--permission-mode acceptEdits'      # run from inside the task worktree
     resume: 'claude -p --resume <session-id> "<follow-up>"'
     quota: "interactive /status and /usage only"
-    models: {high: claude-opus-5-5, efficient: claude-sonnet-5-5, light: claude-haiku-5-5}
+    models: {high: claude-opus-5-5, balanced: claude-sonnet-5-5, efficient: claude-sonnet-5-5, light: claude-haiku-5-5}
+    visual_design_model: claude-fable-5-2    # T3 catalog 2026-12-09; UI/UX + motion when Mobbin/Lottie-backed design matters
+    reasoning_option: "T3 effort: low|medium|high|xhigh|max|ultrathink; CLI: --model only (effort via settings)"
     instruction_file: CLAUDE.md (imports AGENTS.md)
     skills_dir: .claude/skills    # Android CLI installs copies here; Skwirl skills are symlinks (discovery verified S-002)
   codex:
@@ -51,14 +56,16 @@ providers:
     readonly_flags: "-s read-only"
     writer_flags: "-s workspace-write"
     resume: "codex exec resume <SESSION_ID> \"<follow-up>\""
-    quota: "interactive /status (not yet checked)"
-    models: {high: gpt-6.2-astra, efficient: gpt-6.1-sol}   # sol observed in ~/.codex/config.toml; astra verify: true
+    quota: "interactive /status or T3 Usage view; limits OBSERVED (see quota.codex)"
+    models: {high: gpt-6.2-astra, balanced: gpt-6.2-sol, efficient: gpt-6.1-sol, light: gpt-6-luna}   # all in T3 catalog 2026-12-09
+    reasoning_option: "T3 reasoningEffort: low|medium|high|xhigh|max|ultra (luna: up to max); CLI: -c model_reasoning_effort=<level>"
     instruction_file: AGENTS.md
     skills_dir: .agents/skills    # discovery verified S-002
   antigravity:
     cli: agy
     install: "official installer https://antigravity.google/cli/install.sh — reviewed and run 2026-12-07, agy 1.5.25 in ~/.local/bin"
     verified: "2026-12-07: signed in (oauth-personal, settings.json has no modelProvider); -p ok; 9/9 skills; plan mode auto-denies write_file and commands"
+    writer_capability: "verified — W-011..W-018 T3 writer and review runs (gradle builds/tests ran); lead still commits"
     constraints: >-
       Headless auto-denies any tool needing permission (command, write_file, read_file outside cwd) and still exits 0 with an
       empty response — treat "auto-denied" on stderr as failure. Reviewers: inline diff/spec in the brief (no file reads).
@@ -73,33 +80,65 @@ providers:
     writer_flags: "--mode accept-edits --sandbox"   # plus scoped permissions.allow rules for ./gradlew and git
     resume: "agy -p \"<follow-up>\" --conversation <id>"
     quota: "`agy usage --json` (headless; weekly + 5-hour % remaining per model group) — verified 2026-12-07"
-    models: {high: gemini-4-neon-high, efficient: gemini-4-carbon-low}   # from `agy models` 2026-12-07
+    models: {high: gemini-4-neon, balanced: gemini-4-neon, efficient: gemini-4-carbon, light: gemini-4-hydrogen}   # T3 catalog 2026-12-09
+    reasoning_option: "T3 thought_level: low|medium|high (+xhigh on neon/hydrogen). CLI ids embed it (gemini-4-neon-high, gemini-4-carbon-low)"
+    note_hosted_claude: "agy also hosts claude-opus-5-5/sonnet-5-5 on a separate quota bucket; same model family as Claude → not a cross-provider reviewer for Claude-written code"
     instruction_file: "AGENTS.md + GEMINI.md (both read natively)"
     skills_dir: .agents/skills
 
-# Role → provider preference. First available provider with quota is used; selection is manual when quota is unknown.
+# Logical tiers (model ids per provider above; effort is set separately).
+tiers:
+  light:     {effort: low,    use: "docs, mechanical edits, batched low-risk reviews, log/summary reading"}
+  efficient: {effort: medium, use: "routine features, data plumbing, QA, tests, focused repairs"}
+  balanced:  {effort: high,   use: "lead orchestration, meaningful reviews, multi-module features, UI/UX + motion"}
+  high:      {effort: xhigh,  use: "critical algorithms, architecture/ADR, complex defects, important design decisions, final verification"}
+escalation: "efficient → balanced → high only on task complexity or an observed failure (failed review round, failed repair, flaky root cause); record the reason"
+
+# Role → provider preference. First available, non-exhausted provider wins; quota known only where measured (quota:).
 # Reviewer must differ from the implementer's provider whenever possible.
 roles:
-  lead:          {file: roles/01-engineering-lead.md,     prefer: [claude],               fallback: [codex, antigravity], tier: high}
-  architect:     {file: roles/02-android-architect.md,    prefer: [claude, codex],        fallback: [antigravity],       tier: high}
+  lead:          {file: roles/01-engineering-lead.md,     prefer: [claude],               fallback: [codex, antigravity], tier: balanced, escalate_to: high, escalate_when: "integration of P0/P1 algorithms, conflicting reviews, release gate"}
+  architect:     {file: roles/02-android-architect.md,    prefer: [codex, claude],        fallback: [antigravity],       tier: high}
   researcher:    {file: roles/03-technical-researcher.md, prefer: [antigravity, claude],  fallback: [codex],             tier: efficient}  # agy: inline context
-  ux_designer:   {file: roles/04-ui-ux-designer.md,       prefer: [claude],               fallback: [antigravity],       tier: efficient, needs_mcp: [mobbin]}
-  motion:        {file: roles/05-motion-visual-designer.md, prefer: [claude, antigravity], fallback: [codex],             tier: efficient, needs_mcp: [lottie]}
-  feature_dev:   {file: roles/06-android-feature-developer.md, prefer: [codex, claude],   fallback: [antigravity],       tier: efficient}
-  data_eng:      {file: roles/07-data-integration-engineer.md, prefer: [codex, claude],   fallback: [antigravity],       tier: efficient}
-  algorithms:    {file: roles/08-algorithms-engineer.md,  prefer: [claude, codex],        fallback: [antigravity],       tier: high}
-  reviewer:      {file: roles/09-independent-code-reviewer.md, prefer: [cross_provider],  fallback: [same_provider_fresh_session], tier: high, readonly: true}
-  qa:            {file: roles/10-qa-test-engineer.md,     prefer: [codex, antigravity],   fallback: [claude],            tier: efficient}
+  ux_designer:   {file: roles/04-ui-ux-designer.md,       prefer: [claude],               fallback: [antigravity],       tier: balanced, model_hint: visual_design_model, needs_mcp: [mobbin]}
+  motion:        {file: roles/05-motion-visual-designer.md, prefer: [claude, antigravity], fallback: [codex],             tier: balanced, model_hint: visual_design_model, needs_mcp: [lottie]}
+  feature_dev:   {file: roles/06-android-feature-developer.md, prefer: [antigravity, claude, codex], fallback: [],        tier: efficient}
+  data_eng:      {file: roles/07-data-integration-engineer.md, prefer: [antigravity, claude, codex], fallback: [],        tier: efficient}
+  algorithms:    {file: roles/08-algorithms-engineer.md,  prefer: [codex, claude],        fallback: [antigravity],       tier: high}   # astra / opus
+  reviewer:      {file: roles/09-independent-code-reviewer.md, prefer: [cross_provider],  fallback: [same_provider_fresh_session], readonly: true,
+                  tier_by_risk: {low: light, medium: efficient, high: balanced, critical: high},
+                  risk: "critical = algorithms, persistence/migrations, concurrency, privacy, release gate; high = new screens/flows, shared modules; medium = contained feature change; low = docs/tests/copy/mechanical",
+                  batch: "low-risk related changes may share one review; medium+ reviewed per task; critical always cross-provider at high"}
+  qa:            {file: roles/10-qa-test-engineer.md,     prefer: [antigravity, claude],  fallback: [codex],             tier: efficient}
   a11y:          {file: roles/11-accessibility-specialist.md, prefer: [claude, antigravity], fallback: [codex],           tier: efficient, readonly_by_default: true}
-  perf_release:  {file: roles/12-performance-release-engineer.md, prefer: [codex, claude], fallback: [antigravity],       tier: efficient}
+  perf_release:  {file: roles/12-performance-release-engineer.md, prefer: [claude, codex], fallback: [antigravity],       tier: efficient, final_verification_tier: high}
+
+# Measured quota only. Never dispatch to an exhausted provider. Keep ~20% of each weekly budget for final validation (Dec 11).
+quota:
+  codex:       {state: exhausted, observed: "weekly limit hit during W-016 (2026-12-09)", resets: "2026-12-10 14:02", source: "Codex error message"}
+  antigravity_gemini: {weekly_remaining: 0.40, five_hour_remaining: 0.85, weekly_reset: "2026-12-14T02:29Z", measured: "2026-12-09 agy usage --json", reserve_floor: 0.20}
+  antigravity_hosted_claude: {weekly_remaining: 1.00, measured: "2026-12-09 agy usage --json"}
+  claude:      {state: available, remaining: unknown, observed: "5-hour limit hit 2026-12-08 and during W-013", source: "interactive /usage only"}
+  refresh: "re-run `agy usage --json` before each dispatch to agy; check T3 Usage view for Claude/Codex; log events in runs/provider-events.log"
+
+# Run evidence: append one line per dispatch to .agents/state/runs/<TASK>/routing.log:
+#   <utc> role=<r> provider=<p> model=<id> effort=<lvl> tier=<t> risk=<low|medium|high|critical> reason="<why>" policy=<routing_policy> fallback="<none|why>"
+#   tokens/cost/duration: measured values or `unknown`.
+
+enforcement:
+  tooling: [paid-API env vars absent (checked per run), agy permissions.allow scope, Codex sandbox modes, Claude permission modes, T3 worktree isolation, quality gates in Gradle (qualityCheck, verifyRoborazziDebug)]
+  procedural: [tier/model routing, reviewer risk tier, writer cap of 2, quota reserve, MCP-before-assign, merge/push approval, OWNER claims]
 
 mcp:
+  rule: "assign Mobbin/Lottie-dependent work only to a provider session where a real tool call succeeded in the current session"
   mobbin:   {status: available, providers: [claude], note: "verified S-003 (search_screens returned results); Codex/agy would need https://api.mobbin.com/mcp + OAuth — not configured, UI/UX role stays on Claude"}
-  lottie:   {status: available_not_configured, note: "official hosted LottieFiles MCP https://mcp.lottiefiles.com/mcp (OAuth, LottieFiles account) and Creator MCP; add only in D-004 with owner sign-in"}
+  lottie:   {status: available, providers: [claude], verified: "2026-12-09 claude.ai LottieFiles connector: searchPublicAnimations query returned results (authenticated by owner)", note: "Codex/agy not configured"}
+  creator:  {status: unavailable, note: "creator-mcp connected but tool listing failed 2026-12-09; do not assign Creator-dependent work"}
   android_studio: {status: not_configured, note: "android studio subcommands need Android Studio Quail 2+; verify installed version"}
 
 android:
   cli: android                      # official Android CLI 1.1.17123800; pass --no-metrics (accepted, undocumented in --help)
   skills_install: "android --no-metrics skills add <id> --project=. --agent=claude-code,codex,antigravity-cli"   # selected skills only
-  emulator: Pixel_7_Pro             # API 37; API 33 image missing (B-7)
+  emulator: Pixel_7_Pro             # agent emulator (emulator-5554, API 37), driven via T3 device tools; API 33 image missing (B-7)
+  owner_emulator: not configured    # if the owner runs a manual emulator, never drive or close it without permission
   screenshot: "android screen capture"   # fallback: $ANDROID_HOME/platform-tools/adb exec-out screencap -p

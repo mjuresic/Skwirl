@@ -13,7 +13,7 @@ Single source of truth for status. Update in the same commit as each task. Statu
 
 ## Next eligible tasks (dependencies done)
 
-Now: W-009…W-014, W-016, W-018 done (main 574b453). **Paused 2026-12-09 for owner changes** — no task claimed, no worktrees. Remaining P0 per `docs/PLAN.md`: W-015 (CUJ tests; UI Automator would be a new dependency → owner approval), W-017, W-019, W-020, T-011; W-022 EN+HR is P2. Codex quota resets 2026-12-10 14:02.
+Now: W-009…W-014, W-016, W-018 done (main 574b453). **Paused 2026-12-09 for owner changes** — no task claimed, no worktrees. Remaining P0 per `docs/PLAN.md`: W-015 (CUJ tests; UI Automator would be a new dependency → owner approval), W-017, W-019, W-020, T-011; W-022 EN+HR is P2. Codex quota resets 2026-12-10 14:02. Routing-v2 adopted (config.yaml `tiers`, `quota`, `routing.log`).
 
 ## Environment facts (verified 2026-12-07)
 
@@ -157,6 +157,12 @@ Expand a range row into individual rows when its first task starts.
 - 2026-12-08 — KSP incremental flake fixed (T-014). Existing checkouts/worktrees created before 0e0857c may fail once more:
   run `find . -path '*/build/generated/ksp/*/classes' -type d -empty -delete` (or `./gradlew clean`) once.
 
+- 2026-12-09 — Routing-v2 (owner): four tiers (light/efficient/balanced/high) with effort separate from model id (verified in
+  T3 catalog); lead default balanced; reviewer tier by risk, low-risk reviews may be batched; Antigravity first for routine
+  features/data/QA; Astra/Opus reserved for algorithms, architecture, complex defects, key design, final verification;
+  Fable/Claude for UI/UX + motion. Quota measured: Codex exhausted until 2026-12-10 14:02; agy Gemini weekly 40% (reset
+  12-14, floor 20%); Claude unknown. LottieFiles MCP verified from Claude; creator-mcp failed to load. Routing is procedural;
+  tool-enforced: auth/env, sandbox/permission modes, worktree isolation, Gradle gates.
 - 2026-12-07/08 — Provider limits: Codex usage limit and Claude 5-hour limit both hit ~22:40–00:30, reset 01:00. Reviews were
   re-routed to the remaining provider (W-007 → Antigravity); interrupted W-004 review and W-003 writer re-dispatched after reset.
   No paid fallback used. Only one worker uses the emulator at a time (W-007/W-004 overlap observed).
