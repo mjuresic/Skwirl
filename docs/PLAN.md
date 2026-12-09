@@ -8,8 +8,9 @@ Roadmap derived from `SPEC.md` (2026-12-07). SPEC wins on conflict. Status lives
 | Gate | Opens when | Blocks |
 |---|---|---|
 | **P0 gate** (assignment) | All P0 rows done with evidence: city search, GPS option, current/hourly/daily, cache, loading/error/empty, original design, accessibility, tests, quality gates, observability (no-op verified; live pending allowed), README, CI. Closed by **W-020**. | Every `J-`, `G-` task |
-| **P1 gate** (signature) | Mapbox planning, timed checkpoints, departure slider, hazard engine, Smart Departure, trip guard, replay, accessible adaptive UI. Closed by **G-007**. | Every `X-` task |
-| Quality (cross-tier) | `Q-` tasks run after the highest shipped gate. Testing, accessibility, docs and Git hygiene apply to **every** task, not only Q. | Handoff |
+| **Journey checkpoint** (owner 2026-12-09) | Mapbox planning (or documented fallback), timed checkpoints, hazard engine, departure slider, Smart Departure, accessible adaptive journey UI. Closed by **J-014**. Unfinished Journey stays behind `JOURNEY_ENABLED` (off) in the submission build. | Q-005 journey part |
+| ~~P1 gate~~ (signature, **deferred**) | Full P1 incl. Trip Guard + replay; closed by G-007. Trip Guard (G-001…G-007) is in the deferred optional backlog (owner 2026-12-09) → the full P1 gate is **not** claimed. | Every `X-` task (also deferred) |
+| Quality (cross-tier) | `Q-` tasks run after the highest shipped gate; Q-001/Q-002 weather benchmarks run **before** Journey work (owner 2026-12-09); deferred G-tasks never block Q-tasks. Testing, accessibility, docs and Git hygiene apply to **every** task, not only Q. | Handoff |
 
 Stop adding features when core quality is at risk (SPEC §12). P2: choose a small coherent subset, Live Updates + AppFunctions
 first. P3 only after P2.
@@ -38,18 +39,19 @@ M1 Weather (P0)    T-007 → W-001 → W-002 → W-003
                    W-003 + W-007 → W-010 → W-011 → W-012 → W-013
                    W-009 + W-012 → W-014 ;  W-013 + W-014 → W-015
                    W-009 + W-011 → W-016, W-017 (needs T-009) ;  W-012 + T-009 → W-018
-                   D-003 → D-005 ;  W-014 + W-016 + W-018 → W-019
-                   W-015..W-019 + T-011 → W-020  ══ P0 GATE ══
+                   D-003 → D-005 (+ native splash, adaptive/monochrome icon) ;  W-014 + W-016 + W-018 → W-019
+                   W-015 → Q-001 → Q-002 (weather startup/TTID/TTFD/frames, before Journey)
+                   W-015..W-019 + T-011 + D-005 → W-020  ══ P0 GATE ══
 M2 Journey engine  J-001 → J-002 ;  W-001 → J-003 ;  J-002 + J-003 → J-004
                    J-001 → J-005 ;  W-002 + J-002 → J-006 ;  J-004 + J-005 + J-006 → J-007
                    J-007 → J-008 → J-009 → J-010
-M3 Departure       J-007 → J-011 → J-012 → J-013 → J-014 (needs J-010, W-016)
-M4 Trip guard      J-004 + J-011 → G-001 → G-002, G-003 → G-004 → G-005, G-006 → G-007  ══ P1 GATE ══
+M3 Departure       J-007 → J-011 → J-012 → J-013 → J-014 (needs J-010, W-016)  ══ JOURNEY CHECKPOINT ══
+M4 Trip guard      DEFERRED (owner 2026-12-09): J-004 + J-011 → G-001 → … → G-007 (P1 gate) — not scheduled
 M5 Optional        X-001 Live Updates, X-002 AppFunctions (preferred) ; X-003 TTS ; D-004 → X-004 ; X-005 ; X-006 P3
 M6 Release         Q-001 → Q-002 ; Q-003 ; Q-004 ; Q-005 ; Q-002 + Q-003 + Q-004 → Q-006
 ```
 
-Q-001 may start right after the P0 gate (benchmarks of weather CUJs) and be extended after P1.
+Q-001/Q-002 start after W-015 (weather CUJs) and are extended with Journey journeys after J-012/J-014.
 
 ## Task index
 
@@ -81,7 +83,7 @@ Q-001 may start right after the P0 gate (benchmarks of weather CUJs) and be exte
 | D-001 | RainViewer research | P0 | — |
 | D-002 | Mobbin MCP research | P0 | — |
 | D-003 | Screen inventory, wireframes, tokens | P0 | D-001, D-002 |
-| D-005 | Mascot + launcher icon (owner input) | P0 | D-003 |
+| D-005 | Mascot (provisional if no owner art) + adaptive launcher icon + native splash | P0 | D-003 |
 | D-006 | Accessibility requirements baseline | P0 | — |
 | W-001 | Weather domain model, WMO, time ADR | P0 | T-007 |
 | W-002 | Open-Meteo forecast client | P0 | W-001 |
@@ -119,13 +121,13 @@ Q-001 may start right after the P0 gate (benchmarks of weather CUJs) and be exte
 | J-012 | Departure slider + accessible controls | P1 | J-011, J-009 |
 | J-013 | Smart Departure | P1 | J-011, J-012 |
 | J-014 | Journey CUJ, screenshots, traces | P1 | J-013, J-010, W-016 |
-| G-001 | TripMonitorEngine | P1 | J-004, J-011 |
-| G-002 | Trip session persistence | P1 | G-001, W-004 |
-| G-003 | Trip notifications | P1 | G-001 |
-| G-004 | TripGuardService | P1 | G-002, G-003, W-013 |
-| G-005 | Deterministic replay | P1 | G-004 |
-| G-006 | Trip Guard UI | P1 | G-004, J-009 |
-| G-007 | Trip CUJ + **P1 gate** | P1 | G-005, G-006, J-014 |
+| G-001 | TripMonitorEngine (deferred) | optional | J-004, J-011 |
+| G-002 | Trip session persistence (deferred) | optional | G-001, W-004 |
+| G-003 | Trip notifications (deferred) | optional | G-001 |
+| G-004 | TripGuardService (deferred) | optional | G-002, G-003, W-013 |
+| G-005 | Deterministic replay (deferred) | optional | G-004 |
+| G-006 | Trip Guard UI (deferred) | optional | G-004, J-009 |
+| G-007 | Trip CUJ + P1 gate (deferred) | optional | G-005, G-006, J-014 |
 | D-004 | Lottie MCP / motion evaluation | P2 | D-003, W-006 |
 | X-001 | Live Updates (preferred) | P2 | G-007 |
 | X-002 | AppFunctions (preferred) | P2 | G-007 |
@@ -133,11 +135,11 @@ Q-001 may start right after the P0 gate (benchmarks of weather CUJs) and be exte
 | X-004 | AGSL/Lottie motion | P2 | D-004, W-020 |
 | X-005 | Official warnings feasibility | P2 | G-007 |
 | X-006 | P3 stretch backlog | P3 | X-001, X-002 |
-| Q-001 | Benchmark module + Baseline/Startup Profiles | cross | W-015 |
+| Q-001 | Benchmark module + Baseline/Startup Profiles | cross (before J) | W-015 |
 | Q-002 | Macrobenchmarks + PERFORMANCE.md | cross | Q-001 |
-| Q-003 | Final accessibility audit | cross | G-007 or W-019 |
-| Q-004 | Release validation, licences, secrets | cross | T-010, highest gate |
-| Q-005 | Firebase live verification | cross | W-017, J-014, G-007 |
+| Q-003 | Final accessibility audit | cross | W-019 (+ J-014 when shipped) |
+| Q-004 | Release validation, licences, secrets | cross | T-010, P0 gate (+ Journey checkpoint if reached) |
+| Q-005 | Firebase live verification | cross | W-017 (+ J-014) |
 | Q-006 | Final docs, demo, handoff | cross | Q-002, Q-003, Q-004 |
 
 ## SPEC traceability
@@ -152,7 +154,7 @@ Q-001 may start right after the P0 gate (benchmarks of weather CUJs) and be exte
 | §4 / §4.1 architecture & gates | ADR-0002, T-003–T-008, T-010, T-011 |
 | §5 weather | W-001–W-014 |
 | §6 journey | J-001–J-014 |
-| §7 / §7.1 trip guard & replay | G-001–G-007 |
+| §7 / §7.1 trip guard & replay | G-001–G-007 (deferred, owner 2026-12-09) |
 | §8 integrations | X-001–X-006 |
 | §9 / §9.1 security, Firebase | T-009, T-010, W-017, W-018, Q-004, Q-005 |
 | §10 acceptance W1–A1, CUJs | W-010 (W1), W-008/W-009 (W2), W-014/W-015 (W3), J-001/J-002 (J1), J-011/J-012 (J2), J-003/J-004/J-013 (J3), J-010/J-014 (J4), G-001 (T1), G-004/G-007 (T2), W-019/Q-003 (U1), Q-001/Q-002 (P1), X-002 (A1) |

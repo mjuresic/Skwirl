@@ -38,6 +38,8 @@ The home screen must immediately satisfy the original assignment. Route features
 | P2 — selected platform differentiation | Live Updates fallback, voice/TTS, AppFunctions, lightweight AGSL or Lottie motion, official warnings if permitted | Choose a small coherent subset; prioritize Live Updates and AppFunctions |
 | P3 — stretch | On-device natural language agent, radar, alternative routes, Glance widget, camera links | Only if previous tiers are finished; no blockers introduced into core |
 
+**Owner scope decision 2026-12-09:** the live foreground trip guard and deterministic replay (§7) are deferred to the optional backlog for the December 11 submission. P1 delivery is the Journey Planner + Smart Departure slice, closed by a Journey checkpoint (J-014); the full P1 gate is not claimed. Essential Lottie/motion is part of P0 visual quality.
+
 P0 is the contractual minimum. P1 is the intended differentiator, not a promise to ship every stretch feature. Benchmarking, accessibility, tests, documentation and Git hygiene apply across tiers, not as optional features.
 
 ## 2. Research and design workflow
