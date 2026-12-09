@@ -114,3 +114,11 @@ under `app/src/release/generated/baselineProfiles/` with Firebase disabled. The 
 contained `assets/dexopt/baseline.prof` (10,497 B) and `assets/dexopt/baseline.profm` (646 B).
 Generation and APK packaging were verified at the checkpoint. Regenerate both profiles with the updated journeys and
 verify release APK packaging again before closing Q-001.
+
+## Offline departure evaluation
+
+J-011's report-only Gradle test measured **0.328 ms p95** on OpenJDK 17.0.20.1+1,
+macOS 27.2.1 arm64, for one offline evaluation of a 100-checkpoint route. The test
+used 196 warmups, 490 measured evaluations and the nearest-rank 95th percentile.
+The fixture uses synthetic cached forecast lookups. Production hourly sampling,
+Android and slider interaction latency still require separate measurement.

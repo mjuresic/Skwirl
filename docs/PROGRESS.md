@@ -116,7 +116,7 @@ progress text.
 | J-006 | integrated (2026-12-09) | `306c231`; owner-authorized final Codex review approved the exact patch. The HTTP-boundary 429 hold preserves Weather retry behavior and survives cancellation. Full gate passed in a fresh Gradle process; route repository 13/13 and sampler 3/3. |
 | J-007 | integrated (2026-12-09) | Planning orchestrates route, checkpoints, forecast prefetch and hazard assessment. Offline reevaluation makes zero provider calls. Independent round 2 approved after input-only Android saved-state restoration moved to J-008. Full Gradle gate and debug assembly passed in a fresh process. |
 | J-008 | in-progress (orchestrator: t3code; isolated writer) | Quota interruption preserved eight J-008 files. Resumed in the same worktree after reset using the completed J-007 contracts as a staged dependency. |
-| J-011 | in-progress (orchestrator: t3code; isolated writer) | Quota interruption preserved the slot tests. Resumed in the same worktree after reset using the completed J-007 offline evaluation contract. |
+| J-011 | integrated (2026-12-09) | 49 offline departure slots approved independently by Codex under an owner-authorized cross-provider exception. Standalone domain tests 79/79; lead Gradle slot tests 4/4 and full quality gate exit 0. Host-only timing and its limits are in PERFORMANCE. |
 | J-009, J-010, J-012–J-014 | todo | Start after task dependencies. Submission flag defaults off. |
 | G-001 – G-007 | deferred (owner 2026-12-09: optional backlog, not scheduled) | |
 | X-001 – X-006 | deferred (owner 2026-12-09) | |
