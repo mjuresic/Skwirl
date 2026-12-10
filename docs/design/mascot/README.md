@@ -22,7 +22,8 @@ Never edit these sheets. Derive every app asset from them with `build_mascot_ass
 | Launcher foreground (adaptive, 108 dp) | `app/src/main/res/mipmap-<density>/ic_launcher_foreground.webp` | RGBA WebP q 90, mdpi … xxxhdpi |
 | Launcher monochrome (themed icon) | `app/src/main/res/mipmap-<density>/ic_launcher_monochrome.webp` | Lossless WebP, white stencil |
 | Launcher background | `app/src/main/res/drawable/ic_launcher_background.xml` | Vector sky gradient with a warm glow |
-| Splash icon (288 dp canvas, 192 dp disc) | `app/src/main/res/drawable-<density>/splash_icon.webp` | RGBA WebP q 90, mdpi … xxxhdpi |
+| Splash icon (288 dp canvas, 192 dp disc; V-002) | `app/src/main/res/drawable-<density>/splash_icon.webp`, night variant in `drawable-night-<density>/` | RGBA WebP q 90, mdpi … xxxhdpi |
+| Splash wordmark "Skwirl" (200 × 80 dp branding image; V-002) | `app/src/main/res/drawable/splash_wordmark.xml` | VectorDrawable, one path per letter, fill `@color/splash_wordmark` |
 
 Every pose shares one 460 × 600 canvas, with the feet on the same baseline 8 px above the bottom edge and the body
 centred. Poses therefore swap in place (`Crossfade`) without the layout moving. `SKWIRL_MASCOT_ASPECT` in
@@ -44,7 +45,12 @@ for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
   cwebp -q 90 -alpha_q 100 -m 6 -sharp_yuv -exact /tmp/mascot-out/launcher_fg_$d.png -o app/src/main/res/mipmap-$d/ic_launcher_foreground.webp
   cwebp -lossless -exact /tmp/mascot-out/launcher_mono_$d.png -o app/src/main/res/mipmap-$d/ic_launcher_monochrome.webp
   cwebp -q 90 -alpha_q 100 -m 6 -sharp_yuv -exact /tmp/mascot-out/splash_icon_$d.png -o app/src/main/res/drawable-$d/splash_icon.webp
+  cwebp -q 90 -alpha_q 100 -m 6 -sharp_yuv -exact /tmp/mascot-out/splash_icon_night_$d.png -o app/src/main/res/drawable-night-$d/splash_icon.webp
 done
+# splash wordmark (needs fontTools in the venv)
+/tmp/mascot-venv/bin/pip install fonttools
+/tmp/mascot-venv/bin/python docs/design/mascot/build_wordmark.py \
+  core/designsystem/src/main/res/font/skwirl_fraunces.ttf app/src/main/res/drawable/splash_wordmark.xml
 ```
 
 The script is deterministic: the same sheets give byte-identical PNGs.
@@ -57,10 +63,21 @@ The script is deterministic: the same sheets give byte-identical PNGs.
 - **Isolation.** Each pose is the largest connected body on its sheet. Smaller props (sun, cloud, snowflakes, wind
   lines) belong to the nearest body.
 - **Scale.** Sheet 2 is drawn about 1.31× larger than sheet 1, so it is scaled by 0.765 to match (cap to feet = 403 px).
-- **Launcher and splash.** These use a bust of the Welcome pose (`ICON_SCALE`, `ICON_CX`, `ICON_CY`) on the sky
-  gradient. The ears and wave sit inside the 66 dp safe zone. The splash bakes the same composition into the 192 dp
-  disc, so it matches the launcher and needs no `windowSplashScreenIconBackgroundColor`. The splash background stays
-  `@color/window_background`, so there is no colour flash and no added delay.
+- **Launcher.** A bust of the Welcome pose (`ICON_SCALE`, `ICON_CX`, `ICON_CY`) on the sky gradient. The ears and wave
+  sit inside the 66 dp safe zone.
+- **Splash (V-002).** The owner wanted the whole squirrel, not the round icon. The splash shows the full Welcome pose
+  waving from the top of a tiny grassy planet with acorns. By day there is a sun and a cloud; at night, a crescent
+  moon and stars (`splash()`, `PLANET_*`, `SUN`, `MOON`, `STARS`). The platform masks a background-less splash icon to
+  a 192 dp circle, so the scene is drawn inside that circle on a transparent ground. The sky is the splash background
+  itself (`@color/splash_background`: day blue `#4FA8F2`, night navy `#16234D`), so the circle edge never shows. The
+  wordmark below it is set in Fraunces by `build_wordmark.py`. It is ink `#0B1A40` on day blue (6.6:1) and cream
+  `#FFF0C8` on navy (13.4:1). The platform caps the icon at 192 dp, so the bigger scene is the welcome meadow in the
+  app (see Motion).
+  - The exit (`SplashExit.kt`) is a 220 ms hop and grow of the icon under a 260 ms fade. It starts when the first frame
+    is ready, so it adds no wait before the app can be used. It is skipped when animations are off.
+  - Mobbin references checked for splash composition: Duolingo, Yazio, Octopus Energy, Keeta, Wolt and Yami (a
+    mascot or brand art centred on a brand-colour field, with the wordmark low).
+
 
 ## Pose selection (deterministic)
 
@@ -85,10 +102,11 @@ The artwork itself is decorative.
 | Place | Pose | Size |
 |---|---|---|
 | Dashboard hero, standing on the sheet's top edge (current conditions only; not with large text) | weather-aware | 140 dp compact, 184 dp medium/expanded |
-| Welcome (no place) | Welcome | 136 dp (if the viewport has room and text is not large) |
+| Welcome (no place) | Welcome, standing on the welcome meadow (V-002) | 228 dp in a 240 dp scene (if the viewport has room and text is not large) |
 | Search idle | Welcome | 136 dp |
 | Search with no results | Cloudy | 136 dp |
-| Launcher icon, themed icon, splash | Welcome bust | platform sizes |
+| Launcher icon, themed icon | Welcome bust | platform sizes |
+| Splash | Welcome, full body on a tiny planet | 192 dp platform disc |
 
 ## Motion
 
@@ -97,6 +115,11 @@ The artwork itself is decorative.
 - **Idle.** Each new pose gets one 4.8 s idle and then holds still, so it needs no pause control under WCAG 2.2.2. The
   idle is a breath bob for every pose, plus a sway for Windy, a lean into the wave for Welcome, and a shiver for
   Cold and Ice.
+- **Tap (V-003, dashboard only).** The hero mascot is a button ("Skwirl the squirrel", action "chat"). The first two
+  taps get a reply each and a 280 ms squash. The third starts a short act: five lines, 1.8 s each, with one 900 ms
+  hop and spin at the start. Then the weather remark comes back. A single reply gives way after 6 s. Under reduced
+  motion the lines still play, without the squash or spin. The remark is a polite live region while the mascot
+  chats, so TalkBack reads each line. See `MascotChatter.kt` and `MascotAntics.kt`.
 - All motion runs in `graphicsLayer`, with no recomposition per frame. It pauses off screen and is skipped under
   reduced motion.
 

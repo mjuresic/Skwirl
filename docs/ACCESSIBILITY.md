@@ -111,11 +111,11 @@ Source baseline `0c3b19a96c219e449ab044533f6f9a51fcc41d23`. Main at review time 
 
 | Screen | Checklist observations from source |
 |---|---|
-| Dashboard | Refresh and overflow icons are labelled. The place and forecast sections expose headings. The selector and attribution use 48 dp minimum-height targets. Hourly view changes have labelled actions. Text and icons convey forecast and freshness states, and load and refresh announcements are polite. Motion tokens gate decorative and entrance effects. |
+| Dashboard | Refresh and overflow icons are labelled. The place and forecast sections expose headings. The selector and attribution use 48 dp minimum-height targets. Hourly view changes have labelled actions. Text and icons convey forecast and freshness states, and load and refresh announcements are polite. Motion tokens gate decorative and entrance effects. The hero mascot (V-003) is a button labelled "Skwirl the squirrel" with the click label "chat". Its replies replace the remark and are announced through a polite live region while it chats; the squash and spin are skipped under reduced motion. |
 | Search | The field, Back and Clear search are labelled. Results are grouped buttons and section or status headings are marked. Material controls and full-width result rows provide the touch targets. Settled results and offline/error updates are polite. Search transitions and row motion respect reduced motion. |
 | Saved places | The sheet title is a heading and Close, Search and row options are labelled. Rows expose move and remove custom actions. The bookmark exposes saved/not-saved state. Offline, stale and relative age are conveyed in text. Row-change announcements are polite and row animations respect reduced motion. |
 | Settings | Back is labelled and sections have headings. The diagnostics row uses a single switch with platform on/off state. Large row targets, descriptive disabled text, and polite inline failure messages are present. |
-| Welcome | The title is a heading. Search and location controls use visible labels and Material button targets. Art is decorative, location feedback uses text and polite semantics, and progress motion respects reduced motion. |
+| Welcome | The title is a heading. Search and location controls use visible labels and Material button targets. Art, including the V-002 welcome meadow, is decorative (it plays once, for under 5 s, and not under reduced motion), location feedback uses text and polite semantics, and progress motion respects reduced motion. |
 
 | ID | Screen / Component | Issue | Guideline | Evidence | Severity | Status |
 |---|---|---|---|---|---|---|

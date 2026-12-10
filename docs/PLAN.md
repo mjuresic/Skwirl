@@ -96,6 +96,9 @@ Q-001/Q-002 start after W-015 (weather CUJs) and are extended with Journey journ
 | W-023 | P0 defect and polish batch (recorded follow-ups) | P0 | W-017, W-018 |
 | W-024 | Mascot moments (welcome + empty states) | P0 | D-005, W-021 |
 | V-001 | Official mascot, launcher/splash, weather-aware mascot + sky scenes | P0 | D-005, W-021, W-024, W-022 |
+| V-004 | Vivid persimmon palette (owner 2026-12-10) | P0 | V-001, W-021 |
+| V-002 | Splash scene + wordmark + welcome meadow | P0 | V-001, V-004 |
+| V-003 | Mascot chatter easter egg | P1 | V-001 |
 | W-022 | Localization: English + Croatian (per-app language) | **P0** (owner 2026-12-09) | W-018 |
 | W-007 | Navigation 3 adaptive shell | P0 | W-006, T-008 |
 | W-008 | Dashboard state holder | P0 | W-005, W-007 |

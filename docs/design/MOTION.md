@@ -271,3 +271,19 @@ now built, in a different form. It is a full-bleed layer over the atmosphere and
     few frames. Contrast was not measured during motion.
 - **Fixtures:** `WeatherScreenshotTest.weatherScenes` freezes every scene at its midpoint over its atmosphere, in light
   and dark (`weather-scenes-{light,dark}.png`). Tests: `WeatherSceneTest` and `WeatherSceneSelectorTest`.
+
+## 12. Splash exit, welcome meadow and mascot antics (V-002, V-003, built)
+
+- **Splash exit (`app/.../SplashExit.kt`).** Starts when the first frame is ready, so it adds no wait. The platform
+  icon hops 20 dp and grows to 1.08× over 220 ms (FastOutSlowIn). The splash view fades out over 260 ms, after a
+  140 ms delay. With animator duration scale 0 it is skipped and the splash is removed at once.
+- **Welcome meadow (`WelcomeMeadow.kt`).** Plays once per saved state, lasting 3.2 s (`WELCOME_MEADOW_MILLIS`, under
+  5 s, so it needs no pause control under WCAG 2.2.2). The clouds drift in with an ease-out and no overshoot. The sun's
+  glow swells once by day, and the stars twinkle once at night. An acorn drops from 0.7 s, lands at 1.35 s with one
+  small bounce, and rests at 1.7 s. The mascot plays its own Welcome entrance. All of it runs in the draw phase. It
+  ends at rest if the scene leaves the screen, is never played under reduced motion, and does not replay after
+  rotation (a `rememberSaveable` "played" flag). Tests are in `WelcomeMeadowTest`.
+- **Mascot antics (`MascotAntics.kt`, dashboard).** Taps 1 and 2 give a 280 ms squash, and tap 3 gives one 900 ms
+  hop and spin. These are the only motions the user starts here; each plays once and never loops. Under reduced
+  motion they are skipped and the text lines alone carry the joke. The act's lines change every 1.8 s over 9 s in
+  total, then the mascot settles back. Tests are in `MascotChatterTest` and `WeatherDashboardUiTest`.

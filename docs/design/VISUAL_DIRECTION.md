@@ -136,6 +136,9 @@ becomes solid `surfaceContainer`, and its content crossfades from `heroOn` to `o
 
 ### 3.4 Accent rules
 
+> V-004: the accent called "acorn" in this document is now **persimmon**, a vivid red-orange that replaces the brown
+> light-mode acorn (`docs/design/TOKENS.md`). The rules below are unchanged and apply to the persimmon accent.
+
 - Acorn (`primary`, `chartTempLine`, `rangeFill`) appears as the degree glyph, the hourly curve, the range bars, the "Now"
   label, focus rings and one filled primary button per screen (empty/error states). Apart from the data visualisation, at
   most two acorn elements are visible at once.

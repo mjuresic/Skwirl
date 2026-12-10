@@ -135,6 +135,13 @@ The per-case min–max ranges overlap and the differences change sign between co
 measurable startup change from V-001; this is not a claim of either a regression or an improvement. The splash has no
 keep-on-screen condition. Mascot WebPs total 372 KB and launcher and splash WebPs 380 KB. Profiles were not regenerated for the new composables. Physical-device runs are pending.
 
+V-002 adds a splash exit animation: a 220 ms icon hop under a 260 ms fade that starts after 140 ms, so it ends about
+400 ms after the platform hands over. It starts only when the first app frame is ready. There is still no
+keep-on-screen condition and no delay, so the app can be used as soon as before, while the fading splash is drawn on
+top for about 400 ms. It is skipped when animations are off. TTID/TTFD were not re-measured for V-002
+(not_run: deadline; the macrobenchmark above is the V-001 baseline). The splash WebPs (day and night) total 416 KB.
+The welcome meadow is drawn in code and adds no bitmaps.
+
 ## Offline departure evaluation
 
 J-011's report-only Gradle test measured **0.328 ms p95** on OpenJDK 17.0.20.1+1,
