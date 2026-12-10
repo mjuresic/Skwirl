@@ -3,6 +3,7 @@ package com.mobile.skwirl.feature.journey
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -22,6 +24,8 @@ import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -41,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mobile.skwirl.core.designsystem.component.hasSkwirlMascotRoom
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.core.domain.journey.JourneyInputs
+import com.mobile.skwirl.core.domain.journey.SavedJourney
 import java.time.Instant
 
 /** Entry point for the Journey navigation key. The app supplies its configured demo preset. */
@@ -60,6 +65,9 @@ private fun JourneyScreenContent(
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     val search by model.search.state.collectAsStateWithLifecycle()
+    val savedTrips by model.savedTrips.collectAsStateWithLifecycle()
+    val snackbars = remember { SnackbarHostState() }
+    TripNoticeEffect(model.notices, snackbars, model::undoRemoveTrip)
     val language = journeyLocale().language
     JourneyPlanner(
         state = state,
@@ -77,6 +85,12 @@ private fun JourneyScreenContent(
                 selectCheckpoint = model::selectCheckpoint,
                 setStarted = model::setStarted,
                 mapDraw = model::onMapDrawn,
+                trips =
+                    SavedTripActions(
+                        toggle = model::toggleSavedTrip,
+                        open = model::openSavedTrip,
+                        remove = model::removeSavedTrip,
+                    ),
                 departureControls =
                     DepartureControlActions(
                         select = model::selectDepartureSlot,
@@ -89,6 +103,8 @@ private fun JourneyScreenContent(
         routeMap = { ready, labels, select, onDraw, mapModifier ->
             JourneyRouteMap(ready, labels, select, onDraw, mapModifier)
         },
+        savedTrips = savedTrips,
+        snackbars = snackbars,
     )
     search?.let { picker ->
         val stopNumber = state.draft.stops.indexOfFirst { PlaceSlot.Stop(it.id) == picker.slot } + 1
@@ -120,6 +136,13 @@ internal data class JourneyActions(
     val setStarted: (Boolean) -> Unit = {},
     val departureControls: DepartureControlActions = DepartureControlActions(),
     val mapDraw: (() -> Unit)? = null,
+    val trips: SavedTripActions = SavedTripActions(),
+)
+
+internal data class SavedTripActions(
+    val toggle: () -> Unit = {},
+    val open: (SavedJourney) -> Unit = {},
+    val remove: (SavedJourney) -> Unit = {},
 )
 
 internal const val JOURNEY_SUMMARY_KEY = "route-summary"
@@ -137,10 +160,13 @@ internal fun JourneyPlanner(
     actions: JourneyActions,
     modifier: Modifier = Modifier,
     routeMap: RouteMapContent? = null,
+    savedTrips: List<SavedJourney> = emptyList(),
+    snackbars: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val spacing = SkwirlTheme.spacing
     val ready = state.planning as? PlanningState.Ready
     var editing by remember(ready?.plan) { mutableStateOf(false) }
+    val draftTrip = remember(state.draft) { state.draft.savedTrip() }
     BoxWithConstraints(modifier.fillMaxSize().background(SkwirlTheme.colors.sheet)) {
         val showMascot = hasSkwirlMascotRoom(maxHeight)
         val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -174,7 +200,14 @@ internal fun JourneyPlanner(
                     editing = editing,
                     toggleEditing = { editing = !editing },
                     now = actions.now(),
+                    tripSaved = draftTrip?.let { it in savedTrips },
+                    toggleSaved = actions.trips.toggle,
                 )
+            }
+            if (ready == null && savedTrips.isNotEmpty()) {
+                item(key = "saved-trips") {
+                    SavedTripsCard(savedTrips, actions.trips.open, actions.trips.remove, Modifier.journeySheetItem())
+                }
             }
             if (ready == null || (editing && !ready.started)) {
                 item(key = "route-setup") { JourneyForm(state, actions, Modifier.journeySheetItem()) }
@@ -185,11 +218,26 @@ internal fun JourneyPlanner(
                 journeyResults(ready, state.draft, actions, routeMap)
             }
         }
-        // Once the sky has scrolled away, the sheet continues under the status bar so content never runs under its icons.
-        if (heroGone) {
-            Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(SkwirlTheme.colors.sheet))
-        }
+        PlannerOverlays(heroGone, snackbars)
     }
+}
+
+@Composable
+private fun BoxScope.PlannerOverlays(
+    heroGone: Boolean,
+    snackbars: SnackbarHostState,
+) {
+    // Once the sky has scrolled away, the sheet continues under the status bar so content never runs under its icons.
+    if (heroGone) {
+        Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(SkwirlTheme.colors.sheet))
+    }
+    SnackbarHost(
+        snackbars,
+        Modifier
+            .align(Alignment.BottomCenter)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+            .padding(SkwirlTheme.spacing.space4),
+    )
 }
 
 private fun LazyListScope.journeyResults(

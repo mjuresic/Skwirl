@@ -3,6 +3,7 @@ package com.mobile.skwirl.core.data.cache
 import android.content.Context
 import androidx.room.Room
 import com.mobile.skwirl.core.data.di.IoDispatcher
+import com.mobile.skwirl.core.domain.journey.SavedJourneyLibrary
 import com.mobile.skwirl.core.domain.place.PlaceLibrary
 import com.mobile.skwirl.core.domain.place.SavedForecastReader
 import dagger.Module
@@ -29,6 +30,13 @@ object WeatherCacheModule {
         database: SkwirlWeatherDatabase,
         @IoDispatcher dispatcher: CoroutineDispatcher,
     ): PlaceLibrary = RoomPlaceLibrary(database, dispatcher)
+
+    @Provides
+    @Singleton
+    internal fun provideSavedJourneyLibrary(
+        database: SkwirlWeatherDatabase,
+        @IoDispatcher dispatcher: CoroutineDispatcher,
+    ): SavedJourneyLibrary = RoomSavedJourneyLibrary(database, dispatcher)
 
     @Provides
     @Singleton

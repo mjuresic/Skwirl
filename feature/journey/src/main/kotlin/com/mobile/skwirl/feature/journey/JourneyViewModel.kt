@@ -9,19 +9,29 @@ import com.mobile.skwirl.core.domain.journey.JourneyInputs
 import com.mobile.skwirl.core.domain.journey.JourneyPlan
 import com.mobile.skwirl.core.domain.journey.JourneyPlanError
 import com.mobile.skwirl.core.domain.journey.RouteRepository
+import com.mobile.skwirl.core.domain.journey.SavedJourney
+import com.mobile.skwirl.core.domain.journey.SavedJourneyLibrary
 import com.mobile.skwirl.core.domain.journey.departureSlotIndices
 import com.mobile.skwirl.core.domain.journey.evaluateDepartureSlot
 import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.place.PlaceSearchRepository
+import com.mobile.skwirl.core.domain.place.PlaceWriteFailure
 import com.mobile.skwirl.core.domain.result.DomainResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Clock
@@ -85,6 +95,7 @@ internal class JourneyViewModel(
     private val savedState: SavedStateHandle,
     searchRepository: PlaceSearchRepository,
     private val routeRepository: RouteRepository,
+    private val tripLibrary: SavedJourneyLibrary,
     private val clock: Clock,
     private val evaluationDispatcher: CoroutineDispatcher,
     private val mapTiming: JourneyMapTiming = JourneyMapTiming { awaitDraw -> awaitDraw() },
@@ -94,9 +105,10 @@ internal class JourneyViewModel(
         savedState: SavedStateHandle,
         searchRepository: PlaceSearchRepository,
         routeRepository: RouteRepository,
+        tripLibrary: SavedJourneyLibrary,
         clock: Clock,
         mapTiming: JourneyMapTiming,
-    ) : this(savedState, searchRepository, routeRepository, clock, Dispatchers.Default.limitedParallelism(1), mapTiming)
+    ) : this(savedState, searchRepository, routeRepository, tripLibrary, clock, Dispatchers.Default.limitedParallelism(1), mapTiming)
 
     private val restored = JourneySavedState.decode(savedState.get<Any>(JourneySavedState.KEY) as? Bundle)
     private val mutableState = MutableStateFlow(JourneyUiState(restored ?: JourneyDraft()))
@@ -109,6 +121,68 @@ internal class JourneyViewModel(
     private var rankingRequest: Job? = null
     private var mapTrace: Job? = null
     private var mapDrawn: CompletableDeferred<Unit>? = null
+
+    /** Trips kept on the device (V-010), newest first. */
+    val savedTrips: StateFlow<List<SavedJourney>> =
+        tripLibrary.saved.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SAVED_TRIPS_STOP_TIMEOUT_MS), emptyList())
+    private val tripNotices = Channel<TripNotice>(Channel.BUFFERED)
+
+    /** One-off messages about saved-trip writes, each shown once. */
+    val notices: Flow<TripNotice> = tripNotices.receiveAsFlow()
+
+    /** Saves the drafted trip, or removes it when exactly this trip is already saved. */
+    fun toggleSavedTrip() {
+        val trip = state.value.draft.savedTrip() ?: return
+        tripChange {
+            val saved = tripLibrary.saved.first()
+            if (trip in saved) {
+                val index = saved.indexOf(trip)
+                tripLibrary.remove(trip)
+                TripNotice.Removed(trip, index)
+            } else {
+                // Same places with other stop times: saving again updates that trip in place.
+                tripLibrary.save(trip)
+                TripNotice.Saved
+            }
+        }
+    }
+
+    fun removeSavedTrip(trip: SavedJourney) =
+        tripChange {
+            val index = tripLibrary.saved.first().indexOfFirst { it.key == trip.key }
+            tripLibrary.remove(trip)
+            if (index >= 0) TripNotice.Removed(trip, index) else null
+        }
+
+    /** Undo after a remove: the trip goes back where it was. */
+    fun undoRemoveTrip(
+        trip: SavedJourney,
+        index: Int,
+    ) = tripChange {
+        tripLibrary.restore(trip, index)
+        null
+    }
+
+    /** Fills the planner with a saved trip and plans it from now; a departure time is never saved. */
+    fun openSavedTrip(trip: SavedJourney) {
+        search.close()
+        val stops = trip.stops.map { StopDraft(nextStopId++, it.place, it.dwell.toMinutes().toString()) }
+        edit(JourneyDraft(trip.origin, stops, trip.destination))
+        plan()
+    }
+
+    /** Writes are owned by the view model, so leaving the screen does not cancel them; a rolled-back write is reported. */
+    private fun tripChange(action: suspend () -> TripNotice?) {
+        viewModelScope.launch {
+            val notice =
+                try {
+                    action()
+                } catch (_: PlaceWriteFailure) {
+                    TripNotice.WriteFailed
+                }
+            notice?.let { tripNotices.send(it) }
+        }
+    }
 
     fun choosePlace(place: Place) {
         val slot = search.selection(place) ?: return
@@ -338,3 +412,16 @@ internal class JourneyViewModel(
         mutableState.value = JourneyUiState(draft, planning)
     }
 }
+
+internal sealed interface TripNotice {
+    data object Saved : TripNotice
+
+    data class Removed(
+        val trip: SavedJourney,
+        val index: Int,
+    ) : TripNotice
+
+    data object WriteFailed : TripNotice
+}
+
+private const val SAVED_TRIPS_STOP_TIMEOUT_MS = 5_000L

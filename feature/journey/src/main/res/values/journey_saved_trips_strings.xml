@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="journey_save_trip">Save trip</string>
+    <string name="journey_trip_saved">Saved</string>
+    <string name="journey_saved_trips">Saved trips</string>
+    <string name="journey_saved_trip_via">Via %1$s</string>
+    <string name="journey_saved_trip_plan">plan this trip</string>
+    <string name="journey_saved_trip_remove">Remove %1$s</string>
+    <string name="journey_trip_saved_notice">Trip saved</string>
+    <string name="journey_trip_removed">Removed %1$s</string>
+    <string name="journey_undo">Undo</string>
+    <string name="journey_trips_write_failed">Couldn\'t update saved trips. Try again.</string>
+</resources>

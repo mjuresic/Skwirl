@@ -11,10 +11,11 @@ import androidx.room.RoomDatabase
         ForecastSnapshotEntity::class,
         HourlyForecastEntity::class,
         DailyForecastEntity::class,
+        SavedJourneyRow::class,
     ],
     version = SkwirlWeatherDatabase.SCHEMA_VERSION,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 internal abstract class SkwirlWeatherDatabase : RoomDatabase() {
     abstract fun libraryDao(): LibraryDao
@@ -25,8 +26,10 @@ internal abstract class SkwirlWeatherDatabase : RoomDatabase() {
 
     abstract fun savedForecastDao(): SavedForecastDao
 
+    abstract fun savedJourneyDao(): SavedJourneyDao
+
     companion object {
         const val DATABASE_NAME: String = "skwirl_weather_cache.db"
-        const val SCHEMA_VERSION: Int = 2
+        const val SCHEMA_VERSION: Int = 3
     }
 }

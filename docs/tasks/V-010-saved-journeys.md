@@ -11,6 +11,10 @@ and plans it from now. Remove works with an undo snackbar.
 Out: syncing; saved departure times.
 
 ## Acceptance
-- [ ] DAO, repository and migration tests; view-model test for save, load and remove.
-- [ ] TalkBack labels for save, the list rows and remove. EN and HR strings.
-- [ ] Emulator: save Krk → Rijeka → Zagreb, restart the app, plan it again from the list.
+- [x] DAO, repository and migration tests; view-model test for save, load and remove.
+- [x] TalkBack labels for save, the list rows and remove. EN and HR strings.
+- [x] Emulator: save Krk → Rijeka → Zagreb, restart the app, plan it again from the list.
+
+## Deviation
+No free-text trip name: a trip is named by its places ("Krk → Zagreb", "Via Rijeka") and identified by them, so the
+same places saved again update the stop times in place. Saves a text field and a rename flow; revisit if owners ask.

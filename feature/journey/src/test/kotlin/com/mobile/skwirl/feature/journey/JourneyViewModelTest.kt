@@ -427,7 +427,17 @@ class JourneyViewModelTest {
     ): JourneyViewModel {
         val factory =
             viewModelFactory {
-                initializer { JourneyViewModel(createSavedStateHandle(), TestPlaceSearch, repository, clock, dispatcher, mapTiming) }
+                initializer {
+                    JourneyViewModel(
+                        createSavedStateHandle(),
+                        TestPlaceSearch,
+                        repository,
+                        FakeTripLibrary(),
+                        clock,
+                        dispatcher,
+                        mapTiming,
+                    )
+                }
             }
         return ViewModelProvider(activity, factory)[JourneyViewModel::class.java]
     }

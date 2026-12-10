@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="journey_save_trip">Spremi putovanje</string>
+    <string name="journey_trip_saved">Spremljeno</string>
+    <string name="journey_saved_trips">Spremljena putovanja</string>
+    <string name="journey_saved_trip_via">Usput: %1$s</string>
+    <string name="journey_saved_trip_plan">isplaniraj ovo putovanje</string>
+    <string name="journey_saved_trip_remove">Ukloni %1$s</string>
+    <string name="journey_trip_saved_notice">Putovanje je spremljeno</string>
+    <string name="journey_trip_removed">Putovanje %1$s je uklonjeno</string>
+    <string name="journey_undo">Poništi</string>
+    <string name="journey_trips_write_failed">Spremljena putovanja nisu ažurirana. Pokušaj ponovno.</string>
+</resources>

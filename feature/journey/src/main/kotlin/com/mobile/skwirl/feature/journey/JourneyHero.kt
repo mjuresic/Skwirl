@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -55,6 +56,8 @@ internal fun JourneyHero(
     toggleEditing: () -> Unit,
     now: Instant,
     modifier: Modifier = Modifier,
+    tripSaved: Boolean? = null,
+    toggleSaved: () -> Unit = {},
 ) {
     val ready = state.planning as? PlanningState.Ready
     val mood = remember(ready?.evaluation) { ready?.evaluation?.mood() }
@@ -93,7 +96,7 @@ internal fun JourneyHero(
             } else {
                 ReadyHeroText(state, ready, now)
                 if (mood != null) MascotRemark(remarkText(ready, mood), Modifier.padding(end = endInset))
-                if (!ready.started) EditRoutePill(editing, toggleEditing)
+                if (!ready.started) HeroPills(editing, toggleEditing, tripSaved, toggleSaved)
             }
         }
         SheetEdge(Modifier.align(Alignment.BottomCenter))
@@ -121,6 +124,24 @@ private fun SheetEdge(modifier: Modifier = Modifier) {
             .height(JourneySheetCorner)
             .background(SkwirlTheme.colors.sheet, RoundedCornerShape(topStart = JourneySheetCorner, topEnd = JourneySheetCorner)),
     )
+}
+
+/** "Edit route" and, once the draft is a whole trip ([tripSaved] not null), "Save trip" (V-010). */
+@Composable
+private fun HeroPills(
+    editing: Boolean,
+    toggleEditing: () -> Unit,
+    tripSaved: Boolean?,
+    toggleSaved: () -> Unit,
+) {
+    val spacing = SkwirlTheme.spacing
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(spacing.space2),
+        verticalArrangement = Arrangement.spacedBy(spacing.space2),
+    ) {
+        EditRoutePill(editing, toggleEditing)
+        if (tripSaved != null) SaveTripPill(tripSaved, toggleSaved)
+    }
 }
 
 @Composable
@@ -227,4 +248,4 @@ internal fun Duration.roundedToMinutes(): Duration = Duration.ofMinutes((toSecon
 
 private const val SECONDS_HALF_MINUTE = 30L
 private const val SECONDS_PER_MINUTE_LONG = 60L
-private const val PILL_ALPHA = 0.16f
+internal const val PILL_ALPHA = 0.16f

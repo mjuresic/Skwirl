@@ -1,0 +1,112 @@
+package com.mobile.skwirl.core.data.cache
+
+import androidx.room.testing.MigrationTestHelper
+import androidx.test.platform.app.InstrumentationRegistry
+import app.cash.turbine.test
+import com.mobile.skwirl.core.data.cache.ForecastCacheTestFixtures.createInMemoryDatabase
+import com.mobile.skwirl.core.data.cache.ForecastCacheTestFixtures.zagreb
+import com.mobile.skwirl.core.domain.journey.SavedJourney
+import com.mobile.skwirl.core.domain.journey.SavedJourneyStop
+import com.mobile.skwirl.core.domain.place.Coordinates
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.time.Duration
+
+@RunWith(RobolectricTestRunner::class)
+class RoomSavedJourneyLibraryTest {
+    @get:Rule
+    val migrations = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), SkwirlWeatherDatabase::class.java)
+
+    private val krk = zagreb.copy(name = "Krk", coordinates = Coordinates.of(45.03, 14.57), region = "Primorje")
+    private val rijeka = zagreb.copy(name = "Rijeka", coordinates = Coordinates.of(45.33, 14.44))
+    private val pula = zagreb.copy(name = "Pula", coordinates = Coordinates.of(44.87, 13.85))
+
+    @Test
+    fun migrationKeepsSavedCitiesAndStartsWithNoTrips() {
+        val file = "migration-journeys.db"
+        migrations.createDatabase(file, 2).use { db ->
+            db.execSQL(
+                "INSERT INTO library_places VALUES ('fixture', 'City', 'UTC', 0, 0, NULL, NULL, 1, NULL, 0)",
+            )
+        }
+        migrations.runMigrationsAndValidate(file, 3, true).use { db ->
+            db.query("SELECT name FROM library_places WHERE savedOrder = 1").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals("City", cursor.getString(0))
+            }
+            db.query("SELECT COUNT(*) FROM saved_journeys").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(0, cursor.getInt(0))
+            }
+        }
+    }
+
+    @Test
+    fun savedTripsComeBackWhole_newestFirst_andSavingAgainUpdatesInPlace() =
+        runBlocking {
+            val database = createInMemoryDatabase()
+            try {
+                val library = RoomSavedJourneyLibrary(database, Dispatchers.IO)
+                val viaRijeka = SavedJourney(krk, listOf(SavedJourneyStop(rijeka, Duration.ofMinutes(20))), zagreb)
+                val toPula = SavedJourney(zagreb, emptyList(), pula)
+                library.save(viaRijeka)
+                library.save(toPula)
+                assertEquals(listOf(toPula, viaRijeka), library.saved.first())
+                assertEquals(
+                    "Primorje",
+                    library.saved
+                        .first()[1]
+                        .origin.region,
+                )
+
+                // Same places, new stop time: one trip, still in its place.
+                val longerStop = SavedJourney(krk, listOf(SavedJourneyStop(rijeka, Duration.ofMinutes(45))), zagreb)
+                library.save(longerStop)
+                assertEquals(listOf(toPula, longerStop), library.saved.first())
+            } finally {
+                database.close()
+            }
+        }
+
+    @Test
+    fun undoPutsARemovedTripBackInOneChange() =
+        runBlocking {
+            val database = createInMemoryDatabase()
+            try {
+                val library = RoomSavedJourneyLibrary(database, Dispatchers.IO)
+                val (a, b, c) = listOf(pula, rijeka, krk).map { SavedJourney(zagreb, emptyList(), it) }
+                listOf(a, b, c).forEach { library.save(it) }
+                library.remove(b)
+                library.saved.test {
+                    assertEquals(listOf(c, a), awaitItem())
+                    library.restore(b, 1)
+                    assertEquals(listOf(c, b, a), awaitItem())
+                    library.restore(a, 99)
+                    expectNoEvents()
+                }
+            } finally {
+                database.close()
+            }
+        }
+
+    @Test
+    fun aRowThatNoLongerDecodesIsSkipped() =
+        runBlocking {
+            val database = createInMemoryDatabase()
+            try {
+                val library = RoomSavedJourneyLibrary(database, Dispatchers.IO)
+                val good = SavedJourney(krk, emptyList(), zagreb)
+                library.save(good)
+                database.savedJourneyDao().write(SavedJourneyRow("broken", "not json", 99))
+                assertEquals(listOf(good), library.saved.first())
+            } finally {
+                database.close()
+            }
+        }
+}
