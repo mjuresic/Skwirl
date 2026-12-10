@@ -287,3 +287,30 @@ now built, in a different form. It is a full-bleed layer over the atmosphere and
   hop and spin. These are the only motions the user starts here; each plays once and never loops. Under reduced
   motion they are skipped and the text lines alone carry the joke. The act's lines change every 1.8 s over 9 s in
   total, then the mascot settles back. Tests are in `MascotChatterTest` and `WeatherDashboardUiTest`.
+
+## 13. Launch intro (V-005, built)
+
+The SKWIRL wordmark arrives in motion after the platform splash (`app/.../splash/LaunchIntro.kt`, choreography in
+`IntroTimeline.kt`). It is drawn on one Canvas over the app, on the splash sky, so the hand-off has no seam.
+
+| Time (ms) | Beat |
+|---|---|
+| 0 | The platform splash hands over (`installSplashExit(onHandOff)`) and fades out on top over 260 ms. |
+| 200 | The squirrel bounds in from off screen left (300 ms). |
+| 500 + 160·i | It lands under letter i: a 70 ms squash, a pair of paw prints stamped over 90 ms, and a dust puff. 50 ms later the letter springs up out of the tracks (420 ms, overshoot easing to about 1.15). |
+| 1300 | After the L it leaps up and off to the right (340 ms). |
+| 1360 | The persimmon tail swoosh sweeps under the word (380 ms) and wipes the paw prints left to right; a sparkle twinkles at its tip (300 ms). |
+| 1980 | Exit: the scene fades (320 ms) as the letters grow 1.08×. |
+| 2300 | Gone. |
+
+- **Feel.** Each letter rests at its own small tilt (−5° to +5°) and baseline offset, and wobbles ±16° as it lands,
+  like stickers. The squirrel squashes on contact, stretches in the air and leans 12° into each hop.
+- **Clock.** Frame-stepped: each frame moves the timeline by at most 100 ms. A start-up hitch (the app composing
+  underneath) pauses the intro for a moment instead of skipping half of it.
+- **Skip.** A tap anywhere jumps to 1980 ms (every letter is up) and plays the normal exit.
+- **When it plays.** Once, after the splash hands over. Not after recreation (no splash), not under reduced motion,
+  not with touch exploration (TalkBack) on, not in benchmark builds, not in instrumented tests. It is decorative
+  (`clearAndSetSemantics`), and it is under 5 s, so it needs no pause control under WCAG 2.2.2. The app is composed
+  underneath from the first frame. The welcome meadow's 3.2 s entrance plays partly under the intro, which is
+  accepted.
+- Tests are in `IntroTimelineTest` and `LaunchIntroTest`.

@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="window_background">#0F131A</color>
-    <!-- V-002 splash: night sky (the icon swaps the sun for a moon and stars) and a cream wordmark (13.4:1). -->
+    <!-- V-002 splash: night sky (the icon swaps the sun for a moon and stars). The launch intro (V-005) plays on it. -->
     <color name="splash_background">#16234D</color>
-    <color name="splash_wordmark">#FFF0C8</color>
+    <color name="intro_letter">#FFF0C8</color>
+    <color name="intro_letter_edge">#050A1C</color>
+    <color name="intro_track">#66FFF0C8</color>
+    <color name="intro_swoosh">#FF8A3D</color>
+    <color name="intro_sparkle">#FFE7A0</color>
 </resources>

@@ -10,9 +10,14 @@ import android.window.SplashScreenView
  * V-002: the platform splash leaves with a short hop and fade (about 400 ms) instead of a hard cut. It starts only
  * when the first frame is ready, so it adds no wait before content. With animations off (developer option or the
  * accessibility "Remove animations" setting), the splash is removed immediately.
+ *
+ * [onHandOff] runs as the splash starts to leave: V-005's launch intro starts there, on the same sky.
  */
-internal fun Activity.installSplashExit() {
-    splashScreen.setOnExitAnimationListener(::playSplashExit)
+internal fun Activity.installSplashExit(onHandOff: () -> Unit = {}) {
+    splashScreen.setOnExitAnimationListener { view ->
+        onHandOff()
+        playSplashExit(view)
+    }
 }
 
 internal fun playSplashExit(view: SplashScreenView) {

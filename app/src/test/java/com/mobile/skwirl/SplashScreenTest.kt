@@ -15,7 +15,8 @@ import org.robolectric.annotation.Config
 import kotlin.math.roundToInt
 
 /**
- * D-005 / V-001 / V-002: the platform splash shows the mascot scene on a vivid sky with the wordmark in each theme.
+ * D-005 / V-001 / V-002 / V-005: the platform splash shows the mascot scene on a vivid sky in each theme; the wordmark
+ * plays in the launch intro after it.
  * The window behind it keeps the first frame's colour, so the exit fade never flashes.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -32,15 +33,10 @@ class SplashScreenTest {
     fun darkSplashUsesTheNightSkyOverTheFirstFrameColour() = assertSplashColours()
 
     @Test
-    fun splashBrandingIsTheWordmark() {
+    fun splashHasNoBrandingImageBecauseTheLaunchIntroCarriesTheWordmark() {
         val value = TypedValue()
-        assertTrue(theme.resolveAttribute(android.R.attr.windowSplashScreenBrandingImage, value, true))
-        assertEquals(R.drawable.splash_wordmark, value.resourceId)
-
-        val wordmark = checkNotNull(context.getDrawable(R.drawable.splash_wordmark))
-        val density = context.resources.displayMetrics.density
-        assertEquals((BRANDING_WIDTH_DP * density).roundToInt(), wordmark.intrinsicWidth)
-        assertEquals((BRANDING_HEIGHT_DP * density).roundToInt(), wordmark.intrinsicHeight)
+        val resolved = theme.resolveAttribute(android.R.attr.windowSplashScreenBrandingImage, value, true)
+        assertTrue("V-005: no branding image", !resolved || value.resourceId == 0)
     }
 
     @Test
@@ -79,9 +75,5 @@ class SplashScreenTest {
     private companion object {
         // A splash without an icon background: 288 dp canvas, the mascot's sky disc fills its 192 dp safe circle.
         const val ICON_CANVAS_DP = 288
-
-        // The platform's branding slot at the bottom of the splash.
-        const val BRANDING_WIDTH_DP = 200
-        const val BRANDING_HEIGHT_DP = 80
     }
 }

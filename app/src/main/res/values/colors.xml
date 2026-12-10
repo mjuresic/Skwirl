@@ -2,7 +2,13 @@
 <resources>
     <!-- The `background` token (docs/design/TOKENS.md §3); WindowThemeTest keeps it equal to SkwirlTheme. -->
     <color name="window_background">#F8F9FC</color>
-    <!-- V-002 splash: a clear day sky behind the mascot's tiny planet, and the ink wordmark on it (6.6:1). -->
+    <!-- V-002 splash: a clear day sky behind the mascot's tiny planet. The launch intro (V-005) plays on the same sky. -->
     <color name="splash_background">#4FA8F2</color>
-    <color name="splash_wordmark">#0B1A40</color>
+    <!-- V-005 launch intro: cream sticker letters with an ink edge and drop (15.8:1 letter on edge, edge on sky 6.6:1), ink paw prints,
+         a persimmon tail swoosh and a warm sparkle. All decorative. -->
+    <color name="intro_letter">#FFF6E0</color>
+    <color name="intro_letter_edge">#0B1A40</color>
+    <color name="intro_track">#590B1A40</color>
+    <color name="intro_swoosh">#FF6B1A</color>
+    <color name="intro_sparkle">#FFE066</color>
 </resources>
