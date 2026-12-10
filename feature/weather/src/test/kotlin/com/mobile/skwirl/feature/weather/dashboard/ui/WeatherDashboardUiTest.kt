@@ -63,6 +63,13 @@ class WeatherDashboardUiTest {
     private var retries = 0
     private var searches = 0
 
+    /** A real tap on the mascot, then one frame (the clock is paused in the chatter tests). */
+    private fun tapMascot() {
+        rule.onNodeWithTag(HERO_MASCOT_TAG, useUnmergedTree = true).performClick()
+        Snapshot.sendApplyNotifications()
+        rule.mainClock.advanceTimeByFrame()
+    }
+
     private fun show(
         state: WeatherUiState,
         fontScale: Float = 1f,
@@ -526,6 +533,52 @@ class WeatherDashboardUiTest {
     }
 
     @Test
+    fun tappingTheMascotChatsThenPutsOnAShortActAndReturnsToTheWeather() {
+        show(DashboardSamples.content)
+        rule.mainClock.autoAdvance = false
+        val mascot = rule.onNodeWithTag(HERO_MASCOT_TAG, useUnmergedTree = true)
+        // A named button with a spoken action, so TalkBack users can find the easter egg too.
+        mascot.assertHasClickAction().assertContentDescriptionEquals("Skwirl the squirrel")
+        mascot.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        assertEquals("chat", mascot.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
+
+        tapMascot()
+        rule.onNodeWithText("Hey, that tickles!").assertExists()
+        // Replies are announced: the remark becomes a polite live region while the mascot chats.
+        rule
+            .onNodeWithTag(MASCOT_REMARK_TAG, useUnmergedTree = true)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        tapMascot()
+        rule.onNodeWithText("Careful, I'm busy forecasting.").assertExists()
+
+        tapMascot()
+        rule.onNodeWithText("Okay, you asked for it…").assertExists()
+        // Taps during the act are ignored; it plays line by line.
+        tapMascot()
+        rule.mainClock.advanceTimeBy(ACT_STEP_MILLIS)
+        rule.onNodeWithText("Acorn dance, go!").assertExists()
+        rule.mainClock.advanceTimeBy(ACT_STEP_MILLIS)
+        rule.onNodeWithText("Forecast: 100% chance of acorns.").assertExists()
+
+        rule.mainClock.advanceTimeBy(ACT_STEP_MILLIS * 3)
+        rule.onNodeWithText("Sun's out. Enjoy it!").assertExists()
+        rule
+            .onNodeWithTag(MASCOT_REMARK_TAG, useUnmergedTree = true)
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))
+    }
+
+    @Test
+    fun aSingleReplyGivesWayToTheWeatherAgain() {
+        show(DashboardSamples.content)
+        rule.mainClock.autoAdvance = false
+        tapMascot()
+        rule.onNodeWithText("Hey, that tickles!").assertExists()
+
+        rule.mainClock.advanceTimeBy(REPLY_RESET_MILLIS)
+        rule.onNodeWithText("Sun's out. Enjoy it!").assertExists()
+    }
+
+    @Test
     fun withLargeTextTheMascotStepsAsideButItsLineStays() {
         show(DashboardSamples.content, fontScale = 2f)
 
@@ -547,5 +600,7 @@ class WeatherDashboardUiTest {
     private companion object {
         const val LOADED_STATUS_TEST_MILLIS = 6_000L
         const val SETTLED_MILLIS = 2_000L
+        const val ACT_STEP_MILLIS = 1_800L
+        const val REPLY_RESET_MILLIS = 6_100L
     }
 }

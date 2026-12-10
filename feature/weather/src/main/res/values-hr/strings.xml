@@ -369,4 +369,14 @@
     <string name="weather_mascot_rain">Pada kiša. Uzmi kišobran.</string>
     <string name="weather_mascot_hot">Vruće je. Potraži hlad i pij vodu.</string>
     <string name="weather_mascot_cold">Hladno je! Toplo se obuci.</string>
+    <!-- V-003: tapkanje maskote na nadzornoj ploči. Dva odgovora, a na treći dodir kratka točka. -->
+    <string name="weather_mascot_name">Skwirl, vjeverica</string>
+    <string name="weather_mascot_tap_action">pričaj</string>
+    <string name="weather_mascot_tap_1">Hej, to škaklja!</string>
+    <string name="weather_mascot_tap_2">Polako, upravo radim prognozu.</string>
+    <string name="weather_mascot_party_1">Dobro, kako želiš…</string>
+    <string name="weather_mascot_party_2">Žirni ples, kreni!</string>
+    <string name="weather_mascot_party_3" formatted="false">Prognoza: 100&#160;% šanse za žireve.</string>
+    <string name="weather_mascot_party_4">Juhuu! Malo mi se vrti.</string>
+    <string name="weather_mascot_party_5">Dobro, natrag na vrijeme.</string>
 </resources>

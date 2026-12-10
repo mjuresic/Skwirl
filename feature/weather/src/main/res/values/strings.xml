@@ -383,4 +383,14 @@
     <string name="weather_mascot_rain">Rain about. Take an umbrella.</string>
     <string name="weather_mascot_hot">It\'s hot. Find some shade and drink water.</string>
     <string name="weather_mascot_cold">Chilly! Wrap up warm.</string>
+    <!-- V-003: tapping the dashboard mascot. Two replies, then a short act on the third tap. -->
+    <string name="weather_mascot_name">Skwirl the squirrel</string>
+    <string name="weather_mascot_tap_action">chat</string>
+    <string name="weather_mascot_tap_1">Hey, that tickles!</string>
+    <string name="weather_mascot_tap_2">Careful, I\'m busy forecasting.</string>
+    <string name="weather_mascot_party_1">Okay, you asked for it…</string>
+    <string name="weather_mascot_party_2">Acorn dance, go!</string>
+    <string name="weather_mascot_party_3" formatted="false">Forecast: 100% chance of acorns.</string>
+    <string name="weather_mascot_party_4">Wheee! I\'m a little dizzy.</string>
+    <string name="weather_mascot_party_5">Right, back to the weather.</string>
 </resources>

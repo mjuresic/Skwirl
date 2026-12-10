@@ -1,5 +1,6 @@
 package com.mobile.skwirl.feature.weather.dashboard.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -22,9 +23,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -39,16 +42,21 @@ import com.mobile.skwirl.core.designsystem.component.SkwirlMascot
 import com.mobile.skwirl.core.designsystem.component.WeatherSceneLayer
 import com.mobile.skwirl.core.designsystem.component.WeatherSceneSpec
 import com.mobile.skwirl.core.designsystem.component.rememberSkwirlMascotEntrance
+import com.mobile.skwirl.core.designsystem.component.skwirlFocusRing
 import com.mobile.skwirl.core.designsystem.theme.Atmosphere
 import com.mobile.skwirl.core.designsystem.theme.Daypart
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.core.designsystem.theme.isLargeFont
 import com.mobile.skwirl.feature.weather.R
 import com.mobile.skwirl.feature.weather.dashboard.HourUi
+import com.mobile.skwirl.feature.weather.dashboard.MascotChatter
 import com.mobile.skwirl.feature.weather.dashboard.WeatherUiState
 import com.mobile.skwirl.feature.weather.dashboard.mascotLineRes
 import com.mobile.skwirl.feature.weather.dashboard.mascotPose
+import com.mobile.skwirl.feature.weather.dashboard.rememberMascotChatter
 import com.mobile.skwirl.feature.weather.dashboard.weatherScene
+import kotlin.math.PI
+import kotlin.math.sin
 
 /**
  * The condition × day/night atmosphere (`unknown` for loading, error and empty states) with a brief weather scene on
@@ -99,6 +107,7 @@ internal fun HeroArea(
     val daypart = content?.heroDaypart() ?: Daypart.DAY
     val heroFocus = remember { FocusRequester() }
     val mascot = heroMascot(state, daypart, width)
+    val chatter = rememberMascotChatter(placeOf(state)?.name)
     val endInset = mascot?.let { it.height * SKWIRL_MASCOT_ASPECT + SkwirlTheme.spacing.space2 } ?: 0.dp
     Box(Modifier.fillMaxWidth()) {
         Box(
@@ -131,7 +140,7 @@ internal fun HeroArea(
                             daypart = daypart,
                             wide = width != WidthClass.COMPACT,
                             heroFocus = heroFocus,
-                            remark = mascotRemark(content, daypart),
+                            remark = mascotRemark(content, daypart, chatter),
                             endInset = endInset,
                         )
                     }
@@ -145,29 +154,50 @@ internal fun HeroArea(
                     )
                 }
             }
-            if (mascot != null) StandingMascot(mascot, placeOf(state)?.name, Modifier.align(Alignment.BottomEnd))
+            if (mascot != null) StandingMascot(mascot, placeOf(state)?.name, chatter, Modifier.align(Alignment.BottomEnd))
         }
     }
 }
 
-/** The mascot's line under the hero summary, only with current conditions (that is what it comments on). */
+/**
+ * The mascot's line under the hero summary, only with current conditions (that is what it comments on). While the
+ * mascot chats (V-003) it says that line instead. The line is then a polite live region, so TalkBack reads each reply.
+ */
 private fun mascotRemark(
     content: WeatherUiState.Content,
     daypart: Daypart,
+    chatter: MascotChatter,
 ): (@Composable () -> Unit)? {
     if (content.hero.conditions == null) return null
-    val line = mascotLineRes(content.mascotPose(daypart))
-    return { MascotRemark(stringResource(line), Modifier.testTag(MASCOT_REMARK_TAG)) }
+    val weatherLine = mascotLineRes(content.mascotPose(daypart))
+    return {
+        val chat = chatter.lineRes
+        MascotRemark(
+            text = stringResource(chat ?: weatherLine),
+            modifier =
+                Modifier.testTag(MASCOT_REMARK_TAG).semantics {
+                    if (chat != null) liveRegion = LiveRegionMode.Polite
+                },
+        )
+    }
 }
 
-/** Stands on the sheet: the feet overlap its top edge a little (the hero draws above it). One entrance per place. */
+/**
+ * Stands on the sheet: the feet overlap its top edge a little (the hero draws above it). One entrance per place.
+ * A button (V-003): each tap makes the mascot chat ([chatter]) with a little squash; the act starts with a hop and a
+ * spin. Both are skipped under reduced motion, and the reply text says the same.
+ */
 @Composable
 private fun StandingMascot(
     mascot: HeroMascot,
     placeKey: String?,
+    chatter: MascotChatter,
     modifier: Modifier = Modifier,
 ) {
     val progress = key(placeKey) { rememberSkwirlMascotEntrance(visible = true) }
+    val antics = rememberMascotAntics(chatter)
+    val hop = SkwirlTheme.spacing.space6
+    val mascotName = stringResource(R.string.weather_mascot_name)
     SkwirlMascot(
         pose = mascot.pose,
         height = mascot.height,
@@ -175,7 +205,25 @@ private fun StandingMascot(
         modifier =
             modifier
                 .testTag(HERO_MASCOT_TAG)
-                .padding(bottom = DashboardDimens.AtmosphereUnderSheet - DashboardDimens.MascotFooting),
+                .padding(bottom = DashboardDimens.AtmosphereUnderSheet - DashboardDimens.MascotFooting)
+                .skwirlFocusRing(SkwirlTheme.colors.heroAccent)
+                .clickable(
+                    interactionSource = null,
+                    // The squash and the reply are the feedback; a ripple box around the artwork would look broken.
+                    indication = null,
+                    role = Role.Button,
+                    onClickLabel = stringResource(R.string.weather_mascot_tap_action),
+                    onClick = chatter::tap,
+                ).semantics { contentDescription = mascotName }
+                .graphicsLayer {
+                    transformOrigin = MascotFeet
+                    val squash = antics.squash()
+                    scaleX = 1f + squash * SQUASH_WIDEN
+                    scaleY = 1f - squash * SQUASH_FLATTEN
+                    val spin = antics.spin()
+                    rotationY = spin * FULL_TURN
+                    translationY = -sin(PI.toFloat() * spin) * hop.toPx()
+                },
     )
 }
 
