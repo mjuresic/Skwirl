@@ -2,4 +2,7 @@
 <resources>
     <!-- The `background` token (docs/design/TOKENS.md §3); WindowThemeTest keeps it equal to SkwirlTheme. -->
     <color name="window_background">#F8F9FC</color>
+    <!-- V-002 splash: a clear day sky behind the mascot's tiny planet, and the ink wordmark on it (6.6:1). -->
+    <color name="splash_background">#4FA8F2</color>
+    <color name="splash_wordmark">#0B1A40</color>
 </resources>

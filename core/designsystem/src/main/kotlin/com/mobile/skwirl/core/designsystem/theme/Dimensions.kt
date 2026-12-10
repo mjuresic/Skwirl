@@ -53,6 +53,8 @@ data class SkwirlSizes(
     val mascotState: Dp = 136.dp,
     val mascotHero: Dp = 140.dp,
     val mascotHeroWide: Dp = 184.dp,
+    val welcomeScene: Dp = 240.dp,
+    val welcomeSceneMascot: Dp = 228.dp,
 )
 
 /** TOKENS.md §7: tonal elevation levels (Material 3 levels 0–3). */

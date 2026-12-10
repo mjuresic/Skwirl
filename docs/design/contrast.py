@@ -12,18 +12,18 @@ import sys
 # token: (light, dark)
 TOKENS = {
     # Material 3 roles
-    "primary": ("#8A4B0F", "#FFB779"),
-    "onPrimary": ("#FFFFFF", "#4C2700"),
-    "primaryContainer": ("#FFDCC0", "#6B3A07"),
-    "onPrimaryContainer": ("#301400", "#FFDCC0"),
-    "secondary": ("#4A5A70", "#B7C7E0"),
-    "onSecondary": ("#FFFFFF", "#213145"),
-    "secondaryContainer": ("#D6E2F5", "#37475D"),
-    "onSecondaryContainer": ("#0F1C2E", "#D6E2F5"),
-    "tertiary": ("#1F5F8B", "#96CCF8"),
-    "onTertiary": ("#FFFFFF", "#003352"),
-    "tertiaryContainer": ("#CDE5FF", "#004A74"),
-    "onTertiaryContainer": ("#001D32", "#CDE5FF"),
+    "primary": ("#A83B00", "#FFAA73"),
+    "onPrimary": ("#FFFFFF", "#561D00"),
+    "primaryContainer": ("#FFDCC8", "#842D00"),
+    "onPrimaryContainer": ("#3A0F00", "#FFDCC8"),
+    "secondary": ("#3557A0", "#B3C6FF"),
+    "onSecondary": ("#FFFFFF", "#162C66"),
+    "secondaryContainer": ("#DAE4FF", "#2E4482"),
+    "onSecondaryContainer": ("#0B1A40", "#DAE4FF"),
+    "tertiary": ("#005FB8", "#A2C9FF"),
+    "onTertiary": ("#FFFFFF", "#002F64"),
+    "tertiaryContainer": ("#D4E3FF", "#00468C"),
+    "onTertiaryContainer": ("#001B3E", "#D4E3FF"),
     "error": ("#A8101F", "#FFB4AB"),
     "onError": ("#FFFFFF", "#690005"),
     "errorContainer": ("#F9DEDC", "#93000A"),
@@ -45,8 +45,8 @@ TOKENS = {
     "outlineVariant": ("#C2C8D3", "#424A59"),
     "inverseSurface": ("#2C313B", "#E2E5EC"),
     "inverseOnSurface": ("#EFF1F6", "#2C313B"),
-    "inversePrimary": ("#FFB779", "#8A4B0F"),
-    "surfaceTint": ("#8A4B0F", "#FFB779"),
+    "inversePrimary": ("#FFAA73", "#A83B00"),
+    "surfaceTint": ("#A83B00", "#FFAA73"),
     "scrim": ("#000000", "#000000"),
     # Hazard severity (extended colours)
     "hazardLow": ("#00605A", "#6FD8CE"),
@@ -62,8 +62,8 @@ TOKENS = {
     "hazardUnknownContainer": ("#E5E0F2", "#454154"),
     "onHazardUnknownContainer": ("#1C192B", "#E5E0F2"),
     # Daily temperature range bar
-    "rangeTrack": ("#7F8795", "#69717F"),
-    "rangeFill": ("#5A2E00", "#FFD9B8"),
+    "rangeTrack": ("#D3D8E1", "#69717F"),
+    "rangeFill": ("#A83B00", "#FFCBA8"),
     "rangeMarkerCore": ("#171C26", "#FFFFFF"),
     "rangeMarkerRing": ("#F8F9FC", "#0F131A"),
 }
@@ -93,14 +93,14 @@ EXTRA_TOKENS = {
     # Foreground on the atmosphere band. Fixed per theme (not per condition), so status-bar icons follow the theme.
     "heroOn": ("#14181F", "#F6F3EE"),
     "heroOnVariant": ("#363E4C", "#C9CFD9"),
-    "heroAccent": ("#8A4B0F", "#FFB779"),  # = primary; degree glyph and focus ring on the atmosphere
+    "heroAccent": ("#A83B00", "#FFAA73"),  # = primary; degree glyph and focus ring on the atmosphere
     # Content sheet and its tiles. Each must equal an existing surface so every "all surfaces" text pair carries over.
     "sheet": ("#FFFFFF", "#171B23"),  # = surfaceContainerLowest (light) / surfaceContainerLow (dark)
     "tile": ("#F2F4F8", "#262A34"),  # = surfaceContainerLow (light) / surfaceContainerHigh (dark)
     "sheetEdge": ("#FFFFFF", "#2A303B"),  # 1 dp top hairline, decorative
     # Hourly chart
-    "chartTempLine": ("#8A4B0F", "#FFB779"),  # = primary: temperature is always acorn
-    "chartPrecipBar": ("#2C6E9E", "#7DBFF0"),
+    "chartTempLine": ("#A83B00", "#FFAA73"),  # = primary: temperature is always acorn
+    "chartPrecipBar": ("#1F6FD6", "#7EB8FF"),
     "chartGrid": ("#E3E6EC", "#2C323D"),  # baseline and hour ticks, decorative
 }
 
@@ -109,15 +109,15 @@ EXTRA_TOKENS = {
 # centred at (85 % width, 0), radius 70 % of width, fading to the linear gradient underneath.
 ATMOSPHERES = {
     "clear": {
-        "day": {"top": ("#A6CFF4", "#163E6B"), "mid": ("#D5E8F8", "#132E4B"), "glow": ("#FFE2B5", "#215287")},
-        "night": {"top": ("#BCC1E8", "#151B42"), "mid": ("#DEE0F3", "#11162E"), "glow": ("#E9E6FB", "#2A3060")},
+        "day": {"top": ("#8CC8FF", "#163E6B"), "mid": ("#CDE6FF", "#132E4B"), "glow": ("#FFD99A", "#215287")},
+        "night": {"top": ("#AEB6F2", "#151B42"), "mid": ("#DADDF8", "#11162E"), "glow": ("#E9E6FB", "#2A3060")},
     },
     "partlyCloudy": {
-        "day": {"top": ("#B6CEE6", "#24425F"), "mid": ("#DBE5F0", "#172B40"), "glow": ("#FBE6C8", "#2A4C6D")},
-        "night": {"top": ("#C2C5DE", "#1C2241"), "mid": ("#E0E2EE", "#141A2F"), "glow": None},
+        "day": {"top": ("#A3C7EE", "#24425F"), "mid": ("#D5E5F7", "#172B40"), "glow": ("#FFE2B3", "#2A4C6D")},
+        "night": {"top": ("#B8BDE6", "#1C2241"), "mid": ("#DDE0F2", "#141A2F"), "glow": None},
     },
     "cloudy": {
-        "day": {"top": ("#C4CBD5", "#2E3946"), "mid": ("#E1E5EB", "#1D252F"), "glow": None},
+        "day": {"top": ("#BFCADB", "#2E3946"), "mid": ("#E1E5EB", "#1D252F"), "glow": None},
         "night": {"top": ("#C7CAD7", "#20242F"), "mid": ("#E2E4EB", "#171B24"), "glow": None},
     },
     "fog": {
@@ -125,16 +125,16 @@ ATMOSPHERES = {
         "night": {"top": ("#D2D3DA", "#25282E"), "mid": ("#E6E7EB", "#1A1D23"), "glow": None},
     },
     "rain": {
-        "day": {"top": ("#AFC0D3", "#1F3651"), "mid": ("#D7DFE9", "#152438"), "glow": None},
-        "night": {"top": ("#B3BAD2", "#16223B"), "mid": ("#D9DCE9", "#11192B"), "glow": None},
+        "day": {"top": ("#A1BADB", "#1F3651"), "mid": ("#D7DFE9", "#152438"), "glow": None},
+        "night": {"top": ("#AAB4D9", "#16223B"), "mid": ("#D9DCE9", "#11192B"), "glow": None},
     },
     "snow": {
-        "day": {"top": ("#DAE5F2", "#2F4962"), "mid": ("#EDF2F8", "#1E3042"), "glow": None},
+        "day": {"top": ("#CFE3F8", "#2F4962"), "mid": ("#EDF2F8", "#1E3042"), "glow": None},
         "night": {"top": ("#D3D8EB", "#202B42"), "mid": ("#E8EAF4", "#171F30"), "glow": None},
     },
     "thunderstorm": {
-        "day": {"top": ("#BAB3D0", "#352E52"), "mid": ("#DCD9E8", "#221D36"), "glow": None},
-        "night": {"top": ("#B4ACCD", "#241B3D"), "mid": ("#D9D5E7", "#19142B"), "glow": None},
+        "day": {"top": ("#B9B1D9", "#352E52"), "mid": ("#DCD9E8", "#221D36"), "glow": None},
+        "night": {"top": ("#B8B0D6", "#241B3D"), "mid": ("#D9D5E7", "#19142B"), "glow": None},
     },
     "unknown": {
         "day": {"top": ("#E0E4EC", "#30353F"), "mid": ("#ECEEF3", "#1B2029"), "glow": None},
@@ -181,14 +181,12 @@ def required_pairs():
     rows += [
         ("rangeFill", ["rangeTrack"], GRAPHIC, "bar against track"),
         ("rangeFill", BAR_SURFACES, GRAPHIC, "bar against screen"),
-        ("rangeTrack", BAR_SURFACES, GRAPHIC, "track against screen"),
         ("rangeMarkerCore", ["rangeMarkerRing"], GRAPHIC, "marker dot inside ring"),
         ("rangeMarkerRing", ["rangeFill"], GRAPHIC, "marker ring against bar"),
-        ("rangeMarkerRing", ["rangeTrack"], GRAPHIC, "marker ring against track"),
+        ("rangeMarkerCore", ["rangeTrack"], GRAPHIC, "marker dot against track"),
         ("rangeMarkerCore", BAR_SURFACES, GRAPHIC, "marker dot against screen"),
         # Visual direction v2: data on the content sheet
         ("rangeFill", ["sheet"], GRAPHIC, "range bar against sheet"),
-        ("rangeTrack", ["sheet"], GRAPHIC, "range track against sheet"),
         ("rangeMarkerCore", ["sheet"], GRAPHIC, "marker dot against sheet"),
         ("chartTempLine", ["sheet"], GRAPHIC, "hourly temperature curve"),
         ("chartPrecipBar", ["sheet"], GRAPHIC, "precipitation probability bar"),
@@ -208,6 +206,8 @@ DECORATIVE = [
     ("tile", "sheet", "detail tile fill"),
     ("sheetEdge", "sheet", "sheet top hairline"),
     ("chartGrid", "sheet", "chart baseline and ticks"),
+    # V-004: the track is the week's scale only; each row prints its low and high as text beside the bar.
+    ("rangeTrack", "sheet", "range track (scale) against sheet"),
 ]
 
 

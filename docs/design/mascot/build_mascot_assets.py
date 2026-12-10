@@ -28,12 +28,19 @@ SNOW_PATCHES = [(783, 310, 862, 352), (746, 378, 770, 400)]
 ICON_SIZES = [("mdpi", 108), ("hdpi", 162), ("xhdpi", 216), ("xxhdpi", 324), ("xxxhdpi", 432)]
 # Launcher bust: welcome pose scale and the source point (sheet-2 px) placed at the 108 dp canvas centre.
 ICON_SCALE, ICON_CX, ICON_CY = 0.76, 262, 388
-# Launcher/splash sky (kept in step with drawable/ic_launcher_background.xml): top, bottom, warm glow (centre, radius).
-SKY_TOP, SKY_BOTTOM, SKY_GLOW = (62, 142, 219), (150, 200, 243), (255, 226, 181)
-GLOW_X, GLOW_Y, GLOW_R, GLOW_MAX = 0.78, 0.2, 0.45, 0.85
-# Platform splash without an icon background: 288 dp canvas, content inside a 192 dp circle (we draw the sky disc).
+# Platform splash without an icon background: 288 dp canvas, content inside a 192 dp circle.
 SPLASH_SIZES = [("mdpi", 1), ("hdpi", 1.5), ("xhdpi", 2), ("xxhdpi", 3), ("xxxhdpi", 4)]
 SPLASH_DP, SPLASH_DISC_DP = 288, 192
+# Splash scene in dp from the disc centre (+y down). The planet is a large circle whose top is the hill.
+PLANET_CY, PLANET_R, MASCOT_DP, MASCOT_DX, MASCOT_SINK = 156, 104, 126, -6, 5
+PLANET_DAY = ((86, 176, 72, 255), (150, 214, 110, 255), (64, 146, 62, 255))  # hill, lit rim, shade
+PLANET_NIGHT = ((44, 104, 78, 255), (78, 142, 104, 255), (32, 82, 64, 255))
+ACORNS = [(-44, 70), (34, 76), (56, 66)]
+ACORN_CAP, ACORN_NUT = (120, 72, 36, 255), (214, 140, 62, 255)
+SUN, SUN_COLOUR, SUN_GLOW = (60, -48, 14), (255, 214, 102, 255), (255, 236, 170)
+CLOUD, CLOUD_COLOUR = [(-62, -22, 9), (-51, -27, 12), (-39, -21, 9), (-52, -18, 9)], (255, 255, 255, 235)
+MOON, MOON_COLOUR = (60, -48, 13), (255, 240, 200, 255)
+STARS, STAR_COLOUR = [(-58, -34, 1.6), (-36, -62, 1.2), (14, -74, 1.4), (70, -12, 1.2), (-72, 4, 1.0)], (255, 248, 225, 255)
 
 
 def matte(rgb, protect=()):
@@ -131,32 +138,62 @@ def launcher(path, out):
         Image.fromarray(mono.astype(np.uint8)).save(os.path.join(out, f"launcher_mono_{density}.png"))
 
 
-def sky(size):
-    """The launcher sky as an RGB array; the vector background approximates the glow falloff with four stops."""
-    yy, xx = np.mgrid[0:size, 0:size] / size
-    g = np.array(SKY_TOP) + (np.array(SKY_BOTTOM) - np.array(SKY_TOP)) * yy[..., None]
-    r = np.sqrt((xx - GLOW_X) ** 2 + (yy - GLOW_Y) ** 2) / GLOW_R
-    w = np.clip(1 - r, 0, 1)[..., None] ** 1.6 * GLOW_MAX
-    return g * (1 - w) + np.array(SKY_GLOW) * w
+def splash(out):
+    """Splash icon (V-002): the full Welcome pose waving from the top of a tiny grassy planet, sun or moon behind.
 
+    The platform masks a background-less splash icon to a 192 dp circle on a 288 dp canvas and shows it on
+    `windowSplashScreenBackground`. Only the planet, the sky props and the mascot are drawn; the sky itself is the
+    window colour, so the circle edge is invisible except where it rounds the planet off. Day and night variants.
+    """
+    pose = Image.open(os.path.join(out, "mascot_welcome.png"))
+    for night in (False, True):
+        for density, k in SPLASH_SIZES:
+            ss = 3  # supersampling for the drawn shapes
+            px = k * ss  # pixels per dp while drawing
+            size, disc = round(SPLASH_DP * k), round(SPLASH_DISC_DP * k)
+            d = disc * ss
+            art = Image.new("RGBA", (d, d), (0, 0, 0, 0))
+            draw = ImageDraw.Draw(art)
+            c = d / 2
 
-def splash(path, out):
-    """Splash icon: the launcher composition (72 dp visible) scaled into the 192 dp disc, sky included."""
-    _, src, box, _ = next(isolate(path, ["welcome", "rain", "hot", "cold"], ()))
-    cx, cy = ICON_CX - box[0], ICON_CY - box[1]
-    for density, k in SPLASH_SIZES:
-        size, disc = round(SPLASH_DP * k), round(SPLASH_DISC_DP * k)
-        s = ICON_SCALE / 4 * k * SPLASH_DISC_DP / 72
-        big = src.resize((round(src.width * s), round(src.height * s)), Image.LANCZOS)
-        art = Image.fromarray(np.dstack([sky(disc), np.full((disc, disc), 255)]).astype(np.uint8), "RGBA")
-        art.alpha_composite(big, (round(disc / 2 - cx * s), round(disc / 2 - cy * s)))
-        ss = 4  # anti-aliased disc edge
-        mask = Image.new("L", (disc * ss, disc * ss), 0)
-        ImageDraw.Draw(mask).ellipse((0, 0, disc * ss - 1, disc * ss - 1), fill=255)
-        art.putalpha(mask.resize((disc, disc), Image.LANCZOS))
-        canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-        canvas.alpha_composite(art, ((size - disc) // 2, (size - disc) // 2))
-        canvas.save(os.path.join(out, f"splash_icon_{density}.png"))
+            def circle(cx, cy, r, fill):
+                draw.ellipse((c + (cx - r) * px, c + (cy - r) * px, c + (cx + r) * px, c + (cy + r) * px), fill=fill)
+
+            if night:
+                circle(*MOON, MOON_COLOUR)
+                circle(MOON[0] + 7, MOON[1] - 5, MOON[2] * 0.86, (0, 0, 0, 0))  # crescent bite
+                for x, y, r in STARS:
+                    circle(x, y, r, STAR_COLOUR)
+            else:
+                for i in range(12, 0, -1):  # soft glow rings
+                    circle(SUN[0], SUN[1], SUN[2] * (1 + i * 0.09), SUN_GLOW + (round(70 * (1 - i / 12) ** 2),))
+                circle(*SUN, SUN_COLOUR)
+                for x, y, r in CLOUD:
+                    circle(x, y, r, CLOUD_COLOUR)
+            hill, rim, dark = PLANET_NIGHT if night else PLANET_DAY
+            circle(0, PLANET_CY, PLANET_R + 3, rim)  # lit rim
+            circle(0, PLANET_CY + 2, PLANET_R, hill)
+            circle(-34, PLANET_CY + 30, PLANET_R * 0.72, dark)  # shade on the far side
+            for x, y in ACORNS:  # nut, cap, stalk
+                draw.ellipse((c + (x - 3.2) * px, c + (y - 1) * px, c + (x + 3.2) * px, c + (y + 6.5) * px), fill=ACORN_NUT)
+                draw.chord((c + (x - 4) * px, c + (y - 3.5) * px, c + (x + 4) * px, c + (y + 3) * px), 180, 360, fill=ACORN_CAP)
+                draw.rectangle((c + (x - 0.5) * px, c + (y - 5) * px, c + (x + 0.5) * px, c + (y - 3) * px), fill=ACORN_CAP)
+            art = art.resize((disc, disc), Image.LANCZOS)
+
+            # Mascot: canvas scaled so cap-to-feet is MASCOT_DP, feet on the hill top.
+            s = MASCOT_DP * k / 403
+            big = pose.resize((round(pose.width * s), round(pose.height * s)), Image.LANCZOS)
+            feet = (CANVAS[1] - BASE_MARGIN) * s
+            hill_top = disc / 2 + (PLANET_CY - PLANET_R + MASCOT_SINK) * k  # shadow sits on the grass
+            art.alpha_composite(big, (round(disc / 2 - big.width / 2 + MASCOT_DX * k), round(hill_top - feet)))
+
+            mask = Image.new("L", (d, d), 0)
+            ImageDraw.Draw(mask).ellipse((0, 0, d - 1, d - 1), fill=255)
+            alpha = np.minimum(np.asarray(art)[..., 3], np.asarray(mask.resize((disc, disc), Image.LANCZOS)))
+            art.putalpha(Image.fromarray(alpha))
+            canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+            canvas.alpha_composite(art, ((size - disc) // 2, (size - disc) // 2))
+            canvas.save(os.path.join(out, f"splash_icon{'_night' if night else ''}_{density}.png"))
 
 
 def main():
@@ -165,7 +202,7 @@ def main():
     split_poses(sheet1, ["sunny", "windy", "snow", "ice", "cloudy"], 1.0, SNOW_PATCHES, out)
     split_poses(sheet2, ["welcome", "rain", "hot", "cold"], SHEET2_SCALE, (), out)
     launcher(sheet2, out)
-    splash(sheet2, out)
+    splash(out)
 
 
 if __name__ == "__main__":

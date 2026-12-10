@@ -45,38 +45,39 @@ data class SkwirlColors(
     val chartPrecipBar: Color,
     val chartGrid: Color,
     val atmospheres: AtmospherePalette,
+    val illustration: IllustrationColors,
 )
 
 // The M3 "fixed" roles are not listed in TOKENS.md and are unused. They are the same in both themes by definition and
 // are filled from the matching tokens (light container, dark accent, light on-container, dark container), so that no
 // Material baseline purple can leak through a component that reads them.
-private val PrimaryFixed = Color(0xFFFFDCC0)
-private val PrimaryFixedDim = Color(0xFFFFB779)
-private val OnPrimaryFixed = Color(0xFF301400)
-private val OnPrimaryFixedVariant = Color(0xFF6B3A07)
-private val SecondaryFixed = Color(0xFFD6E2F5)
-private val SecondaryFixedDim = Color(0xFFB7C7E0)
-private val OnSecondaryFixed = Color(0xFF0F1C2E)
-private val OnSecondaryFixedVariant = Color(0xFF37475D)
-private val TertiaryFixed = Color(0xFFCDE5FF)
-private val TertiaryFixedDim = Color(0xFF96CCF8)
-private val OnTertiaryFixed = Color(0xFF001D32)
-private val OnTertiaryFixedVariant = Color(0xFF004A74)
+private val PrimaryFixed = Color(0xFFFFDCC8)
+private val PrimaryFixedDim = Color(0xFFFFAA73)
+private val OnPrimaryFixed = Color(0xFF3A0F00)
+private val OnPrimaryFixedVariant = Color(0xFF842D00)
+private val SecondaryFixed = Color(0xFFDAE4FF)
+private val SecondaryFixedDim = Color(0xFFB3C6FF)
+private val OnSecondaryFixed = Color(0xFF0B1A40)
+private val OnSecondaryFixedVariant = Color(0xFF2E4482)
+private val TertiaryFixed = Color(0xFFD4E3FF)
+private val TertiaryFixedDim = Color(0xFFA2C9FF)
+private val OnTertiaryFixed = Color(0xFF001B3E)
+private val OnTertiaryFixedVariant = Color(0xFF00468C)
 
 internal val LightColorScheme =
     lightColorScheme(
-        primary = Color(0xFF8A4B0F),
+        primary = Color(0xFFA83B00),
         onPrimary = Color(0xFFFFFFFF),
-        primaryContainer = Color(0xFFFFDCC0),
-        onPrimaryContainer = Color(0xFF301400),
-        secondary = Color(0xFF4A5A70),
+        primaryContainer = Color(0xFFFFDCC8),
+        onPrimaryContainer = Color(0xFF3A0F00),
+        secondary = Color(0xFF3557A0),
         onSecondary = Color(0xFFFFFFFF),
-        secondaryContainer = Color(0xFFD6E2F5),
-        onSecondaryContainer = Color(0xFF0F1C2E),
-        tertiary = Color(0xFF1F5F8B),
+        secondaryContainer = Color(0xFFDAE4FF),
+        onSecondaryContainer = Color(0xFF0B1A40),
+        tertiary = Color(0xFF005FB8),
         onTertiary = Color(0xFFFFFFFF),
-        tertiaryContainer = Color(0xFFCDE5FF),
-        onTertiaryContainer = Color(0xFF001D32),
+        tertiaryContainer = Color(0xFFD4E3FF),
+        onTertiaryContainer = Color(0xFF001B3E),
         error = Color(0xFFA8101F),
         onError = Color(0xFFFFFFFF),
         errorContainer = Color(0xFFF9DEDC),
@@ -98,8 +99,8 @@ internal val LightColorScheme =
         outlineVariant = Color(0xFFC2C8D3),
         inverseSurface = Color(0xFF2C313B),
         inverseOnSurface = Color(0xFFEFF1F6),
-        inversePrimary = Color(0xFFFFB779),
-        surfaceTint = Color(0xFF8A4B0F),
+        inversePrimary = Color(0xFFFFAA73),
+        surfaceTint = Color(0xFFA83B00),
         scrim = Color(0xFF000000),
         primaryFixed = PrimaryFixed,
         primaryFixedDim = PrimaryFixedDim,
@@ -117,18 +118,18 @@ internal val LightColorScheme =
 
 internal val DarkColorScheme =
     darkColorScheme(
-        primary = Color(0xFFFFB779),
-        onPrimary = Color(0xFF4C2700),
-        primaryContainer = Color(0xFF6B3A07),
-        onPrimaryContainer = Color(0xFFFFDCC0),
-        secondary = Color(0xFFB7C7E0),
-        onSecondary = Color(0xFF213145),
-        secondaryContainer = Color(0xFF37475D),
-        onSecondaryContainer = Color(0xFFD6E2F5),
-        tertiary = Color(0xFF96CCF8),
-        onTertiary = Color(0xFF003352),
-        tertiaryContainer = Color(0xFF004A74),
-        onTertiaryContainer = Color(0xFFCDE5FF),
+        primary = Color(0xFFFFAA73),
+        onPrimary = Color(0xFF561D00),
+        primaryContainer = Color(0xFF842D00),
+        onPrimaryContainer = Color(0xFFFFDCC8),
+        secondary = Color(0xFFB3C6FF),
+        onSecondary = Color(0xFF162C66),
+        secondaryContainer = Color(0xFF2E4482),
+        onSecondaryContainer = Color(0xFFDAE4FF),
+        tertiary = Color(0xFFA2C9FF),
+        onTertiary = Color(0xFF002F64),
+        tertiaryContainer = Color(0xFF00468C),
+        onTertiaryContainer = Color(0xFFD4E3FF),
         error = Color(0xFFFFB4AB),
         onError = Color(0xFF690005),
         errorContainer = Color(0xFF93000A),
@@ -150,8 +151,8 @@ internal val DarkColorScheme =
         outlineVariant = Color(0xFF424A59),
         inverseSurface = Color(0xFFE2E5EC),
         inverseOnSurface = Color(0xFF2C313B),
-        inversePrimary = Color(0xFF8A4B0F),
-        surfaceTint = Color(0xFFFFB779),
+        inversePrimary = Color(0xFFA83B00),
+        surfaceTint = Color(0xFFFFAA73),
         scrim = Color(0xFF000000),
         primaryFixed = PrimaryFixed,
         primaryFixedDim = PrimaryFixedDim,
@@ -173,20 +174,21 @@ internal val LightSkwirlColors =
         hazardCaution = HazardColors(Color(0xFF665200), Color(0xFFFFE580), Color(0xFF201A00)),
         hazardHigh = HazardColors(Color(0xFFA8101F), Color(0xFFFFDAD7), Color(0xFF410006)),
         hazardUnknown = HazardColors(Color(0xFF565265), Color(0xFFE5E0F2), Color(0xFF1C192B)),
-        rangeTrack = Color(0xFF7F8795),
-        rangeFill = Color(0xFF5A2E00),
+        rangeTrack = Color(0xFFD3D8E1),
+        rangeFill = Color(0xFFA83B00),
         rangeMarkerCore = Color(0xFF171C26),
         rangeMarkerRing = Color(0xFFF8F9FC),
         heroOn = Color(0xFF14181F),
         heroOnVariant = Color(0xFF363E4C),
-        heroAccent = Color(0xFF8A4B0F),
+        heroAccent = Color(0xFFA83B00),
         sheet = Color(0xFFFFFFFF),
         tile = Color(0xFFF2F4F8),
         sheetEdge = Color(0xFFFFFFFF),
-        chartTempLine = Color(0xFF8A4B0F),
-        chartPrecipBar = Color(0xFF2C6E9E),
+        chartTempLine = Color(0xFFA83B00),
+        chartPrecipBar = Color(0xFF1F6FD6),
         chartGrid = Color(0xFFE3E6EC),
         atmospheres = LightAtmospheres,
+        illustration = LightIllustration,
     )
 
 internal val DarkSkwirlColors =
@@ -196,17 +198,18 @@ internal val DarkSkwirlColors =
         hazardHigh = HazardColors(Color(0xFFFFA9A3), Color(0xFF8C0F1B), Color(0xFFFFDAD7)),
         hazardUnknown = HazardColors(Color(0xFFC8C2DB), Color(0xFF454154), Color(0xFFE5E0F2)),
         rangeTrack = Color(0xFF69717F),
-        rangeFill = Color(0xFFFFD9B8),
+        rangeFill = Color(0xFFFFCBA8),
         rangeMarkerCore = Color(0xFFFFFFFF),
         rangeMarkerRing = Color(0xFF0F131A),
         heroOn = Color(0xFFF6F3EE),
         heroOnVariant = Color(0xFFC9CFD9),
-        heroAccent = Color(0xFFFFB779),
+        heroAccent = Color(0xFFFFAA73),
         sheet = Color(0xFF171B23),
         tile = Color(0xFF262A34),
         sheetEdge = Color(0xFF2A303B),
-        chartTempLine = Color(0xFFFFB779),
-        chartPrecipBar = Color(0xFF7DBFF0),
+        chartTempLine = Color(0xFFFFAA73),
+        chartPrecipBar = Color(0xFF7EB8FF),
         chartGrid = Color(0xFF2C323D),
         atmospheres = DarkAtmospheres,
+        illustration = DarkIllustration,
     )

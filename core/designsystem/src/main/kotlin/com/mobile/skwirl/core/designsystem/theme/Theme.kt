@@ -30,7 +30,7 @@ private data class SkwirlTokens(
 private val LocalSkwirlTokens = staticCompositionLocalOf<SkwirlTokens> { error("No SkwirlTheme in this composition") }
 
 /**
- * The Skwirl theme (D-003 + visual direction v2, docs/design/TOKENS.md): warm acorn accent on ink and slate, light and
+ * The Skwirl theme (D-003 + visual direction v2, docs/design/TOKENS.md): vivid persimmon accent on ink and clear blues (V-004), light and
  * dark, bundled Fraunces + Inter type, and the condition × day/night atmosphere palette in `SkwirlTheme.colors.atmospheres`.
  *
  * Dynamic colour is deliberately **off** (owner decision): wallpaper colours would void the measured contrast pairs and

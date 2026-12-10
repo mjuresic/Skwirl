@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="window_background">#0F131A</color>
+    <!-- V-002 splash: night sky (the icon swaps the sun for a moon and stars) and a cream wordmark (13.4:1). -->
+    <color name="splash_background">#16234D</color>
+    <color name="splash_wordmark">#FFF0C8</color>
 </resources>

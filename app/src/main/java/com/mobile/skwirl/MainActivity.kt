@@ -23,6 +23,7 @@ class MainActivity : ComponentActivity() {
         if (BuildConfig.BENCHMARK_SELECTORS && BenchmarkHooks.startFixtureSetup(this)) return
 
         BenchmarkSelectors.enabled = BuildConfig.BENCHMARK_SELECTORS
+        installSplashExit()
         enableEdgeToEdge()
         setContent {
             SkwirlTheme {

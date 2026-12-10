@@ -14,7 +14,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.math.roundToInt
 
-/** D-005 / V-001: the platform splash shows the official mascot on the first frame's colour in each theme. */
+/**
+ * D-005 / V-001 / V-002: the platform splash shows the mascot scene on a vivid sky with the wordmark in each theme.
+ * The window behind it keeps the first frame's colour, so the exit fade never flashes.
+ */
 @RunWith(RobolectricTestRunner::class)
 class SplashScreenTest {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
@@ -22,11 +25,23 @@ class SplashScreenTest {
 
     @Test
     @Config(qualifiers = "notnight")
-    fun lightSplashBackgroundIsTheWindowBackground() = assertSplashMatchesWindow()
+    fun lightSplashUsesTheDaySkyOverTheFirstFrameColour() = assertSplashColours()
 
     @Test
     @Config(qualifiers = "night")
-    fun darkSplashBackgroundIsTheWindowBackground() = assertSplashMatchesWindow()
+    fun darkSplashUsesTheNightSkyOverTheFirstFrameColour() = assertSplashColours()
+
+    @Test
+    fun splashBrandingIsTheWordmark() {
+        val value = TypedValue()
+        assertTrue(theme.resolveAttribute(android.R.attr.windowSplashScreenBrandingImage, value, true))
+        assertEquals(R.drawable.splash_wordmark, value.resourceId)
+
+        val wordmark = checkNotNull(context.getDrawable(R.drawable.splash_wordmark))
+        val density = context.resources.displayMetrics.density
+        assertEquals((BRANDING_WIDTH_DP * density).roundToInt(), wordmark.intrinsicWidth)
+        assertEquals((BRANDING_HEIGHT_DP * density).roundToInt(), wordmark.intrinsicHeight)
+    }
 
     @Test
     fun splashIconIsTheMascotOnTheFullSplashCanvas() {
@@ -52,17 +67,21 @@ class SplashScreenTest {
         }
     }
 
-    private fun assertSplashMatchesWindow() {
+    private fun assertSplashColours() {
         val splash = TypedValue()
         val window = TypedValue()
         assertTrue(theme.resolveAttribute(android.R.attr.windowSplashScreenBackground, splash, true))
         assertTrue(theme.resolveAttribute(android.R.attr.windowBackground, window, true))
-        assertEquals(window.data, splash.data)
-        assertEquals(context.getColor(R.color.window_background), splash.data)
+        assertEquals(context.getColor(R.color.splash_background), splash.data)
+        assertEquals(context.getColor(R.color.window_background), window.data)
     }
 
     private companion object {
         // A splash without an icon background: 288 dp canvas, the mascot's sky disc fills its 192 dp safe circle.
         const val ICON_CANVAS_DP = 288
+
+        // The platform's branding slot at the bottom of the splash.
+        const val BRANDING_WIDTH_DP = 200
+        const val BRANDING_HEIGHT_DP = 80
     }
 }

@@ -33,8 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import com.mobile.skwirl.core.designsystem.component.ErrorRetry
-import com.mobile.skwirl.core.designsystem.component.MascotPose
-import com.mobile.skwirl.core.designsystem.component.SkwirlMascot
+import com.mobile.skwirl.core.designsystem.component.WelcomeMeadow
 import com.mobile.skwirl.core.designsystem.component.rememberSkwirlMascotEntrance
 import com.mobile.skwirl.core.designsystem.component.skwirlFocusRing
 import com.mobile.skwirl.core.designsystem.icon.SkwirlIcons
@@ -169,11 +168,9 @@ internal fun WelcomeBlock(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (showMascot) {
-            SkwirlMascot(
-                pose = MascotPose.WELCOME,
-                height = SkwirlTheme.sizes.mascotState,
-                progress = mascotProgress,
-                modifier = Modifier.padding(bottom = SkwirlTheme.spacing.space4),
+            WelcomeMeadow(
+                mascotProgress = mascotProgress,
+                modifier = Modifier.padding(bottom = SkwirlTheme.spacing.space6),
             )
         }
         Text(

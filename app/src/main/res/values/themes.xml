@@ -6,12 +6,15 @@
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowBackground">@color/window_background</item>
         <!--
-            Platform splash screen (API 31+, minSdk 33; no core-splashscreen). Same colour as windowBackground and the
-            Compose background, so splash, window and first frame never flash in light or dark. Static icon: the official
-            mascot on the launcher's sky disc (drawn into the bitmap, inside the platform's 192 dp circle), so no icon
-            background colour is needed. No keep-on-screen condition, no delay (D-005, V-001).
+            Platform splash screen (API 31+, minSdk 33; no core-splashscreen). V-002: a vivid sky (`splash_background`,
+            night variant in values-night) behind the waving mascot standing on a tiny planet with acorns, a sun and a
+            cloud by day, a moon and stars by night (drawable-night-*). The scene is drawn into the bitmap inside the
+            platform's 192 dp circle, so no icon background colour is needed. The "Skwirl" wordmark, set in Fraunces, sits in the
+            bottom branding slot. MainActivity plays a short hop-and-fade exit once the first frame is ready. There is no
+            keep-on-screen condition and no delay (D-005, V-001, V-002).
         -->
-        <item name="android:windowSplashScreenBackground">@color/window_background</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_background</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
+        <item name="android:windowSplashScreenBrandingImage">@drawable/splash_wordmark</item>
     </style>
 </resources>
