@@ -103,6 +103,10 @@ Q-001/Q-002 start after W-015 (weather CUJs) and are extended with Journey journ
 | V-006 | Journey shares the Weather look (owner 2026-12-10) | P0 | J-014, V-004 |
 | V-007 | Route hero: real map (MapLibre) + clear summary | P0 | J-015, V-006 |
 | V-008 | Journey details: strip, condensed Smart Departure | P0 | V-007 |
+| V-009 | Journey map labels (stops, temperatures) and departure day | P0 | V-008 |
+| V-010 | Saved journeys | P0 | V-008 |
+| V-011 | Road and nearest town per checkpoint | P1 | V-009 |
+| V-012 | Road status next to the weather | P1 | V-011 |
 | W-022 | Localization: English + Croatian (per-app language) | **P0** (owner 2026-12-09) | W-018 |
 | W-007 | Navigation 3 adaptive shell | P0 | W-006, T-008 |
 | W-008 | Dashboard state holder | P0 | W-005, W-007 |

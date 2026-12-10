@@ -209,6 +209,25 @@ internal fun checkpointTitle(
     return if (name == null) label else stringResource(R.string.journey_named_checkpoint, label, name)
 }
 
+/** Map labels per checkpoint: "Rijeka 9°" for origin, stops and destination, "11°" elsewhere, "" with no data. */
+@Composable
+internal fun mapLabels(
+    evaluation: JourneyEvaluation,
+    draft: JourneyDraft,
+): List<String> {
+    val format = rememberRouteFormat()
+    val lastIndex = evaluation.checkpoints.lastIndex
+    return evaluation.checkpoints.mapIndexed { index, step ->
+        val name = checkpointParts(step, index, lastIndex, draft).second?.substringBefore(',')
+        val temperature =
+            step.weather
+                ?.weather
+                ?.temperature
+                ?.let { format.temperatureShort(it.value) }
+        listOfNotNull(name, temperature).joinToString(" ")
+    }
+}
+
 /** The place name when there is one ("Krk"), else the role ("Stop 2", "Checkpoint 5"). */
 @Composable
 private fun checkpointShortLabel(

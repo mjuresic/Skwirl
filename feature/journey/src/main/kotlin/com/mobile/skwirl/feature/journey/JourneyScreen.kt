@@ -86,7 +86,9 @@ private fun JourneyScreenContent(
                     ),
             ),
         modifier = modifier,
-        routeMap = { ready, select, onDraw, mapModifier -> JourneyRouteMap(ready, select, onDraw, mapModifier) },
+        routeMap = { ready, labels, select, onDraw, mapModifier ->
+            JourneyRouteMap(ready, labels, select, onDraw, mapModifier)
+        },
     )
     search?.let { picker ->
         val stopNumber = state.draft.stops.indexOfFirst { PlaceSlot.Stop(it.id) == picker.slot } + 1
@@ -201,6 +203,7 @@ private fun LazyListScope.journeyResults(
             Column(Modifier.journeySheetItem(), verticalArrangement = Arrangement.spacedBy(SkwirlTheme.spacing.space1)) {
                 routeMap(
                     ready,
+                    mapLabels(ready.evaluation, draft),
                     actions.selectCheckpoint,
                     actions.mapDraw,
                     Modifier.fillMaxWidth().height(MapHeight).clip(JourneyCardShape),

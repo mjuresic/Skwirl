@@ -178,6 +178,7 @@ private fun ReadyHeroText(
             style = SkwirlTheme.typography.labelLarge,
             color = SkwirlTheme.colors.heroOnVariant,
         )
+        val drive = format.duration(Duration.between(leave, arrive).roundedToMinutes())
         Text(
             text = format.clock(arrive),
             style = SkwirlTheme.textStyles.heroNumeral.copy(fontSize = ArrivalStyleSize, lineHeight = ArrivalStyleSize),
@@ -185,11 +186,11 @@ private fun ReadyHeroText(
         )
         Text(
             text =
-                stringResource(
-                    R.string.journey_hero_leave,
-                    format.clock(leave),
-                    format.duration(Duration.between(leave, arrive).roundedToMinutes()),
-                ),
+                if (leave.toLocalDate() == today.plusDays(1)) {
+                    stringResource(R.string.journey_hero_leave_tomorrow, format.clock(leave), drive)
+                } else {
+                    stringResource(R.string.journey_hero_leave, departureControlTime(leave, today, format), drive)
+                },
             style = SkwirlTheme.textStyles.heroCondition,
             color = SkwirlTheme.colors.heroOn,
         )

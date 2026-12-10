@@ -16,7 +16,8 @@ internal data class RouteMapBounds(
 
 /**
  * GeoJSON for the map: the route line cut at hazard-zone boundaries (one feature per zone, `severity` property), and
- * one point per checkpoint (`id`, `severity`, `selected`). Colours are applied by the map layer, so this stays pure.
+ * one point per checkpoint (`id`, `severity`, `selected`, `place`, `label`). Origin, stops and destination are
+ * `place`s, drawn larger and labelled first. Colours are applied by the map layer, so this stays pure.
  */
 internal data class RouteMapModel(
     val lineJson: String,
@@ -28,10 +29,11 @@ internal fun routeMapModel(
     route: Route,
     evaluation: JourneyEvaluation,
     selectedCheckpointId: Long?,
+    labels: List<String> = emptyList(),
 ): RouteMapModel =
     RouteMapModel(
         lineJson = routeLineJson(route, evaluation),
-        checkpointJson = checkpointJson(evaluation, selectedCheckpointId),
+        checkpointJson = checkpointJson(evaluation, selectedCheckpointId, labels),
         bounds = route.bounds(),
     )
 
@@ -59,14 +61,17 @@ internal fun routeLineJson(
 internal fun checkpointJson(
     evaluation: JourneyEvaluation,
     selectedCheckpointId: Long?,
+    labels: List<String> = emptyList(),
 ): String =
     featureCollection(
         evaluation.checkpoints.mapIndexed { index, step ->
             val point = step.assessed.checkpoint.position.point
             val id = step.checkpointId
             val end = index == 0 || index == evaluation.checkpoints.lastIndex
+            val place = end || step.assessed.checkpoint.completedLegIndex != null
+            val label = labels.getOrNull(index).orEmpty().jsonEscaped()
             """{"type":"Feature","properties":{"id":"$id","severity":"${step.assessed.assessment.severity.name}",""" +
-                """"selected":${id == selectedCheckpointId},"end":$end},""" +
+                """"selected":${id == selectedCheckpointId},"end":$end,"place":$place,"label":"$label"},""" +
                 """"geometry":{"type":"Point","coordinates":${Pair(point.longitude, point.latitude).json()}}}"""
         },
     )
@@ -109,5 +114,16 @@ private fun Route.bounds(): RouteMapBounds =
 
 private fun featureCollection(features: List<String>): String =
     """{"type":"FeatureCollection","features":[${features.joinToString(",")}]}"""
+
+private fun String.jsonEscaped(): String =
+    buildString {
+        for (char in this@jsonEscaped) {
+            when {
+                char == '"' || char == '\\' -> append('\\').append(char)
+                char < ' ' -> append(String.format(Locale.ROOT, "\\u%04x", char.code))
+                else -> append(char)
+            }
+        }
+    }
 
 private fun Pair<Double, Double>.json(): String = String.format(Locale.ROOT, "[%.6f,%.6f]", first, second)

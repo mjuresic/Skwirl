@@ -16,5 +16,6 @@
     <string name="journey_smart_exposure">Estimated exposure to elevated hazards: %1$s over %2$s</string>
     <string name="journey_smart_alternatives">Alternative departures</string>
     <string name="journey_smart_apply">Apply departure at %1$s</string>
+    <string name="journey_smart_apply_tomorrow">Apply tomorrow’s departure at %1$s</string>
     <string name="journey_smart_selected">Selected departure: %1$s</string>
 </resources>

@@ -192,6 +192,19 @@ private fun DepartureButtons(
     }
 }
 
+/** "Tomorrow" or "Fri, Dec 11" for a time that is not today, else null. */
+@Composable
+internal fun departureDay(
+    time: ZonedDateTime,
+    today: LocalDate,
+    format: JourneyRouteFormat,
+): String? =
+    when (time.toLocalDate()) {
+        today -> null
+        today.plusDays(1) -> stringResource(R.string.journey_day_tomorrow)
+        else -> format.day(time)
+    }
+
 @Composable
 internal fun departureControlTime(
     time: ZonedDateTime?,

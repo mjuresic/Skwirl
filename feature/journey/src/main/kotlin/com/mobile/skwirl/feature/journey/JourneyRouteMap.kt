@@ -34,11 +34,13 @@ import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 
 /** Renders the route map for a ready plan; the planner falls back to the schematic in tests and previews. */
 internal typealias RouteMapContent = @Composable (
     ready: PlanningState.Ready,
+    labels: List<String>,
     select: (Long) -> Unit,
     onDraw: (() -> Unit)?,
     modifier: Modifier,
@@ -52,14 +54,15 @@ internal typealias RouteMapContent = @Composable (
 @Composable
 internal fun JourneyRouteMap(
     ready: PlanningState.Ready,
+    labels: List<String>,
     select: (Long) -> Unit,
     onDraw: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val route = ready.plan.providedRoute.route
     val model =
-        remember(route, ready.evaluation, ready.selectedCheckpointId) {
-            routeMapModel(route, ready.evaluation, ready.selectedCheckpointId)
+        remember(route, ready.evaluation, ready.selectedCheckpointId, labels) {
+            routeMapModel(route, ready.evaluation, ready.selectedCheckpointId, labels)
         }
     val dark = SkwirlTheme.colors.sheet.luminance() < HALF
     val palette = MapPalette(dark, SkwirlTheme.colors.sheet)
@@ -184,7 +187,8 @@ private class RouteMapHolder(
             this.map = map
             style = null
             map.setStyle(builder) { loaded ->
-                addRouteLayers(loaded, palette.dark)
+                // The offline fallback style has no glyphs, so it draws the dots without labels.
+                addRouteLayers(loaded, palette.dark, labels = !failedOver)
                 style = loaded
                 model?.let { refresh(loaded, it) }
             }
@@ -226,10 +230,11 @@ private class RouteMapHolder(
 private fun addRouteLayers(
     style: Style,
     dark: Boolean,
+    labels: Boolean,
 ) {
     style.addSource(GeoJsonSource(LINE_SOURCE, EMPTY))
     style.addSource(GeoJsonSource(DOT_SOURCE, EMPTY))
-    val casing = if (dark) 0xFF0E1013.toInt() else 0xFF2A2D33.toInt()
+    val casing = if (dark) MAP_DARK_INK else 0xFF2A2D33.toInt()
     style.addLayer(
         LineLayer(CASING, LINE_SOURCE).withProperties(
             PropertyFactory.lineColor(Expression.color(casing)),
@@ -254,16 +259,53 @@ private fun addRouteLayers(
                 Expression.switchCase(
                     selected,
                     Expression.literal(SELECTED_RADIUS),
-                    Expression.eq(Expression.get("end"), true),
+                    Expression.eq(Expression.get("place"), true),
                     Expression.literal(END_RADIUS),
                     Expression.literal(DOT_RADIUS),
                 ),
             ),
-            PropertyFactory.circleStrokeColor(if (dark) 0xFF0E1013.toInt() else android.graphics.Color.WHITE),
+            PropertyFactory.circleStrokeColor(if (dark) MAP_DARK_INK else android.graphics.Color.WHITE),
             PropertyFactory.circleStrokeWidth(
                 Expression.switchCase(selected, Expression.literal(SELECTED_STROKE), Expression.literal(DOT_STROKE)),
             ),
         ),
+    )
+    if (labels) addLabelLayer(style, dark, selected)
+}
+
+/** Place names and temperatures beside the dots; places and the selection win collisions, others drop out. */
+private fun addLabelLayer(
+    style: Style,
+    dark: Boolean,
+    selected: Expression,
+) {
+    val place = Expression.eq(Expression.get("place"), true)
+    style.addLayer(
+        SymbolLayer(LABELS, DOT_SOURCE)
+            .withFilter(Expression.neq(Expression.get("label"), ""))
+            .withProperties(
+                PropertyFactory.textField(Expression.get("label")),
+                PropertyFactory.textFont(arrayOf(LABEL_FONT)),
+                PropertyFactory.textSize(
+                    Expression.switchCase(place, Expression.literal(PLACE_TEXT_SIZE), Expression.literal(TEXT_SIZE)),
+                ),
+                PropertyFactory.textColor(if (dark) android.graphics.Color.WHITE else LABEL_INK),
+                PropertyFactory.textHaloColor(if (dark) MAP_DARK_INK else android.graphics.Color.WHITE),
+                PropertyFactory.textHaloWidth(LABEL_HALO),
+                PropertyFactory.textVariableAnchor(
+                    arrayOf(Property.TEXT_ANCHOR_LEFT, Property.TEXT_ANCHOR_RIGHT, Property.TEXT_ANCHOR_TOP, Property.TEXT_ANCHOR_BOTTOM),
+                ),
+                PropertyFactory.textRadialOffset(LABEL_OFFSET),
+                PropertyFactory.symbolSortKey(
+                    Expression.switchCase(
+                        selected,
+                        Expression.literal(0f),
+                        place,
+                        Expression.literal(1f),
+                        Expression.literal(2f),
+                    ),
+                ),
+            ),
     )
 }
 
@@ -290,6 +332,14 @@ private const val DOT_SOURCE = "skwirl-checkpoints"
 private const val CASING = "skwirl-route-casing"
 private const val LINE = "skwirl-route-line"
 private const val DOTS = "skwirl-checkpoint-dots"
+private const val LABELS = "skwirl-checkpoint-labels"
+private const val LABEL_FONT = "Noto Sans Bold"
+private const val LABEL_INK = 0xFF1B1B1F.toInt()
+private const val MAP_DARK_INK = 0xFF0E1013.toInt()
+private const val TEXT_SIZE = 11f
+private const val PLACE_TEXT_SIZE = 13f
+private const val LABEL_HALO = 1.5f
+private const val LABEL_OFFSET = 0.9f
 private const val LOW_HUE = 0xFF1FA391.toInt()
 private const val CAUTION_HUE = 0xFFF2B300.toInt()
 private const val HIGH_HUE = 0xFFE5383B.toInt()

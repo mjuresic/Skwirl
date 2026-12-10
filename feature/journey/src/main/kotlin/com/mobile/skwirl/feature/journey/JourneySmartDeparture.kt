@@ -211,8 +211,17 @@ private fun SmartDepartureOption(
 ) {
     val zone = ready.plan.inputs.displayZone
     val spacing = SkwirlTheme.spacing
-    val departure = format.clock(option.departure.atZone(zone))
+    val leave = option.departure.atZone(zone)
+    val departure = format.clock(leave)
+    val today =
+        ready.evaluation.evaluatedAt
+            .atZone(zone)
+            .toLocalDate()
+    val day = departureDay(leave, today, format)
     Column(verticalArrangement = Arrangement.spacedBy(spacing.space2)) {
+        if (day != null) {
+            Text(day, style = SkwirlTheme.typography.labelLarge, color = SkwirlTheme.colorScheme.primary)
+        }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.space3)) {
             Text(
                 text = stringResource(R.string.journey_leave_arrive, departure, format.clock(option.arrival.atZone(zone))),
@@ -235,10 +244,13 @@ private fun SmartDepartureOption(
         val selection = ready.departure
         val applied = selection.evaluatedSlot == option.slot && selection.slot == option.slot && !selection.failed
         val label =
-            if (applied) {
-                stringResource(R.string.journey_smart_selected, departure)
-            } else {
-                stringResource(R.string.journey_smart_apply, departure)
+            when {
+                applied -> stringResource(R.string.journey_smart_selected, departureControlTime(leave, today, format))
+
+                // Smart Departure looks 24 h ahead, so a day label always means tomorrow.
+                day != null -> stringResource(R.string.journey_smart_apply_tomorrow, departure)
+
+                else -> stringResource(R.string.journey_smart_apply, departure)
             }
         val onClick = { actions.select(option.slot, true) }
         val enabled = ready.canAdjustDeparture && !applied

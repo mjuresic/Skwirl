@@ -42,13 +42,22 @@ class JourneyRedesignTest {
             val plan = timelineSamplePlan()
             val evaluation = plan.initialEvaluation
             val selected = evaluation.checkpoints[1].checkpointId
-            val model = routeMapModel(plan.providedRoute.route, evaluation, selected)
+            val labels = evaluation.checkpoints.indices.map { if (it == 0) "Krk \"Bay\" 11°" else "" }
+            val model = routeMapModel(plan.providedRoute.route, evaluation, selected, labels)
 
             val severities = Regex(""""severity":"(\w+)"""").findAll(model.lineJson).map { it.groupValues[1] }.toList()
             assertEquals(listOf("HIGH", "LOW", "UNKNOWN"), severities)
             assertEquals(evaluation.checkpoints.size, Regex(""""type":"Point"""").findAll(model.checkpointJson).count())
             assertEquals(1, Regex(""""selected":true""").findAll(model.checkpointJson).count())
             assertTrue(model.checkpointJson.contains(""""id":"$selected""""))
+            // Origin, the sample's stop and destination are places; the label is escaped JSON.
+            val places =
+                evaluation.checkpoints.withIndex().count { (index, step) ->
+                    index == 0 || index == evaluation.checkpoints.lastIndex || step.assessed.checkpoint.completedLegIndex != null
+                }
+            assertEquals(3, places)
+            assertEquals(places, Regex(""""place":true""").findAll(model.checkpointJson).count())
+            assertTrue(model.checkpointJson.contains(""""label":"Krk \"Bay\" 11°""""))
             assertEquals(RouteMapBounds(south = 0.0, west = 0.0, north = 0.0, east = 2.0), model.bounds)
         }
 

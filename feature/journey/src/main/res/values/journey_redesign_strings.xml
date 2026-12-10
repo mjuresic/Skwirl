@@ -5,6 +5,7 @@
     <string name="journey_hero_arrive">Arrive</string>
     <string name="journey_hero_arrive_on">Arrive · %1$s</string>
     <string name="journey_hero_leave">Leave %1$s · %2$s on the road</string>
+    <string name="journey_hero_leave_tomorrow">Leave tomorrow at %1$s · %2$s on the road</string>
     <string name="journey_edit_route">Edit route</string>
     <string name="journey_edit_done">Done</string>
     <string name="journey_remark_idle">Where are we off to? I\'ll watch the sky along the way.</string>
@@ -24,4 +25,5 @@
     <string name="journey_more_options">More options</string>
     <string name="journey_fewer_options">Fewer options</string>
     <string name="journey_forecast_about">About this forecast</string>
+    <string name="journey_day_tomorrow">Tomorrow</string>
 </resources>
