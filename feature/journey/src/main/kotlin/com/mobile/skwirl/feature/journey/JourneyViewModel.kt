@@ -25,7 +25,23 @@ internal data class JourneyUiState(
     val draft: JourneyDraft = JourneyDraft(),
     val planning: PlanningState = PlanningState.Idle,
     val validation: ValidationFeedback? = null,
-)
+) {
+    fun selectCheckpoint(id: Long): JourneyUiState {
+        val ready = planning as? PlanningState.Ready ?: return this
+        return if (ready.plan.initialEvaluation.checkpoints
+                .any { it.checkpointId == id }
+        ) {
+            copy(planning = ready.copy(selectedCheckpointId = id))
+        } else {
+            this
+        }
+    }
+
+    fun setStarted(started: Boolean): JourneyUiState {
+        val ready = planning as? PlanningState.Ready ?: return this
+        return copy(planning = ready.copy(started = started))
+    }
+}
 
 internal data class ValidationFeedback(
     val issue: InputIssue,
@@ -43,9 +59,13 @@ internal sealed interface PlanningState {
 
     data class Ready(
         val plan: JourneyPlan,
+        val selectedCheckpointId: Long? = null,
+        val started: Boolean = false,
     ) : PlanningState
 }
 
+// Keep the planner's UI event handlers on its lifecycle owner.
+@Suppress("TooManyFunctions")
 @HiltViewModel
 internal class JourneyViewModel
     @Inject
@@ -103,6 +123,14 @@ internal class JourneyViewModel
         }
 
         fun changeDeparture(departure: Instant?) = edit(state.value.draft.copy(departure = departure))
+
+        fun selectCheckpoint(id: Long) {
+            mutableState.value = state.value.selectCheckpoint(id)
+        }
+
+        fun setStarted(started: Boolean) {
+            mutableState.value = state.value.setStarted(started)
+        }
 
         fun now(): Instant = clock.instant()
 

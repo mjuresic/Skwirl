@@ -2,18 +2,16 @@ package com.mobile.skwirl.feature.journey
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,6 +59,8 @@ private fun JourneyScreenContent(
                 now = model::now,
                 usePreset = { model.usePreset(krkToZagreb) },
                 plan = model::plan,
+                selectCheckpoint = model::selectCheckpoint,
+                setStarted = model::setStarted,
             ),
         modifier = modifier,
     )
@@ -90,7 +90,11 @@ internal data class JourneyActions(
     val now: () -> Instant = { Instant.EPOCH },
     val usePreset: () -> Unit = {},
     val plan: () -> Unit = {},
+    val selectCheckpoint: (Long) -> Unit = {},
+    val setStarted: (Boolean) -> Unit = {},
 )
+
+internal const val JOURNEY_SUMMARY_KEY = "route-summary"
 
 private val SplitPaneWidth = 760.dp
 private val PlannerMaxWidth = 1040.dp
@@ -102,6 +106,7 @@ internal fun JourneyPlanner(
     modifier: Modifier = Modifier,
 ) {
     val spacing = SkwirlTheme.spacing
+    val ready = state.planning as? PlanningState.Ready
     Surface(
         modifier = modifier.fillMaxSize(),
         color = SkwirlTheme.colors.sheet,
@@ -112,30 +117,48 @@ internal fun JourneyPlanner(
             contentAlignment = Alignment.TopCenter,
         ) {
             val expanded = maxWidth >= SplitPaneWidth
-            Column(
-                modifier =
-                    Modifier
-                        .widthIn(max = PlannerMaxWidth)
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .padding(spacing.space4),
-                verticalArrangement = Arrangement.spacedBy(spacing.space6),
+            LazyColumn(
+                modifier = Modifier.widthIn(max = PlannerMaxWidth).fillMaxWidth(),
+                contentPadding = PaddingValues(spacing.space4),
+                verticalArrangement = Arrangement.spacedBy(spacing.space4),
             ) {
-                Text(
-                    text = stringResource(R.string.journey_title),
-                    modifier = Modifier.semantics { heading() },
-                    style = SkwirlTheme.typography.headlineMedium,
-                )
-                if (expanded) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.space8)) {
-                        JourneyForm(state, actions, modifier = Modifier.weight(1f))
-                        RouteStatus(state.planning, modifier = Modifier.weight(1f), showIdle = true)
+                item {
+                    Text(
+                        text = stringResource(R.string.journey_title),
+                        modifier = Modifier.semantics { heading() },
+                        style = SkwirlTheme.typography.headlineMedium,
+                    )
+                }
+                if (!expanded && ready?.started != true) {
+                    item(key = "route-setup") { JourneyForm(state, actions) }
+                }
+                item(key = JOURNEY_SUMMARY_KEY) {
+                    if (expanded && ready?.started != true) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(spacing.space8)) {
+                            JourneyForm(state, actions, modifier = Modifier.weight(1f))
+                            PlannerRouteResult(state, actions, modifier = Modifier.weight(1f), showIdle = true)
+                        }
+                    } else {
+                        PlannerRouteResult(state, actions)
                     }
-                } else {
-                    JourneyForm(state, actions)
-                    RouteStatus(state.planning)
+                }
+                if (ready != null) {
+                    checkpointTimeline(ready, state.draft, actions.selectCheckpoint)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PlannerRouteResult(
+    state: JourneyUiState,
+    actions: JourneyActions,
+    modifier: Modifier = Modifier,
+    showIdle: Boolean = false,
+) {
+    when (val planning = state.planning) {
+        is PlanningState.Ready -> RouteSummary(planning, actions.setStarted, modifier)
+        else -> RouteStatus(planning, modifier, showIdle)
     }
 }
