@@ -15,6 +15,7 @@ import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.place.PlaceSearchRepository
 import com.mobile.skwirl.core.domain.result.DomainResult
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -68,6 +69,7 @@ internal sealed interface PlanningState {
         val departure: JourneyDepartureSelection = JourneyDepartureSelection(plan.initialEvaluation),
         val refreshing: Boolean = false,
         val refreshError: JourneyPlanError? = null,
+        val smartDeparture: SmartDeparture = SmartDeparture(),
     ) : PlanningState {
         val evaluation: JourneyEvaluation get() = departure.evaluation
         val isDeparturePending: Boolean get() = departure.slot != departure.evaluatedSlot
@@ -85,7 +87,7 @@ internal class JourneyViewModel(
     private val routeRepository: RouteRepository,
     private val clock: Clock,
     private val evaluationDispatcher: CoroutineDispatcher,
-    val mapTiming: JourneyMapTiming = JourneyMapTiming { awaitDraw -> awaitDraw() },
+    private val mapTiming: JourneyMapTiming = JourneyMapTiming { awaitDraw -> awaitDraw() },
 ) : ViewModel() {
     @Inject
     constructor(
@@ -104,6 +106,9 @@ internal class JourneyViewModel(
     private var validationAttempt = 0
     private var request: Job? = null
     private var departureRequest: Job? = null
+    private var rankingRequest: Job? = null
+    private var mapTrace: Job? = null
+    private var mapDrawn: CompletableDeferred<Unit>? = null
 
     fun choosePlace(place: Place) {
         val slot = search.selection(place) ?: return
@@ -189,6 +194,7 @@ internal class JourneyViewModel(
                                 is DomainResult.Failure -> PlanningState.Failed(result.error)
                             }
                         mutableState.value = JourneyUiState(draft, status)
+                        if (status is PlanningState.Ready) onPlanReady(status.plan)
                     }
             }
         }
@@ -270,8 +276,11 @@ internal class JourneyViewModel(
                         savedState[JourneySavedState.KEY] = JourneySavedState.encode(draft)
                         val initial = result.value.initialEvaluation
                         val selection = JourneyDepartureSelection(initial, announcement = initial)
-                        val updated = JourneyUiState(draft, PlanningState.Ready(result.value, departure = selection))
+                        val smart = SmartDeparture(deadline = current.smartDeparture.deadline)
+                        val updated =
+                            JourneyUiState(draft, PlanningState.Ready(result.value, departure = selection, smartDeparture = smart))
                         mutableState.value = current.selectedCheckpointId?.let(updated::selectCheckpoint) ?: updated
+                        onPlanReady(result.value)
                     }
 
                     is DomainResult.Failure -> {
@@ -279,6 +288,41 @@ internal class JourneyViewModel(
                     }
                 }
             }
+    }
+
+    /** Sets or clears the arrival deadline that filters Smart Departure options. It survives a refresh. */
+    fun setArrivalDeadline(deadline: Instant?) {
+        val ready = (state.value.planning as? PlanningState.Ready)?.takeIf { it.canAdjustDeparture } ?: return
+        updateReady(ready.copy(smartDeparture = ready.smartDeparture.copy(deadline = deadline)))
+    }
+
+    /** Called on every draw of the route renderer; only the first draw per plan ends the `map_ready` measurement. */
+    fun onMapDrawn() {
+        mapDrawn?.complete(Unit)
+    }
+
+    private fun onPlanReady(plan: JourneyPlan) {
+        rankingRequest?.cancel()
+        mapTrace?.cancel()
+        val drawn = CompletableDeferred<Unit>()
+        mapDrawn = drawn
+        mapTrace = viewModelScope.launch { mapTiming.measure { drawn.await() } }
+        rankingRequest =
+            viewModelScope.launch {
+                val evaluatedAt = clock.instant()
+                val ranked = withContext(evaluationDispatcher) { rankPlanDepartures(plan, evaluatedAt) }
+                val current = state.value.planning as? PlanningState.Ready ?: return@launch
+                if (current.plan !== plan) return@launch
+                updateReady(current.copy(smartDeparture = current.smartDeparture.copy(ranked = ranked)))
+            }
+    }
+
+    private fun cancelPlanWork() {
+        request?.cancel()
+        departureRequest?.cancel()
+        rankingRequest?.cancel()
+        mapTrace?.cancel()
+        mapDrawn = null
     }
 
     private fun updateReady(ready: PlanningState.Ready) {
@@ -289,8 +333,7 @@ internal class JourneyViewModel(
         draft: JourneyDraft,
         planning: PlanningState = PlanningState.Idle,
     ) {
-        request?.cancel()
-        departureRequest?.cancel()
+        cancelPlanWork()
         savedState[JourneySavedState.KEY] = JourneySavedState.encode(draft)
         mutableState.value = JourneyUiState(draft, planning)
     }

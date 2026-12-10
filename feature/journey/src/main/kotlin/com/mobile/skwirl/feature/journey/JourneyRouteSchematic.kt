@@ -57,8 +57,8 @@ internal fun JourneyRouteSchematic(
             val inset = 10.dp.toPx().coerceAtMost(center.x)
             val usableWidth = size.width - 2 * inset
 
-            val hazardY = size.height / 4
-            val markerY = size.height * 3 / 4
+            val hazardY = size.height * HAZARD_LANE_FRACTION
+            val markerY = size.height * MARKER_LANE_FRACTION
 
             fun point(
                 fraction: Float,
@@ -120,3 +120,7 @@ private fun DrawScope.drawSchematicStroke(
     val effect = if (stroke.dash > 0.dp) PathEffect.dashPathEffect(floatArrayOf(stroke.dash.toPx(), stroke.gap.toPx())) else null
     drawLine(stroke.color, start, end, strokeWidth = 5.dp.toPx(), pathEffect = effect)
 }
+
+/** The hazard band and checkpoint markers use separate lanes so dense markers never cover a hazard segment. */
+private const val HAZARD_LANE_FRACTION = 0.25f
+private const val MARKER_LANE_FRACTION = 0.75f

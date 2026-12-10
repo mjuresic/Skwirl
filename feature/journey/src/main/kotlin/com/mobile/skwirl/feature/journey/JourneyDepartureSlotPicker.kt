@@ -30,9 +30,9 @@ internal fun DepartureSlotPicker(
     anchor: ZonedDateTime,
     today: LocalDate,
     selectedSlot: Int,
-    format: JourneyRouteFormat,
     select: (Int) -> Unit,
     dismiss: () -> Unit,
+    format: JourneyRouteFormat = rememberRouteFormat(),
 ) {
     AlertDialog(
         onDismissRequest = dismiss,

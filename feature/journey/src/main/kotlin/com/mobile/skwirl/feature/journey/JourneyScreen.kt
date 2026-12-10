@@ -17,7 +17,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -63,12 +62,13 @@ private fun JourneyScreenContent(
                 plan = model::plan,
                 selectCheckpoint = model::selectCheckpoint,
                 setStarted = model::setStarted,
-                mapTiming = model.mapTiming,
+                mapDraw = model::onMapDrawn,
                 departureControls =
                     DepartureControlActions(
                         select = model::selectDepartureSlot,
                         finish = model::finishDepartureSelection,
                         refresh = model::refreshDepartureAnchor,
+                        deadline = model::setArrivalDeadline,
                     ),
             ),
         modifier = modifier,
@@ -102,7 +102,7 @@ internal data class JourneyActions(
     val selectCheckpoint: (Long) -> Unit = {},
     val setStarted: (Boolean) -> Unit = {},
     val departureControls: DepartureControlActions = DepartureControlActions(),
-    val mapTiming: JourneyMapTiming? = null,
+    val mapDraw: (() -> Unit)? = null,
 )
 
 internal const val JOURNEY_SUMMARY_KEY = "route-summary"
@@ -118,8 +118,6 @@ internal fun JourneyPlanner(
 ) {
     val spacing = SkwirlTheme.spacing
     val ready = state.planning as? PlanningState.Ready
-    val smartDeparture = rememberSmartDeparture(ready?.plan, actions.now)
-    val mapDraw = remember(ready?.plan, actions.mapTiming) { actions.mapTiming?.let(::JourneyMapDraw) }
     Surface(
         modifier = modifier.fillMaxSize(),
         color = SkwirlTheme.colors.sheet,
@@ -149,13 +147,13 @@ internal fun JourneyPlanner(
                     if (expanded && ready?.started != true) {
                         Row(horizontalArrangement = Arrangement.spacedBy(spacing.space8)) {
                             JourneyForm(state, actions, modifier = Modifier.weight(1f))
-                            PlannerRouteResult(state, actions, mapDraw, modifier = Modifier.weight(1f), showIdle = true)
+                            PlannerRouteResult(state, actions, modifier = Modifier.weight(1f), showIdle = true)
                         }
                     } else {
-                        PlannerRouteResult(state, actions, mapDraw)
+                        PlannerRouteResult(state, actions)
                     }
                 }
-                if (ready != null) journeyResults(ready, state.draft, actions, smartDeparture)
+                if (ready != null) journeyResults(ready, state.draft, actions)
             }
         }
     }
@@ -165,16 +163,13 @@ private fun LazyListScope.journeyResults(
     ready: PlanningState.Ready,
     draft: JourneyDraft,
     actions: JourneyActions,
-    smartDeparture: SmartDepartureState?,
 ) {
     if (!ready.started) {
         item(key = "departure-controls") {
             JourneyDepartureControls(ready, actions.departureControls, actions.now())
         }
-        if (smartDeparture != null) {
-            item(key = "smart-departure") {
-                SmartDepartureCard(ready, smartDeparture, actions.departureControls)
-            }
+        item(key = "smart-departure") {
+            SmartDepartureCard(ready, actions.departureControls)
         }
     }
     item(key = "timeline-heading") {
@@ -191,12 +186,11 @@ private fun LazyListScope.journeyResults(
 private fun PlannerRouteResult(
     state: JourneyUiState,
     actions: JourneyActions,
-    mapDraw: JourneyMapDraw?,
     modifier: Modifier = Modifier,
     showIdle: Boolean = false,
 ) {
     when (val planning = state.planning) {
-        is PlanningState.Ready -> RouteSummary(planning, actions.setStarted, modifier, mapDraw)
+        is PlanningState.Ready -> RouteSummary(planning, actions.setStarted, modifier, actions.mapDraw)
         else -> RouteStatus(planning, modifier, showIdle)
     }
 }

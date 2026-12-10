@@ -29,7 +29,7 @@ internal fun RouteSummary(
     planning: PlanningState.Ready,
     setStarted: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    mapDraw: JourneyMapDraw? = null,
+    onMapDraw: (() -> Unit)? = null,
 ) {
     val plan = planning.plan
     val route = plan.providedRoute.route
@@ -72,7 +72,7 @@ internal fun RouteSummary(
                 style = SkwirlTheme.typography.bodyMedium,
             )
             RouteForecastSummary(forecast, evaluation.evaluatedAt, format)
-            JourneyRouteSchematic(schematic, planning.selectedCheckpointId, journeyMapDrawModifier(mapDraw))
+            JourneyRouteSchematic(schematic, planning.selectedCheckpointId, Modifier.journeyMapDraw(onMapDraw))
             JourneyStartButton(planning, setStarted)
         }
     }

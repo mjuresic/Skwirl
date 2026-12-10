@@ -13,6 +13,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,6 +38,7 @@ internal data class DepartureControlActions(
     val select: (slot: Int, commit: Boolean) -> Unit = { _, _ -> },
     val finish: () -> Unit = {},
     val refresh: () -> Unit = {},
+    val deadline: (Instant?) -> Unit = {},
 )
 
 @Composable
@@ -89,7 +91,6 @@ internal fun JourneyDepartureControls(
             anchor = anchor,
             today = localNow.toLocalDate(),
             selectedSlot = selection.slot,
-            format = format,
             select = { slot ->
                 pickerOpen = false
                 actions.select(slot, true)
@@ -111,7 +112,8 @@ private fun DepartureSlider(
     val later = stringResource(R.string.journey_departure_later)
     val range = departureSlotIndices.first.toFloat()..departureSlotIndices.last.toFloat()
     val slider = remember { SliderState(slot.toFloat(), departureSlotIndices.count() - 2, range) }
-    slider.value = slot.toFloat()
+    // Follow the committed slot (picker, buttons, refresh, failed replay) without writing state during composition.
+    LaunchedEffect(slider, slot) { slider.value = slot.toFloat() }
     Slider(
         state = slider,
         onValueChange = { actions.select(it.roundToInt(), false) },

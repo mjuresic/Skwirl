@@ -10,11 +10,9 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -30,47 +28,36 @@ import com.mobile.skwirl.core.domain.journey.departureSlotIndices
 import com.mobile.skwirl.core.domain.journey.evaluateDepartureSlot
 import com.mobile.skwirl.core.domain.journey.rankDepartureSlots
 import com.mobile.skwirl.core.domain.journey.recommendDeparture
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-internal class SmartDepartureState {
-    var ranked by mutableStateOf<List<RankedDeparture>?>(null)
-    var deadline by mutableStateOf<Instant?>(null)
-}
+/** Smart Departure state for one plan: ranked slots (null while ranking runs) and the optional arrival deadline. */
+internal data class SmartDeparture(
+    val ranked: List<RankedDeparture>? = null,
+    val deadline: Instant? = null,
+)
 
-@Composable
-internal fun rememberSmartDeparture(
-    plan: JourneyPlan?,
-    now: () -> Instant,
-): SmartDepartureState? {
-    val state = remember(plan) { SmartDepartureState() }
-    val currentNow by rememberUpdatedState(now)
-    LaunchedEffect(plan) {
-        if (plan == null) return@LaunchedEffect
-        val evaluatedAt = currentNow()
-        state.ranked =
-            withContext(Dispatchers.Default) {
-                val slots =
-                    departureSlotIndices.map { slot ->
-                        ensureActive()
-                        plan.evaluateDepartureSlot(slot, evaluatedAt)
-                    }
-                rankDepartureSlots(slots)
-            }
-    }
-    return state.takeIf { plan != null }
+/** Replays every departure slot offline and ranks them. Yields between slots so a slider replay is not queued behind it. */
+internal suspend fun rankPlanDepartures(
+    plan: JourneyPlan,
+    evaluatedAt: Instant,
+): List<RankedDeparture> {
+    val slots =
+        departureSlotIndices.map { slot ->
+            yield()
+            plan.evaluateDepartureSlot(slot, evaluatedAt)
+        }
+    return rankDepartureSlots(slots)
 }
 
 @Composable
 internal fun SmartDepartureCard(
     ready: PlanningState.Ready,
-    state: SmartDepartureState,
     actions: DepartureControlActions,
 ) {
+    val state = ready.smartDeparture
     val zone = ready.plan.inputs.displayZone
     val format = rememberRouteFormat()
     val spacing = SkwirlTheme.spacing
@@ -93,7 +80,7 @@ internal fun SmartDepartureCard(
                     ready.plan.initialEvaluation.checkpoints
                         .last()
                         .assessed.checkpoint.localArrival
-                DeadlineControls(state, defaultDeadline, format, ready.canAdjustDeparture)
+                DeadlineControls(state.deadline, defaultDeadline, format, ready.canAdjustDeparture, actions.deadline)
                 when (val recommendation = recommendDeparture(ranked, state.deadline)) {
                     DepartureRecommendation.Unavailable -> SmartDepartureStatus(R.string.journey_smart_unavailable)
                     DepartureRecommendation.InsufficientForecast -> SmartDepartureStatus(R.string.journey_smart_unknown)
@@ -107,14 +94,15 @@ internal fun SmartDepartureCard(
 
 @Composable
 private fun DeadlineControls(
-    state: SmartDepartureState,
+    current: Instant?,
     defaultDeadline: ZonedDateTime,
     format: JourneyRouteFormat,
     enabled: Boolean,
+    setDeadline: (Instant?) -> Unit,
 ) {
-    var picker by remember(state, enabled) { mutableStateOf<ZonedDateTime?>(null) }
-    var invalidTime by remember(state) { mutableStateOf(false) }
-    val deadline = state.deadline?.atZone(defaultDeadline.zone)
+    var picker by remember(enabled) { mutableStateOf<ZonedDateTime?>(null) }
+    var invalidTime by remember { mutableStateOf(false) }
+    val deadline = current?.atZone(defaultDeadline.zone)
     Column(verticalArrangement = Arrangement.spacedBy(SkwirlTheme.spacing.space2)) {
         if (deadline != null) Text(stringResource(R.string.journey_smart_deadline_value, format.localTime(deadline)))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(SkwirlTheme.spacing.space2)) {
@@ -131,7 +119,7 @@ private fun DeadlineControls(
             if (deadline != null) {
                 TextButton(
                     onClick = {
-                        state.deadline = null
+                        setDeadline(null)
                         invalidTime = false
                     },
                     enabled = enabled,
@@ -147,7 +135,7 @@ private fun DeadlineControls(
                 initial = it,
                 onSelect = { instant ->
                     invalidTime = instant == null
-                    if (instant != null) state.deadline = instant
+                    if (instant != null) setDeadline(instant)
                     picker = null
                 },
                 onDismiss = { picker = null },

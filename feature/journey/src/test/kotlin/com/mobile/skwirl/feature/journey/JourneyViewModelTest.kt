@@ -24,6 +24,7 @@ import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.place.PlaceSearchRepository
 import com.mobile.skwirl.core.domain.result.DomainResult
 import com.mobile.skwirl.core.domain.weather.WeatherSource
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -238,6 +239,130 @@ class JourneyViewModelTest {
         }
 
     @Test
+    fun smartDepartureRanksInTheViewModelAndKeepsTheDeadlineAcrossRefresh() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            Dispatchers.setMain(dispatcher)
+            val host = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+            try {
+                val clock = MutableJourneyClock(testDeparture)
+                val model = viewModel(host.get(), fixturePlanner(dispatcher), clock, dispatcher)
+                model.usePreset(::preset)
+                model.plan()
+                advanceUntilIdle()
+                val ranked = requireNotNull(model.ready().smartDeparture.ranked)
+                assertEquals(49, ranked.size)
+                assertEquals((0..48).toSet(), ranked.map { it.slot }.toSet())
+
+                val deadline = testDeparture.plus(Duration.ofHours(3))
+                model.setArrivalDeadline(deadline)
+                assertEquals(deadline, model.ready().smartDeparture.deadline)
+
+                clock.time = testDeparture.plus(Duration.ofHours(1))
+                model.refreshDepartureAnchor()
+                advanceUntilIdle()
+                val refreshed = model.ready().smartDeparture
+                assertEquals(deadline, refreshed.deadline)
+                assertEquals(clock.time, requireNotNull(refreshed.ranked).minOf { it.departure })
+
+                model.setArrivalDeadline(null)
+                assertNull(model.ready().smartDeparture.deadline)
+                model.setStarted(true)
+                model.setArrivalDeadline(deadline)
+                assertNull(model.ready().smartDeparture.deadline)
+            } finally {
+                host.pause().stop().destroy()
+                Dispatchers.resetMain()
+            }
+        }
+
+    @Test
+    fun mapReadySpansFromPublishedPlanToFirstDrawAndCancelsWhenReplaced() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            Dispatchers.setMain(dispatcher)
+            val host = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+            try {
+                val outcomes = mutableListOf<String>()
+                val timing =
+                    JourneyMapTiming { awaitDraw ->
+                        try {
+                            awaitDraw()
+                            outcomes += "drawn"
+                        } catch (cancelled: CancellationException) {
+                            outcomes += "cancelled"
+                            throw cancelled
+                        }
+                    }
+                val model = viewModel(host.get(), fixturePlanner(dispatcher), dispatcher = dispatcher, mapTiming = timing)
+                model.onMapDrawn()
+                model.usePreset(::preset)
+                model.plan()
+                advanceUntilIdle()
+                assertEquals(emptyList<String>(), outcomes)
+
+                model.onMapDrawn()
+                model.onMapDrawn()
+                advanceUntilIdle()
+                assertEquals(listOf("drawn"), outcomes)
+
+                model.selectDepartureSlot(3, commit = true)
+                advanceUntilIdle()
+                model.onMapDrawn()
+                advanceUntilIdle()
+                assertEquals(listOf("drawn"), outcomes)
+
+                model.plan()
+                advanceUntilIdle()
+                model.changeDeparture(testDeparture.plusSeconds(60))
+                advanceUntilIdle()
+                assertEquals(listOf("drawn", "cancelled"), outcomes)
+            } finally {
+                host.pause().stop().destroy()
+                Dispatchers.resetMain()
+            }
+        }
+
+    @Test
+    fun failedRefreshKeepsThePlanAndReportsTheError() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            Dispatchers.setMain(dispatcher)
+            val host = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+            try {
+                val error = JourneyPlanError.Routing(RouteProviderError.RoutingUnavailable)
+                var fail = false
+                val planner = fixturePlanner(dispatcher)
+                val repository =
+                    RouteRepository { inputs -> if (fail) DomainResult.Failure(error) else planner.plan(inputs) }
+                val model = viewModel(host.get(), repository, MutableJourneyClock(testDeparture), dispatcher)
+                model.usePreset(::preset)
+                model.plan()
+                advanceUntilIdle()
+                model.selectDepartureSlot(4, commit = true)
+                advanceUntilIdle()
+                val before = model.ready()
+
+                fail = true
+                model.refreshDepartureAnchor()
+                assertTrue(model.ready().refreshing)
+                assertFalse(model.ready().canStart)
+                advanceUntilIdle()
+
+                val after = model.ready()
+                assertSame(before.plan, after.plan)
+                assertEquals(4, after.departure.slot)
+                assertEquals(before.evaluation, after.evaluation)
+                assertFalse(after.refreshing)
+                assertEquals(error, after.refreshError)
+                assertTrue(after.canStart)
+            } finally {
+                host.pause().stop().destroy()
+                Dispatchers.resetMain()
+            }
+        }
+
+    @Test
     fun slotOutsideTheDisplayZoneRangeHasNoLocalTime() {
         val latestSaved = LocalDateTime.MAX.toInstant(ZoneOffset.MAX).atZone(ZoneOffset.UTC)
         assertEquals(latestSaved.plusHours(18), departureSlotLocalTime(latestSaved, 36))
@@ -298,10 +423,11 @@ class JourneyViewModelTest {
         repository: RouteRepository,
         clock: Clock = TestClock,
         dispatcher: CoroutineDispatcher = Dispatchers.Default,
+        mapTiming: JourneyMapTiming = JourneyMapTiming { awaitDraw -> awaitDraw() },
     ): JourneyViewModel {
         val factory =
             viewModelFactory {
-                initializer { JourneyViewModel(createSavedStateHandle(), TestPlaceSearch, repository, clock, dispatcher) }
+                initializer { JourneyViewModel(createSavedStateHandle(), TestPlaceSearch, repository, clock, dispatcher, mapTiming) }
             }
         return ViewModelProvider(activity, factory)[JourneyViewModel::class.java]
     }

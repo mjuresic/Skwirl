@@ -3,6 +3,9 @@ package com.mobile.skwirl.feature.journey
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -31,21 +34,21 @@ class SmartDepartureAccessibilityTest {
 
     @Test
     fun applyCommitsTheRankedSlotAndDeadlineStatusIsAnnounced() {
-        val ready = PlanningState.Ready(runBlocking { timelineSamplePlan() })
-        val departure = departureSlotTime(ready.plan.inputs.departure, 2)
+        val plan = runBlocking { timelineSamplePlan() }
+        val departure = departureSlotTime(plan.inputs.departure, 2)
         val arrival = departure.plusSeconds(3_600)
-        val state =
-            SmartDepartureState().apply {
-                ranked =
-                    listOf(
-                        RankedDeparture(2, departure, arrival, 3, 3, Severity.LOW, Duration.ZERO, 0.0, emptyList()),
-                    )
-            }
+        val ranked = listOf(RankedDeparture(2, departure, arrival, 3, 3, Severity.LOW, Duration.ZERO, 0.0, emptyList()))
+        var ready by mutableStateOf(PlanningState.Ready(plan, smartDeparture = SmartDeparture(ranked)))
         var selection: Pair<Int, Boolean>? = null
+        val actions =
+            DepartureControlActions(
+                select = { slot, commit -> selection = slot to commit },
+                deadline = { ready = ready.copy(smartDeparture = ready.smartDeparture.copy(deadline = it)) },
+            )
         rule.setContent {
             SkwirlTheme(reduceMotion = true) {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    SmartDepartureCard(ready, state, DepartureControlActions(select = { slot, commit -> selection = slot to commit }))
+                    SmartDepartureCard(ready, actions)
                 }
             }
         }
@@ -57,7 +60,7 @@ class SmartDepartureAccessibilityTest {
         rule.onNode(hasText(applyPrefix, substring = true)).performScrollTo().performClick()
         rule.runOnIdle {
             assertEquals(2 to true, selection)
-            state.deadline = arrival.minusNanos(1)
+            actions.deadline(arrival.minusNanos(1))
         }
         val noFeasible = context.getString(R.string.journey_smart_no_feasible)
         rule.onNodeWithText(noFeasible).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))

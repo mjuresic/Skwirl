@@ -1,32 +1,23 @@
 package com.mobile.skwirl.feature.journey
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import kotlinx.coroutines.CompletableDeferred
 
-/** Times the visible route renderer until its first draw, or until it leaves composition. */
+/**
+ * Times a ready route plan until its renderer first draws. The view model starts the measurement when the plan is
+ * published, so the span covers composition, layout and the first draw; it ends cancelled if the plan is replaced first.
+ */
 fun interface JourneyMapTiming {
     suspend fun measure(awaitDraw: suspend () -> Unit)
 }
 
-internal class JourneyMapDraw(
-    val timing: JourneyMapTiming,
-) {
-    val firstDraw = CompletableDeferred<Unit>()
-}
-
-@Composable
-internal fun journeyMapDrawModifier(mapDraw: JourneyMapDraw?): Modifier {
-    if (mapDraw == null) return Modifier
-    LaunchedEffect(mapDraw) {
-        if (!mapDraw.firstDraw.isCompleted) {
-            mapDraw.timing.measure { mapDraw.firstDraw.await() }
+/** Reports every draw of the route renderer; the receiver ignores all but the first per plan. */
+internal fun Modifier.journeyMapDraw(onDraw: (() -> Unit)?): Modifier =
+    if (onDraw == null) {
+        this
+    } else {
+        this.drawWithContent {
+            drawContent()
+            onDraw()
         }
     }
-    return Modifier.drawWithContent {
-        drawContent()
-        if (!mapDraw.firstDraw.isCompleted) mapDraw.firstDraw.complete(Unit)
-    }
-}

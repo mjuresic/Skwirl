@@ -20,6 +20,18 @@ naming:
 
 # Spotless/ktlint owns formatting (no detekt-formatting plugin); disable the overlapping built-in rules.
 style:
+  MagicNumber:
+    # Detekt's default test excludes plus build-type unit tests (src/testDebug), which read debug-only fixtures.
+    excludes:
+      - '**/test/**'
+      - '**/testDebug/**'
+      - '**/androidTest/**'
+      - '**/commonTest/**'
+      - '**/jvmTest/**'
+      - '**/androidUnitTest/**'
+      - '**/androidInstrumentedTest/**'
+      - '**/jsTest/**'
+      - '**/iosTest/**'
   MaxLineLength:
     active: false
   ModifierOrder:
