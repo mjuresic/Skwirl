@@ -12,11 +12,26 @@ Live Trip Guard and deterministic trip replay are deferred. See the [product con
 | Current location | Implemented as an optional action with an approximate-location path |
 | Current, hourly and daily forecast | Implemented, with a list alternative to the hourly chart |
 | Offline cache and loading, error and empty states | Implemented, with cache age and refresh on reconnect |
-| Original adaptive Weather design | Implemented, with reduced-motion support. Mascot and launcher/splash evidence remain open |
+| Original adaptive Weather design | Implemented with the owner-supplied mascot, splash scene and reduced-motion support. Foldable and tablet captures are open |
 | Accessibility | Automated checks recorded. Human assistive-technology and API 33 checks are open |
 | Tests and automated quality gates | Local gate passed. Device coverage has gaps listed in [Testing](docs/TESTING.md) |
 | Observability | No-op build verified. Live Firebase verification is pending |
 | README and CI | Setup documented and workflow present. Fresh-clone build and hosted CI execution are open |
+
+## Screenshots
+
+Captured from the debug build on an API 37 emulator (Pixel 7 Pro) on 10 December 2026.
+The forecast is live Open-Meteo data for Split, chosen through search.
+
+| Welcome | Search | Forecast | Dark theme | Croatian |
+|---|---|---|---|---|
+| ![First-run welcome with the squirrel waving in a meadow](docs/media/welcome-light.png) | ![Place search results for Split](docs/media/search-light.png) | ![Forecast dashboard for Split with the mascot under a cloud](docs/media/dash-light.png) | ![The same forecast in the dark theme](docs/media/dash-dark.png) | ![The forecast with the app language set to Croatian](docs/media/dash-hr.png) |
+
+| Launch: splash, SKWIRL intro, welcome | Tap the mascot |
+|---|---|
+| ![Animated capture: after the squirrel splash scene, the squirrel hops across the sky, its paw prints become the SKWIRL wordmark, and the intro fades into the welcome screen](docs/media/splash-welcome.gif) | ![Animated capture: tapping the mascot changes its remark](docs/media/chatter.gif) |
+
+A short [demo script](docs/DEMO.md) walks through the Weather flow.
 
 ## Build and run
 
@@ -83,8 +98,12 @@ while keeping saved places. In configured Firebase builds, telemetry is off by d
   The fresh-clone check is pending lead validation. Hosted CI has no recorded run because the project has no remote (B-6).
 - API 37 emulator results are recorded. API 33 has not been run (B-7). Human TalkBack and Switch Access
   passes remain pending alongside the other device checks in [Accessibility](docs/ACCESSIBILITY.md).
-- The mascot is provisional pending owner review (B-2). The evidence log records API 37 Weather walkthroughs.
-  A reviewer screenshot or video from the running app is still pending. The checked-in Roborazzi goldens are test renders.
+- The mascot artwork is owner-supplied (V-001). The [screenshots](#screenshots) come from the running app on an API 37
+  emulator; the checked-in Roborazzi goldens are test renders. Foldable, tablet and physical-device captures are pending.
+- **Use my location** with *Approximate* times out on the stock emulator, which has no network location provider.
+  Precise, denied, permanently denied and location-off paths behave as designed there. Devices with network location
+  are expected to resolve approximate fixes; this is not yet verified on a physical device. A last-known-location
+  fallback is a candidate follow-up.
 - Performance evidence is in Q-001, pending integration with Q-002. Measurements recorded so far are emulator-only.
   See [Testing](docs/TESTING.md) for commands and [Progress](docs/PROGRESS.md) for the branch checkpoint.
 
