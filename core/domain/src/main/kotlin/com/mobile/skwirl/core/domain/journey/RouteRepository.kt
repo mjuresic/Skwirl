@@ -56,7 +56,13 @@ class PlanningRouteRepository(
             return DomainResult.Failure(JourneyPlanError.Routing(RouteProviderError.InvalidResponse))
         }
         val route =
-            ProvidedRoute(provided.route, Collections.unmodifiableList(provided.snappedWaypoints.toList()), provided.source, provided.roads)
+            ProvidedRoute(
+                provided.route,
+                Collections.unmodifiableList(provided.snappedWaypoints.toList()),
+                provided.source,
+                provided.roads,
+                provided.incidents,
+            )
         val stops = inputs.stops.mapIndexed { index, stop -> index to stop.dwell }.toMap()
         val sampled = sampler.sample(route.route, inputs.displayZone, stops, inputs.departure)
         return when (sampled) {

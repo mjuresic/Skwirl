@@ -1,5 +1,7 @@
 package com.mobile.skwirl.core.data.journey
 
+import com.mobile.skwirl.core.domain.journey.RoadIncident
+import com.mobile.skwirl.core.domain.journey.RoadIncidentKind
 import com.mobile.skwirl.core.domain.journey.RouteProviderError
 import com.mobile.skwirl.core.domain.journey.RouteSource
 import com.mobile.skwirl.core.domain.place.Coordinates
@@ -45,7 +47,7 @@ class MapboxDirectionsTest {
             val request = requireNotNull(server.takeRequest(1, TimeUnit.SECONDS))
 
             assertEquals("GET", request.method)
-            assertEquals("/directions/v5/mapbox/driving/14.5753,45.0256;15.5553,45.4929;15.9819,45.815", request.url.encodedPath)
+            assertEquals("/directions/v5/mapbox/driving-traffic/14.5753,45.0256;15.5553,45.4929;15.9819,45.815", request.url.encodedPath)
             assertEquals("geojson", request.url.queryParameter("geometries"))
             assertEquals("full", request.url.queryParameter("overview"))
             assertEquals("distance,duration", request.url.queryParameter("annotations"))
@@ -59,6 +61,27 @@ class MapboxDirectionsTest {
             assertEquals(40_000.0, result.route.vertices[1].distanceMeters, 0.0)
             assertEquals(2_500.0, result.route.vertices[1].driveSeconds, 0.0)
             assertFalse(result.route.degradedEta)
+            // Live traffic answered and reported nothing: empty, not unknown.
+            assertEquals(emptyList<RoadIncident>(), result.incidents)
+        }
+
+    @Test
+    fun `live incidents are placed on the route by their leg vertices in route order`() =
+        runBlocking {
+            enqueue(200, fixture("krk-karlovac-zagreb-incidents"))
+
+            val incidents = requireNotNull(provider().route(points).getOrNull()).incidents
+
+            assertEquals(
+                listOf(
+                    // "closed" wins over the type; a blank description is no description.
+                    RoadIncident(RoadIncidentKind.CLOSED, 0.0, 40_000.0, null),
+                    RoadIncident(RoadIncidentKind.WORKS, 40_000.0, 150_000.0, "Roadworks"),
+                    // The second leg starts at 150 km; an index past the leg end stops at the leg end.
+                    RoadIncident(RoadIncidentKind.RESTRICTED, 180_000.0, 204_000.0, "Right lane closed"),
+                ),
+                incidents,
+            )
         }
 
     @Test

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="journey_road_status">Stanje na cesti</string>
+    <plurals name="journey_road_more">
+        <item quantity="one">+ još %d</item>
+        <item quantity="few">+ još %d</item>
+        <item quantity="other">+ još %d</item>
+    </plurals>
+    <string name="journey_road_no_live">Nema prometnih podataka uživo: zatvaranja nisu poznata</string>
+    <string name="journey_road_live_clear">Nema prijavljenih zatvaranja ni radova (Mapbox promet)</string>
+    <string name="journey_road_structures_pending">Provjeravam mostove i tunele…</string>
+    <string name="journey_road_structures_unavailable">Mostove i tunele nije bilo moguće provjeriti</string>
+    <string name="journey_road_structures_checked">Uz prognozu provjereno: %1$s i %2$s</string>
+    <plurals name="journey_road_bridges">
+        <item quantity="one">%d dugi most</item>
+        <item quantity="few">%d duga mosta</item>
+        <item quantity="other">%d dugih mostova</item>
+    </plurals>
+    <plurals name="journey_road_tunnels">
+        <item quantity="one">%d tunel</item>
+        <item quantity="few">%d tunela</item>
+        <item quantity="other">%d tunela</item>
+    </plurals>
+    <string name="journey_road_attribution">Mostovi i tuneli © suradnici OpenStreetMapa, putem Valhalle (FOSSGIS)</string>
+    <string name="journey_road_fix_the_map">Ispravi kartu</string>
+    <string name="journey_road_where">%1$s, %2$s</string>
+    <string name="journey_road_closed">Cesta zatvorena</string>
+    <string name="journey_road_restricted">Ograničenje prometnih traka</string>
+    <string name="journey_road_works">Radovi na cesti</string>
+    <string name="journey_road_incident">Prometni događaj</string>
+    <string name="journey_road_bridge_at">Most na %1$s</string>
+    <string name="journey_road_bridge_gusts">%1$s · jaki udari vjetra, moguće zatvaranje</string>
+    <string name="journey_road_bridge_icy">%1$s · moguća poledica, mostovi se prvi zalede</string>
+</resources>

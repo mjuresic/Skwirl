@@ -12,6 +12,7 @@ import mockwebserver3.SocketEffect
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -54,6 +55,7 @@ class OsrmRoutingTest {
             assertEquals(null, request.url.queryParameter("access_token"))
             assertEquals(ROUTING_USER_AGENT, request.headers["User-Agent"])
             assertEquals(RouteSource.OSRM, result.source)
+            assertNull("OSRM has no live traffic: unknown, never \"no incidents\"", result.incidents)
             assertEquals(listOf(2, 4), result.route.legEndIndices)
             assertEquals(204_000.0, result.route.totalMeters, 0.0)
         }

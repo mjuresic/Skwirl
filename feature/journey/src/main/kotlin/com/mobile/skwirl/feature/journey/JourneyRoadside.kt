@@ -18,6 +18,9 @@ internal class RoadsideNames(
 
     fun town(step: JourneyCheckpointEvaluation): String? = towns[step.assessed.checkpoint.position.point]
 
+    /** The road's label at [meters] along the route, for road notices (V-012). */
+    fun roadAt(meters: Double): String? = route?.roadAt(meters)?.label
+
     companion object {
         val None = RoadsideNames(null, emptyMap())
     }

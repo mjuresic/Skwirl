@@ -17,9 +17,13 @@ class ProvidedRoute(
     val snappedWaypoints: List<RoutePoint>,
     val source: RouteSource,
     roads: List<RoadSpan> = emptyList(),
+    incidents: List<RoadIncident>? = null,
 ) {
     /** The roads driven, in travel order and without overlaps; empty when the provider named none (V-011). */
     val roads: List<RoadSpan> = Collections.unmodifiableList(roads.toList())
+
+    /** Live incidents in route order (V-012). Null when the provider has no live traffic data, empty when it reports none. */
+    val incidents: List<RoadIncident>? = incidents?.let { Collections.unmodifiableList(it.toList()) }
 
     /** The named road at [meters] along the route, or null between or beyond the known roads. O(log roads). */
     fun roadAt(meters: Double): RoadSpan? {

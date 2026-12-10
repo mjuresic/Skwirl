@@ -60,7 +60,10 @@ internal object DirectionsParser {
         return Route
             .create(legs)
             .mapError { RouteProviderError.InvalidResponse }
-            .map { ProvidedRoute(it, Collections.unmodifiableList(waypoints), source, roadSpans(it, route.legs)) }
+            .map {
+                val incidents = if (source == RouteSource.MAPBOX_DIRECTIONS) roadIncidents(it, route.legs) else null
+                ProvidedRoute(it, Collections.unmodifiableList(waypoints), source, roadSpans(it, route.legs), incidents)
+            }
     }
 
     private fun point(pair: List<Double>): RoutePoint {

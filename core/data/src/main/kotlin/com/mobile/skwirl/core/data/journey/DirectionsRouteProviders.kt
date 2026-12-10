@@ -52,7 +52,8 @@ internal const val ROUTING_USER_AGENT = "Skwirl-Android"
 internal val OSRM_MIN_REQUEST_INTERVAL: Duration = Duration.ofSeconds(1)
 
 internal interface MapboxDirectionsApi {
-    @GET("directions/v5/mapbox/driving/{points}?$ROUTE_QUERY")
+    // driving-traffic adds live incidents to each leg (V-012); it accepts the same 25 coordinates as driving.
+    @GET("directions/v5/mapbox/driving-traffic/{points}?$ROUTE_QUERY")
     suspend fun drivingRoute(
         @Path("points") points: String,
         @Query("access_token") accessToken: String,

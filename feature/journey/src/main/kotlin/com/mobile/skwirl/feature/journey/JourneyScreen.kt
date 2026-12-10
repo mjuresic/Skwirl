@@ -284,7 +284,7 @@ private fun LazyListScope.journeyResults(
         AlongTheWay(ready.evaluation, draft, ready.selectedCheckpointId, actions.selectCheckpoint, roadside = ready.roadside)
     }
     item(key = CHECKPOINT_DETAIL_KEY) {
-        CheckpointDetail(ready.evaluation, draft, ready.selectedCheckpointId, Modifier.journeySheetItem(), ready.roadside)
+        CheckpointDetail(ready.evaluation, draft, ready.selectedCheckpointId, Modifier.journeySheetItem(), ready.roadside, ready.road)
     }
     item(key = "forecast-evidence") {
         ForecastAbout(ready.evaluation, Modifier.journeySheetItem())

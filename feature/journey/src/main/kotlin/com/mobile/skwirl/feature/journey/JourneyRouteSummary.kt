@@ -81,6 +81,8 @@ internal fun RouteSummary(
         JourneyRouteSchematic(schematic, planning.selectedCheckpointId, Modifier.journeyMapDraw(onMapDraw))
         RouteStats(route, stops, format)
         ForecastNotes(forecast)
+        val road = remember(planning.structures, plan, evaluation) { planning.road }
+        RoadStatusSection(road, planning.roadside)
         Text(
             stringResource(
                 when (plan.providedRoute.source) {

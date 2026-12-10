@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- V-012: live road reports and bridges exposed to the forecast. -->
+    <string name="journey_road_status">Road status</string>
+    <plurals name="journey_road_more">
+        <item quantity="one">+%d more</item>
+        <item quantity="other">+%d more</item>
+    </plurals>
+    <string name="journey_road_no_live">No live traffic data: closures unknown</string>
+    <string name="journey_road_live_clear">No closures or roadworks reported (Mapbox traffic)</string>
+    <string name="journey_road_structures_pending">Checking bridges and tunnels…</string>
+    <string name="journey_road_structures_unavailable">Bridges and tunnels couldn\'t be checked</string>
+    <string name="journey_road_structures_checked">Checked %1$s and %2$s against the forecast</string>
+    <plurals name="journey_road_bridges">
+        <item quantity="one">%d long bridge</item>
+        <item quantity="other">%d long bridges</item>
+    </plurals>
+    <plurals name="journey_road_tunnels">
+        <item quantity="one">%d tunnel</item>
+        <item quantity="other">%d tunnels</item>
+    </plurals>
+    <string name="journey_road_attribution">Bridges &amp; tunnels © OpenStreetMap contributors, via Valhalla (FOSSGIS)</string>
+    <string name="journey_road_fix_the_map">Fix the map</string>
+    <string name="journey_road_where">%1$s, %2$s</string>
+    <string name="journey_road_closed">Road closed</string>
+    <string name="journey_road_restricted">Lane restriction</string>
+    <string name="journey_road_works">Roadworks</string>
+    <string name="journey_road_incident">Incident</string>
+    <string name="journey_road_bridge_at">Bridge on %1$s</string>
+    <string name="journey_road_bridge_gusts">%1$s · strong gusts, may close to traffic</string>
+    <string name="journey_road_bridge_icy">%1$s · may be icy, bridges freeze first</string>
+</resources>

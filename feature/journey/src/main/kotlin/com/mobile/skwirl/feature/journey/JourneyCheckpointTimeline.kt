@@ -161,6 +161,7 @@ internal fun CheckpointDetail(
     selectedCheckpointId: Long?,
     modifier: Modifier = Modifier,
     roadside: RoadsideNames = RoadsideNames.None,
+    road: RoadStatus? = null,
 ) {
     val checkpoints = evaluation.checkpoints
     val index = checkpoints.indexOfFirst { it.checkpointId == selectedCheckpointId }.coerceAtLeast(0)
@@ -197,6 +198,7 @@ internal fun CheckpointDetail(
         } else {
             CheckpointForecastDetails(step, weather, evaluation.evaluatedAt, format)
         }
+        road?.let { CheckpointRoadNotices(it.near(evaluation, index), roadside, format) }
     }
 }
 

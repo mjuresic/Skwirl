@@ -65,6 +65,11 @@ response (same OSRM demo terms: ≤ 1 request/s, OSM attribution already shown).
 `android.location.Geocoder` that the Weather tab already uses, with coarse 0.01° points, one at a time, cached.
 Photon and Nominatim were not added.
 
+V-012 adds no dependency. It adds one keyless provider: the FOSSGIS Valhalla server
+(`valhalla1.openstreetmap.de/trace_attributes`, verified 2026-12-10). Its terms are a valid User-Agent, at most 1 request per
+second, OSM attribution and a "fix the map" link, and no heavy use. Requests are 190 km slices, at most 10 per trip, sent
+only after a plan is shown (ADR-0016). With a token, the Mapbox route uses the `driving-traffic` profile for live incidents.
+
 ## Quality, test and performance tooling
 
 | Artifact | Latest stable | Notes | Verified in |
