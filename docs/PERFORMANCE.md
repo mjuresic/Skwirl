@@ -115,6 +115,26 @@ contained `assets/dexopt/baseline.prof` (10,497 B) and `assets/dexopt/baseline.p
 Generation and APK packaging were verified at the checkpoint. Regenerate both profiles with the updated journeys and
 verify release APK packaging again before closing Q-001.
 
+## V-001 startup A/B (official mascot, sky scenes)
+
+On 2026-12-10, `StartupBenchmark` ran back to back for `2603a99` (before V-001) and `05fdeff` (V-001). Both runs used
+the same Pixel_7_Pro AVD (`sdk_gphone16k_arm64`, API 37), `benchmarkRelease`, offline fixtures, Wi-Fi and mobile data
+off and Firebase disabled. Each case had 10 iterations. The data is in `.agents/state/runs/V-001/benchmarkData-*.json`
+in the lead checkout. Both builds use the pre-V-001 Baseline Profile.
+
+| Case | TTID median ms, before → after | TTFD median ms, before → after |
+| --- | ---: | ---: |
+| Cold, None | 1023.5 → 1162.3 | 1968.6 → 2174.1 |
+| Cold, Partial (Require) | 1150.9 → 1132.4 | 2076.5 → 1996.0 |
+| Warm, None | 643.5 → 721.3 | 1512.3 → 1542.6 |
+| Warm, Partial (Require) | 865.4 → 704.8 | 1541.8 → 1499.2 |
+| Hot, None | 477.9 (n=9) → 397.7 (n=5) | — |
+| Hot, Partial (Require) | 652.0 (n=2) → 581.5 (n=8) | — |
+
+The per-case min–max ranges overlap and the differences change sign between compilation modes. The emulator shows no
+measurable startup change from V-001; this is not a claim of either a regression or an improvement. The splash has no
+keep-on-screen condition. Mascot WebPs total 372 KB and launcher and splash WebPs 380 KB. Profiles were not regenerated for the new composables. Physical-device runs are pending.
+
 ## Offline departure evaluation
 
 J-011's report-only Gradle test measured **0.328 ms p95** on OpenJDK 17.0.20.1+1,

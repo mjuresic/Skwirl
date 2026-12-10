@@ -95,6 +95,7 @@ Q-001/Q-002 start after W-015 (weather CUJs) and are extended with Journey journ
 | W-021 | Design system v2 refinement (visual direction v2) | P0 | W-006 |
 | W-023 | P0 defect and polish batch (recorded follow-ups) | P0 | W-017, W-018 |
 | W-024 | Mascot moments (welcome + empty states) | P0 | D-005, W-021 |
+| V-001 | Official mascot, launcher/splash, weather-aware mascot + sky scenes | P0 | D-005, W-021, W-024, W-022 |
 | W-022 | Localization: English + Croatian (per-app language) | **P0** (owner 2026-12-09) | W-018 |
 | W-007 | Navigation 3 adaptive shell | P0 | W-006, T-008 |
 | W-008 | Dashboard state holder | P0 | W-005, W-007 |
@@ -172,6 +173,6 @@ Q-001/Q-002 start after W-015 (weather CUJs) and are extended with Journey journ
 - **Mapbox**: credentials (public token + likely secret downloads token) not available → J-005/J-010 fallback path mandatory.
 - **Firebase project** not available → no-op path ships, live verification pending (Q-005).
 - **Devices**: only API 37 emulator image; API 33 testing needs a new system image; no physical device for representative benchmarks.
-- **Official squirrel illustrations** are pending from the owner. D-005/W-024 currently use the provisional mark.
+- ~~**Official squirrel illustrations** pending~~ resolved 2026-12-10: V-001 ships the owner-supplied mascot.
 - **No Git remote / `gh`** → CI cannot be executed until the owner pushes (T-011).
 - **Provider quota** varies during delivery. Native Claude and Antigravity-hosted Claude/GPT are exhausted at takeover, and Gemini is below the weekly reserve. See the [recovery checkpoint](COORDINATOR_RECOVERY.md) for measured availability and current review constraints.
