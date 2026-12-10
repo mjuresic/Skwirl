@@ -281,10 +281,10 @@ private fun LazyListScope.journeyResults(
         }
     }
     item(key = ALONG_THE_WAY_KEY) {
-        AlongTheWay(ready.evaluation, draft, ready.selectedCheckpointId, actions.selectCheckpoint)
+        AlongTheWay(ready.evaluation, draft, ready.selectedCheckpointId, actions.selectCheckpoint, roadside = ready.roadside)
     }
     item(key = CHECKPOINT_DETAIL_KEY) {
-        CheckpointDetail(ready.evaluation, draft, ready.selectedCheckpointId, Modifier.journeySheetItem())
+        CheckpointDetail(ready.evaluation, draft, ready.selectedCheckpointId, Modifier.journeySheetItem(), ready.roadside)
     }
     item(key = "forecast-evidence") {
         ForecastAbout(ready.evaluation, Modifier.journeySheetItem())

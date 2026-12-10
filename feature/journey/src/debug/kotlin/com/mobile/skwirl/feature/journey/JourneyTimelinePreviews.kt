@@ -46,14 +46,17 @@ private const val SAMPLE_LEG_METERS = 10000.0
 private const val SAMPLE_LEG_SECONDS = 600.0
 
 /** Uses only in-memory synthetic data with deterministic forecast buckets and retrieval times. */
-internal suspend fun timelineSamplePlan(): JourneyPlan {
+internal suspend fun timelineSamplePlan(
+    legMeters: Double = SAMPLE_LEG_METERS,
+    legSeconds: Double = SAMPLE_LEG_SECONDS,
+): JourneyPlan {
     val clock = Clock.fixed(TimelineSampleDeparture, SampleZone)
     val planner =
         PlanningRouteRepository(
             RouteProvider { points ->
                 val legs =
                     points.zipWithNext { from, to ->
-                        RouteLeg(listOf(from, to), legMeters = SAMPLE_LEG_METERS, legSeconds = SAMPLE_LEG_SECONDS)
+                        RouteLeg(listOf(from, to), legMeters = legMeters, legSeconds = legSeconds)
                     }
                 val route = (Route.create(legs) as DomainResult.Success).value
                 DomainResult.Success(ProvidedRoute(route, points, RouteSource.DEMO_FIXTURE))

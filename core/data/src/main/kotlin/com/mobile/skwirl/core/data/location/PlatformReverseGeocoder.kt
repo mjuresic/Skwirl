@@ -64,7 +64,13 @@ internal class PlatformReverseGeocoder(
         return if (name == null && country == null && zones.isEmpty()) {
             null
         } else {
-            LocatedName(name, adminArea?.takeIf { it.isNotBlank() && it != name }, country, zones)
+            LocatedName(
+                name = name,
+                region = adminArea?.takeIf { it.isNotBlank() && it != name },
+                country = country,
+                countryZones = zones,
+                locality = locality?.takeIf { it.isNotBlank() },
+            )
         }
     }
 

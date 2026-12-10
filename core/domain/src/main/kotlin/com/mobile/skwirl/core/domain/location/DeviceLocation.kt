@@ -29,12 +29,14 @@ fun interface ReverseGeocoder {
 /**
  * @property name the town, never a street address; `null` when only the country is known.
  * @property countryZones the time zones of the country, when known; see [fallbackTimeZone].
+ * @property locality the city, town or village itself; `null` when [name] is only a district or a region.
  */
 data class LocatedName(
     val name: String?,
     val region: String?,
     val country: String?,
     val countryZones: List<ZoneId> = emptyList(),
+    val locality: String? = null,
 )
 
 /**

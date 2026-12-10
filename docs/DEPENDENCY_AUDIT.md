@@ -60,6 +60,11 @@ was completed in T-012 (verified against `services.gradle.org`, wrapper upgraded
 | MapLibre Native Android `org.maplibre.gl:android-sdk` | — | 13.8.0 (2026-12-10, Maven Central; the `20xx.xx.x-globe` builds are a separate experimental track) | Keyless Journey map on OpenFreeMap tiles (ADR-0014). Only `JourneyRouteMap.kt` uses it. BSD-2-Clause | V-006 (debug build, emulator: map, route, checkpoints, dark style) |
 | Lottie Compose | — | 6.7.1 | P2 only, only if justified (D-004) | — |
 
+V-011 adds no dependency or provider (ADR-0015). Road names come from the `steps` of the existing OSRM or Mapbox
+response (same OSRM demo terms: ≤ 1 request/s, OSM attribution already shown). Towns come from the platform
+`android.location.Geocoder` that the Weather tab already uses, with coarse 0.01° points, one at a time, cached.
+Photon and Nominatim were not added.
+
 ## Quality, test and performance tooling
 
 | Artifact | Latest stable | Notes | Verified in |

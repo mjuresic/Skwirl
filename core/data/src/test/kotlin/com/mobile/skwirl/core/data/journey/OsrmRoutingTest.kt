@@ -1,5 +1,6 @@
 package com.mobile.skwirl.core.data.journey
 
+import com.mobile.skwirl.core.domain.journey.RoadSpan
 import com.mobile.skwirl.core.domain.journey.RouteProviderError
 import com.mobile.skwirl.core.domain.journey.RouteSource
 import com.mobile.skwirl.core.domain.place.Coordinates
@@ -49,6 +50,7 @@ class OsrmRoutingTest {
             assertEquals("geojson", request.url.queryParameter("geometries"))
             assertEquals("full", request.url.queryParameter("overview"))
             assertEquals("distance,duration", request.url.queryParameter("annotations"))
+            assertEquals("true", request.url.queryParameter("steps"))
             assertEquals(null, request.url.queryParameter("access_token"))
             assertEquals(ROUTING_USER_AGENT, request.headers["User-Agent"])
             assertEquals(RouteSource.OSRM, result.source)
@@ -66,6 +68,44 @@ class OsrmRoutingTest {
             assertEquals(listOf(2, 4), route.legEndIndices)
             assertEquals(204_000.0, route.totalMeters, 0.0)
             assertEquals(8_900.0, route.totalDriveSeconds, 0.0)
+        }
+
+    @Test
+    fun `steps name the roads along the route, scaled onto each leg and merged across a stop`() =
+        runBlocking {
+            enqueue(200, fixture("krk-karlovac-zagreb-steps"))
+
+            val provided = requireNotNull(osrm().route(points).getOrNull())
+
+            // Leg 2's steps add up to 53 km of its 54 km: they are stretched to fit the leg.
+            val motorwayEnd = 150_000.0 + 50_000.0 * 54.0 / 53.0
+            val expected =
+                listOf(
+                    RoadSpan(0.0, 20_000.0, "D102", "Krčki most"),
+                    RoadSpan(22_000.0, motorwayEnd, "A6", "Autocesta Rijeka – Zagreb"),
+                    RoadSpan(motorwayEnd, 204_000.0, null, "Ulica grada Vukovara"),
+                )
+            assertEquals(expected.map { it.ref to it.name }, provided.roads.map { it.ref to it.name })
+            expected.zip(provided.roads).forEach { (want, got) ->
+                assertEquals(want.startMeters, got.startMeters, 0.01)
+                assertEquals(want.endMeters, got.endMeters, 0.01)
+            }
+            assertEquals("D102", provided.roadAt(5_000.0)?.label)
+            assertEquals(null, provided.roadAt(21_000.0))
+            assertEquals("A6", provided.roadAt(150_000.0)?.label)
+            assertEquals("Ulica grada Vukovara", provided.roadAt(204_000.0)?.label)
+        }
+
+    @Test
+    fun `steps with an invalid distance name no roads but keep the route`() =
+        runBlocking {
+            enqueue(200, fixture("krk-karlovac-zagreb-steps").replace("\"distance\": 20000", "\"distance\": -1"))
+
+            val provided = requireNotNull(osrm().route(points).getOrNull())
+
+            assertEquals(204_000.0, provided.route.totalMeters, 0.0)
+            // Leg 1 is dropped; leg 2's roads remain.
+            assertEquals(listOf("A6", "Ulica grada Vukovara"), provided.roads.map { it.label })
         }
 
     @Test

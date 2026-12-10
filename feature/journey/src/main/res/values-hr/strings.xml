@@ -110,4 +110,6 @@
     <string name="journey_departure_time_unavailable">Vrijeme polaska nije dostupno</string>
     <string name="journey_departure_tomorrow">Sutra · %1$s</string>
     <string name="journey_departure_selected_risk">Odabrani polazak · %1$s. %2$s</string>
+    <!-- V-011: between places, "A6 · near Delnice". -->
+    <string name="journey_near_town">blizu mjesta %1$s</string>
 </resources>

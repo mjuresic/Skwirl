@@ -11,5 +11,10 @@ Fallback "km 50" when offline or unknown.
 Out: turn-by-turn.
 
 ## Acceptance
-- [ ] Parser fixtures for steps; repository test for cache and rate limit; fallback test.
-- [ ] Provider terms recorded in DEPENDENCY_AUDIT/ADR with attribution.
+- [x] Parser fixtures for steps (`krk-karlovac-zagreb-steps.json`, `OsrmRoutingTest`); cache test (`RouteTownsTest`:
+  coarse key, one lookup per point, failures retried, LRU); fallback test (`JourneyRoadsideTest`: offline → "Checkpoint N").
+- [x] Provider terms recorded in DEPENDENCY_AUDIT/ADR-0015 (no new provider; OSRM attribution unchanged).
+
+## Deviation
+The town comes from the platform Geocoder (`locality` only), not from Photon or Nominatim. This means no new provider,
+terms or third-party rate limit. Instead of a rate-limit test, lookups run one at a time and are cached (ADR-0015).

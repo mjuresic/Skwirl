@@ -166,7 +166,7 @@ internal class FakeTripLibrary : SavedJourneyLibrary {
     }
 }
 
-private object NoPlaceSearch : PlaceSearchRepository {
+internal object NoPlaceSearch : PlaceSearchRepository {
     override suspend fun search(
         query: String,
         limit: Int,

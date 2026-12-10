@@ -8,7 +8,9 @@ import com.mobile.skwirl.core.domain.journey.JourneyEvaluation
 import com.mobile.skwirl.core.domain.journey.JourneyInputs
 import com.mobile.skwirl.core.domain.journey.JourneyPlan
 import com.mobile.skwirl.core.domain.journey.JourneyPlanError
+import com.mobile.skwirl.core.domain.journey.RoutePoint
 import com.mobile.skwirl.core.domain.journey.RouteRepository
+import com.mobile.skwirl.core.domain.journey.RouteTowns
 import com.mobile.skwirl.core.domain.journey.SavedJourney
 import com.mobile.skwirl.core.domain.journey.SavedJourneyLibrary
 import com.mobile.skwirl.core.domain.journey.departureSlotIndices
@@ -80,10 +82,13 @@ internal sealed interface PlanningState {
         val refreshing: Boolean = false,
         val refreshError: JourneyPlanError? = null,
         val smartDeparture: SmartDeparture = SmartDeparture(),
+        /** The nearest town per checkpoint position, filled in after the plan is shown (V-011). */
+        val towns: Map<RoutePoint, String> = emptyMap(),
     ) : PlanningState {
         val evaluation: JourneyEvaluation get() = departure.evaluation
         val isDeparturePending: Boolean get() = departure.slot != departure.evaluatedSlot
         val canAdjustDeparture: Boolean get() = !refreshing && !started
+        val roadside: RoadsideNames get() = RoadsideNames(plan.providedRoute, towns)
         val canStart: Boolean get() = !refreshing && !isDeparturePending
     }
 }
@@ -99,7 +104,10 @@ internal class JourneyViewModel(
     private val clock: Clock,
     private val evaluationDispatcher: CoroutineDispatcher,
     private val mapTiming: JourneyMapTiming = JourneyMapTiming { awaitDraw -> awaitDraw() },
+    private val routeTowns: RouteTowns = RouteTowns(geocoder = { null }),
 ) : ViewModel() {
+    // Hilt's entry point: one parameter per injected collaborator.
+    @Suppress("LongParameterList")
     @Inject
     constructor(
         savedState: SavedStateHandle,
@@ -108,7 +116,17 @@ internal class JourneyViewModel(
         tripLibrary: SavedJourneyLibrary,
         clock: Clock,
         mapTiming: JourneyMapTiming,
-    ) : this(savedState, searchRepository, routeRepository, tripLibrary, clock, Dispatchers.Default.limitedParallelism(1), mapTiming)
+        routeTowns: RouteTowns,
+    ) : this(
+        savedState,
+        searchRepository,
+        routeRepository,
+        tripLibrary,
+        clock,
+        Dispatchers.Default.limitedParallelism(1),
+        mapTiming,
+        routeTowns,
+    )
 
     private val restored = JourneySavedState.decode(savedState.get<Any>(JourneySavedState.KEY) as? Bundle)
     private val mutableState = MutableStateFlow(JourneyUiState(restored ?: JourneyDraft()))
@@ -120,6 +138,7 @@ internal class JourneyViewModel(
     private var departureRequest: Job? = null
     private var rankingRequest: Job? = null
     private var mapTrace: Job? = null
+    private var townRequest: Job? = null
     private var mapDrawn: CompletableDeferred<Unit>? = null
 
     /** Trips kept on the device (V-010), newest first. */
@@ -351,8 +370,8 @@ internal class JourneyViewModel(
                         val initial = result.value.initialEvaluation
                         val selection = JourneyDepartureSelection(initial, announcement = initial)
                         val smart = SmartDeparture(deadline = current.smartDeparture.deadline)
-                        val updated =
-                            JourneyUiState(draft, PlanningState.Ready(result.value, departure = selection, smartDeparture = smart))
+                        val ready = PlanningState.Ready(result.value, departure = selection, smartDeparture = smart, towns = current.towns)
+                        val updated = JourneyUiState(draft, ready)
                         mutableState.value = current.selectedCheckpointId?.let(updated::selectCheckpoint) ?: updated
                         onPlanReady(result.value)
                     }
@@ -389,12 +408,31 @@ internal class JourneyViewModel(
                 if (current.plan !== plan) return@launch
                 updateReady(current.copy(smartDeparture = current.smartDeparture.copy(ranked = ranked)))
             }
+        townRequest?.cancel()
+        townRequest = viewModelScope.launch { nameTowns(plan) }
+    }
+
+    /** Names the towns between the places, one by one as they come (V-011). Until then, or offline, a checkpoint shows its km. */
+    private suspend fun nameTowns(plan: JourneyPlan) {
+        val checkpoints = plan.initialEvaluation.checkpoints
+        val between =
+            checkpoints
+                .filterIndexed { index, step ->
+                    index != 0 && index != checkpoints.lastIndex && step.assessed.checkpoint.completedLegIndex == null
+                }.map { it.assessed.checkpoint.position.point }
+        for (point in between) {
+            val town = routeTowns.townAt(point) ?: continue
+            val current = state.value.planning as? PlanningState.Ready ?: return
+            if (current.plan !== plan) return
+            if (current.towns[point] != town) updateReady(current.copy(towns = current.towns + (point to town)))
+        }
     }
 
     private fun cancelPlanWork() {
         request?.cancel()
         departureRequest?.cancel()
         rankingRequest?.cancel()
+        townRequest?.cancel()
         mapTrace?.cancel()
         mapDrawn = null
     }

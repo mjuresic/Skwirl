@@ -59,7 +59,7 @@ class PlatformReverseGeocoderTest {
             )
 
             assertEquals(
-                LocatedName("Zagreb", "City of Zagreb", "Croatia", listOf(ZoneId.of("Europe/Zagreb"))),
+                LocatedName("Zagreb", "City of Zagreb", "Croatia", listOf(ZoneId.of("Europe/Zagreb")), locality = "Zagreb"),
                 adapter().nameAt(centre),
             )
         }

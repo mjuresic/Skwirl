@@ -63,6 +63,7 @@ internal fun AlongTheWay(
     selectedCheckpointId: Long?,
     select: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    roadside: RoadsideNames = RoadsideNames.None,
 ) {
     val checkpoints = evaluation.checkpoints
     val selectedIndex = checkpoints.indexOfFirst { it.checkpointId == selectedCheckpointId }.coerceAtLeast(0)
@@ -87,8 +88,8 @@ internal fun AlongTheWay(
             itemsIndexed(checkpoints, key = { _, step -> step.checkpointId }) { index, step ->
                 CheckpointChip(
                     step = step,
-                    label = checkpointShortLabel(step, index, checkpoints.lastIndex, draft),
-                    title = checkpointTitle(step, index, checkpoints.lastIndex, draft),
+                    label = checkpointShortLabel(step, index, checkpoints.lastIndex, draft, roadside),
+                    title = checkpointTitle(step, index, checkpoints.lastIndex, draft, roadside),
                     selected = index == selectedIndex,
                     select = { select(step.checkpointId) },
                 )
@@ -159,6 +160,7 @@ internal fun CheckpointDetail(
     draft: JourneyDraft,
     selectedCheckpointId: Long?,
     modifier: Modifier = Modifier,
+    roadside: RoadsideNames = RoadsideNames.None,
 ) {
     val checkpoints = evaluation.checkpoints
     val index = checkpoints.indexOfFirst { it.checkpointId == selectedCheckpointId }.coerceAtLeast(0)
@@ -166,7 +168,7 @@ internal fun CheckpointDetail(
     val checkpoint = step.assessed.checkpoint
     val assessment = step.assessed.assessment
     val format = rememberRouteFormat()
-    val title = checkpointTitle(step, index, checkpoints.lastIndex, draft)
+    val title = checkpointTitle(step, index, checkpoints.lastIndex, draft, roadside)
     JourneyCard(modifier.semantics(mergeDescendants = true) {}) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SkwirlTheme.spacing.space3)) {
             Column(Modifier.weight(1f)) {
@@ -198,14 +200,21 @@ internal fun CheckpointDetail(
     }
 }
 
+/** "Origin · Krk", "Stop 1 · Rijeka", and between places "A6 · near Delnice", else "Checkpoint 5". */
 @Composable
 internal fun checkpointTitle(
     step: JourneyCheckpointEvaluation,
     index: Int,
     lastIndex: Int,
     draft: JourneyDraft,
+    roadside: RoadsideNames = RoadsideNames.None,
 ): String {
     val (label, name) = checkpointParts(step, index, lastIndex, draft)
+    if (!isPlace(step, index, lastIndex)) {
+        val near = roadside.town(step)?.let { stringResource(R.string.journey_near_town, it) }
+        val seen = listOfNotNull(roadside.road(step), near)
+        if (seen.isNotEmpty()) return seen.joinToString(" · ")
+    }
     return if (name == null) label else stringResource(R.string.journey_named_checkpoint, label, name)
 }
 
@@ -228,19 +237,22 @@ internal fun mapLabels(
     }
 }
 
-/** The place name when there is one ("Krk"), else the role ("Stop 2", "Checkpoint 5"). */
+/** The place name when there is one ("Krk"); between places the town, the road or the distance; else the role. */
 @Composable
 private fun checkpointShortLabel(
     step: JourneyCheckpointEvaluation,
     index: Int,
     lastIndex: Int,
     draft: JourneyDraft,
+    roadside: RoadsideNames,
 ): String {
     val (label, name) = checkpointParts(step, index, lastIndex, draft)
-    return name ?: if (index == 0 || index == lastIndex || step.assessed.checkpoint.completedLegIndex != null) {
+    return name ?: if (isPlace(step, index, lastIndex)) {
         label
     } else {
-        rememberRouteFormat().distanceShort(step.assessed.checkpoint.position.distanceMeters)
+        roadside.town(step)
+            ?: roadside.road(step)
+            ?: rememberRouteFormat().distanceShort(step.assessed.checkpoint.position.distanceMeters)
     }
 }
 

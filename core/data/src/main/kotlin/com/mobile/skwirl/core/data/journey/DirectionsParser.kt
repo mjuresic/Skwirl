@@ -60,7 +60,7 @@ internal object DirectionsParser {
         return Route
             .create(legs)
             .mapError { RouteProviderError.InvalidResponse }
-            .map { ProvidedRoute(it, Collections.unmodifiableList(waypoints), source) }
+            .map { ProvidedRoute(it, Collections.unmodifiableList(waypoints), source, roadSpans(it, route.legs)) }
     }
 
     private fun point(pair: List<Double>): RoutePoint {

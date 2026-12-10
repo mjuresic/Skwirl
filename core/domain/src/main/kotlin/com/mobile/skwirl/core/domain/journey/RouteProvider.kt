@@ -2,6 +2,7 @@ package com.mobile.skwirl.core.domain.journey
 
 import com.mobile.skwirl.core.domain.result.DomainResult
 import java.time.Duration
+import java.util.Collections
 
 fun interface RouteProvider {
     /**
@@ -15,7 +16,44 @@ class ProvidedRoute(
     val route: Route,
     val snappedWaypoints: List<RoutePoint>,
     val source: RouteSource,
-)
+    roads: List<RoadSpan> = emptyList(),
+) {
+    /** The roads driven, in travel order and without overlaps; empty when the provider named none (V-011). */
+    val roads: List<RoadSpan> = Collections.unmodifiableList(roads.toList())
+
+    /** The named road at [meters] along the route, or null between or beyond the known roads. O(log roads). */
+    fun roadAt(meters: Double): RoadSpan? {
+        val index =
+            roads.binarySearch { span ->
+                if (meters < span.startMeters) {
+                    1
+                } else if (meters > span.endMeters) {
+                    -1
+                } else {
+                    0
+                }
+            }
+        return roads.getOrNull(index)
+    }
+}
+
+/**
+ * A stretch of one road as the routing provider names it: [ref] is the sign number ("A6", "D8"), [name] the street or
+ * road name. At least one of them is set.
+ */
+data class RoadSpan(
+    val startMeters: Double,
+    val endMeters: Double,
+    val ref: String?,
+    val name: String?,
+) {
+    init {
+        require(startMeters <= endMeters && (ref != null || name != null))
+    }
+
+    /** What a driver reads on the signs: the number when there is one, else the name. */
+    val label: String get() = ref ?: checkNotNull(name)
+}
 
 enum class RouteSource {
     MAPBOX_DIRECTIONS,

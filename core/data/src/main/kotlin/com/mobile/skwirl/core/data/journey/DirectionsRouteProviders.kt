@@ -34,7 +34,9 @@ import kotlin.time.TimeSource
 
 private const val MAPBOX_BASE_URL = "https://api.mapbox.com/"
 private const val OSRM_BASE_URL = "https://router.project-osrm.org/"
-private const val ROUTE_QUERY = "geometries=geojson&overview=full&annotations=distance,duration"
+
+// Steps carry each road's name and number (V-011); their own geometry is unused.
+private const val ROUTE_QUERY = "geometries=geojson&overview=full&annotations=distance,duration&steps=true"
 private const val MAX_WAYPOINTS = 25
 private const val HTTP_BAD_REQUEST = 400
 private const val HTTP_UNAUTHORIZED = 401

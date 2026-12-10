@@ -109,4 +109,6 @@
     <string name="journey_departure_time_unavailable">Departure time unavailable</string>
     <string name="journey_departure_tomorrow">Tomorrow · %1$s</string>
     <string name="journey_departure_selected_risk">Departure selected · %1$s. %2$s</string>
+    <!-- V-011: between places, "A6 · near Delnice". -->
+    <string name="journey_near_town">near %1$s</string>
 </resources>
