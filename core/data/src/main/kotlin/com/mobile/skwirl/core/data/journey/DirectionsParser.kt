@@ -99,9 +99,62 @@ private fun splitLegs(
             }
         if (end <= start || end !in points.indices || !points[end].matches(waypoint)) return null
 
-        RouteLeg(points.subList(start, end + 1), distances, durations, leg.distance, leg.duration).also { start = end }
+        val merged = mergeEmptySegments(points.subList(start, end + 1), distances, durations) ?: return null
+        RouteLeg(merged.points, merged.meters, merged.seconds, leg.distance, leg.duration).also { start = end }
     }
 }
+
+private class LegGeometry(
+    val points: List<RoutePoint>,
+    val meters: List<Double>?,
+    val seconds: List<Double>?,
+)
+
+/**
+ * OSRM's full overview repeats a vertex now and then, with a 0 m / 0 s annotation for the empty segment between the
+ * copies, and the route model rightly rejects both. Such a segment adds nothing to the route, so its vertex is dropped
+ * and its values carried into the next segment (into the previous one at the leg end, which must stay on the
+ * waypoint). Only exact zeros are merged: a negative or non-finite value is still an invalid response.
+ */
+@Suppress("ReturnCount", "CyclomaticComplexMethod") // One pass over the leg with an early exit for malformed input.
+private fun mergeEmptySegments(
+    points: List<RoutePoint>,
+    meters: List<Double>?,
+    seconds: List<Double>?,
+): LegGeometry? {
+    val segments = points.size - 1
+    if (meters.sizeDiffers(segments) || seconds.sizeDiffers(segments)) {
+        return LegGeometry(points, meters, seconds)
+    }
+    val outPoints = mutableListOf(points.first())
+    val outMeters = meters?.let { mutableListOf<Double>() }
+    val outSeconds = seconds?.let { mutableListOf<Double>() }
+    var pendingMeters = 0.0
+    var pendingSeconds = 0.0
+    for (index in 0 until segments) {
+        pendingMeters += meters?.get(index) ?: 0.0
+        pendingSeconds += seconds?.get(index) ?: 0.0
+        val next = points[index + 1]
+        val repeated = next.latitude == outPoints.last().latitude && next.longitude == outPoints.last().longitude
+        val empty = repeated || (meters != null && pendingMeters == 0.0) || (seconds != null && pendingSeconds == 0.0)
+        if (!empty) {
+            outPoints += next
+            outMeters?.add(pendingMeters)
+            outSeconds?.add(pendingSeconds)
+            pendingMeters = 0.0
+            pendingSeconds = 0.0
+        } else if (index == segments - 1) {
+            // The leg must end on its waypoint: fold the tail into the last kept segment.
+            if (outPoints.size < 2) return null
+            outPoints[outPoints.lastIndex] = next
+            outMeters?.let { it[it.lastIndex] += pendingMeters }
+            outSeconds?.let { it[it.lastIndex] += pendingSeconds }
+        }
+    }
+    return LegGeometry(outPoints, outMeters, outSeconds)
+}
+
+private fun List<Double>?.sizeDiffers(expected: Int): Boolean = this != null && size != expected
 
 private fun RoutePoint.matches(other: RoutePoint): Boolean =
     abs(latitude - other.latitude) <= WAYPOINT_TOLERANCE_DEGREES &&

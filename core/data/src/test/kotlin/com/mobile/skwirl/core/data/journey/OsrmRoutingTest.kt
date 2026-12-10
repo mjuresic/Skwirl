@@ -57,6 +57,18 @@ class OsrmRoutingTest {
         }
 
     @Test
+    fun `repeated vertices with empty segments are merged instead of rejecting the route`() =
+        runBlocking {
+            enqueue(200, fixture("krk-karlovac-zagreb-repeated-vertex"))
+
+            val route = requireNotNull(osrm().route(points).getOrNull()).route
+
+            assertEquals(listOf(2, 4), route.legEndIndices)
+            assertEquals(204_000.0, route.totalMeters, 0.0)
+            assertEquals(8_900.0, route.totalDriveSeconds, 0.0)
+        }
+
+    @Test
     fun `OSRM 400 codes and rate limits map to typed errors`() =
         runBlocking {
             val provider = osrm()
