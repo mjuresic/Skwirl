@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="journey_route_schematic">Route schematic</string>
+    <string name="journey_route_schematic">Weather along the route</string>
 </resources>

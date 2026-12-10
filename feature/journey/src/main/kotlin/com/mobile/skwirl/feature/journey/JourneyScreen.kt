@@ -1,30 +1,44 @@
 package com.mobile.skwirl.feature.journey
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.Surface
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mobile.skwirl.core.designsystem.component.hasSkwirlMascotRoom
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.core.domain.journey.JourneyInputs
 import java.time.Instant
@@ -72,6 +86,7 @@ private fun JourneyScreenContent(
                     ),
             ),
         modifier = modifier,
+        routeMap = { ready, select, onDraw, mapModifier -> JourneyRouteMap(ready, select, onDraw, mapModifier) },
     )
     search?.let { picker ->
         val stopNumber = state.draft.stops.indexOfFirst { PlaceSlot.Stop(it.id) == picker.slot } + 1
@@ -106,55 +121,71 @@ internal data class JourneyActions(
 )
 
 internal const val JOURNEY_SUMMARY_KEY = "route-summary"
+internal const val JOURNEY_LIST_TAG = "journey-list"
 
-private val SplitPaneWidth = 760.dp
-private val PlannerMaxWidth = 1040.dp
+private val MapHeight = 220.dp
 
+/**
+ * Journey shares Weather's layout (V-006): the trip's sky as the hero with the mascot standing on the sheet, then the
+ * sheet: map, trip at a glance, departure tools, the checkpoint strip and the selected checkpoint.
+ */
 @Composable
 internal fun JourneyPlanner(
     state: JourneyUiState,
     actions: JourneyActions,
     modifier: Modifier = Modifier,
+    routeMap: RouteMapContent? = null,
 ) {
     val spacing = SkwirlTheme.spacing
     val ready = state.planning as? PlanningState.Ready
-    Surface(
-        modifier = modifier.fillMaxSize(),
-        color = SkwirlTheme.colors.sheet,
-        contentColor = SkwirlTheme.colorScheme.onSurface,
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing).imePadding(),
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            val expanded = maxWidth >= SplitPaneWidth
-            LazyColumn(
-                modifier = Modifier.widthIn(max = PlannerMaxWidth).fillMaxWidth(),
-                contentPadding = PaddingValues(spacing.space4),
-                verticalArrangement = Arrangement.spacedBy(spacing.space4),
-            ) {
-                item {
-                    Text(
-                        text = stringResource(R.string.journey_title),
-                        modifier = Modifier.semantics { heading() },
-                        style = SkwirlTheme.typography.headlineMedium,
-                    )
-                }
-                if (!expanded && ready?.started != true) {
-                    item(key = "route-setup") { JourneyForm(state, actions) }
-                }
-                item(key = JOURNEY_SUMMARY_KEY) {
-                    if (expanded && ready?.started != true) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(spacing.space8)) {
-                            JourneyForm(state, actions, modifier = Modifier.weight(1f))
-                            PlannerRouteResult(state, actions, modifier = Modifier.weight(1f), showIdle = true)
-                        }
-                    } else {
-                        PlannerRouteResult(state, actions)
-                    }
-                }
-                if (ready != null) journeyResults(ready, state.draft, actions)
+    var editing by remember(ready?.plan) { mutableStateOf(false) }
+    BoxWithConstraints(modifier.fillMaxSize().background(SkwirlTheme.colors.sheet)) {
+        val showMascot = hasSkwirlMascotRoom(maxHeight)
+        val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val listState = rememberLazyListState()
+        val density = LocalDensity.current
+        val statusBarPx = WindowInsets.statusBars.getTop(density)
+        val cornerPx = with(density) { JourneySheetCorner.roundToPx() }
+        // The scrim appears once the sheet's top edge (the hero ends with the sheet's rounded corner) reaches the status bar.
+        val heroGone by remember(statusBarPx, cornerPx) {
+            derivedStateOf {
+                val hero = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "hero" }
+                hero == null || hero.offset + hero.size - cornerPx <= statusBarPx
             }
+        }
+        LazyColumn(
+            state = listState,
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .testTag(JOURNEY_LIST_TAG)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                    .imePadding(),
+            contentPadding = PaddingValues(bottom = bottom + spacing.space8),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(spacing.space4),
+        ) {
+            item(key = "hero") {
+                JourneyHero(
+                    state = state,
+                    showMascot = showMascot,
+                    editing = editing,
+                    toggleEditing = { editing = !editing },
+                    now = actions.now(),
+                )
+            }
+            if (ready == null || (editing && !ready.started)) {
+                item(key = "route-setup") { JourneyForm(state, actions, Modifier.journeySheetItem()) }
+            }
+            if (ready == null) {
+                item(key = JOURNEY_SUMMARY_KEY) { RouteStatus(state.planning, Modifier.journeySheetItem()) }
+            } else {
+                journeyResults(ready, state.draft, actions, routeMap)
+            }
+        }
+        // Once the sky has scrolled away, the sheet continues under the status bar so content never runs under its icons.
+        if (heroGone) {
+            Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(SkwirlTheme.colors.sheet))
         }
     }
 }
@@ -163,34 +194,48 @@ private fun LazyListScope.journeyResults(
     ready: PlanningState.Ready,
     draft: JourneyDraft,
     actions: JourneyActions,
+    routeMap: RouteMapContent?,
 ) {
-    if (!ready.started) {
-        item(key = "departure-controls") {
-            JourneyDepartureControls(ready, actions.departureControls, actions.now())
-        }
-        item(key = "smart-departure") {
-            SmartDepartureCard(ready, actions.departureControls)
+    if (routeMap != null) {
+        item(key = "route-map") {
+            Column(Modifier.journeySheetItem(), verticalArrangement = Arrangement.spacedBy(SkwirlTheme.spacing.space1)) {
+                routeMap(
+                    ready,
+                    actions.selectCheckpoint,
+                    actions.mapDraw,
+                    Modifier.fillMaxWidth().height(MapHeight).clip(JourneyCardShape),
+                )
+                Text(
+                    stringResource(R.string.journey_map_attribution),
+                    style = SkwirlTheme.typography.labelSmall,
+                    color = SkwirlTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
-    item(key = "timeline-heading") {
-        Text(
-            text = stringResource(R.string.journey_timeline),
-            modifier = Modifier.semantics { heading() },
-            style = SkwirlTheme.typography.headlineSmall,
+    item(key = JOURNEY_SUMMARY_KEY) {
+        RouteSummary(
+            planning = ready,
+            setStarted = actions.setStarted,
+            modifier = Modifier.journeySheetItem(),
+            onMapDraw = if (routeMap == null) actions.mapDraw else null,
         )
     }
-    timelineZones(ready.evaluation, draft, ready.selectedCheckpointId, actions.selectCheckpoint)
-}
-
-@Composable
-private fun PlannerRouteResult(
-    state: JourneyUiState,
-    actions: JourneyActions,
-    modifier: Modifier = Modifier,
-    showIdle: Boolean = false,
-) {
-    when (val planning = state.planning) {
-        is PlanningState.Ready -> RouteSummary(planning, actions.setStarted, modifier, actions.mapDraw)
-        else -> RouteStatus(planning, modifier, showIdle)
+    if (!ready.started) {
+        item(key = "departure-controls") {
+            JourneyDepartureControls(ready, actions.departureControls, actions.now(), Modifier.journeySheetItem())
+        }
+        item(key = "smart-departure") {
+            SmartDepartureCard(ready, actions.departureControls, Modifier.journeySheetItem())
+        }
+    }
+    item(key = ALONG_THE_WAY_KEY) {
+        AlongTheWay(ready.evaluation, draft, ready.selectedCheckpointId, actions.selectCheckpoint)
+    }
+    item(key = CHECKPOINT_DETAIL_KEY) {
+        CheckpointDetail(ready.evaluation, draft, ready.selectedCheckpointId, Modifier.journeySheetItem())
+    }
+    item(key = "forecast-evidence") {
+        ForecastAbout(ready.evaluation, Modifier.journeySheetItem())
     }
 }

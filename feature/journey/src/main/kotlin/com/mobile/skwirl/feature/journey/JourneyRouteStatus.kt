@@ -3,6 +3,7 @@ package com.mobile.skwirl.feature.journey
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
@@ -13,6 +14,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.core.domain.hazard.Severity
 import com.mobile.skwirl.core.domain.journey.JourneyEvaluation
@@ -75,7 +77,12 @@ internal fun DepartureControlStatus(
         }
     Text(
         text = message,
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        // Stays composed so the next message is announced, but takes no room while silent.
+        modifier =
+            Modifier
+                .then(
+                    if (message.isEmpty()) Modifier.height(0.dp) else Modifier,
+                ).semantics { liveRegion = LiveRegionMode.Polite },
         style = SkwirlTheme.typography.bodyMedium,
     )
 }

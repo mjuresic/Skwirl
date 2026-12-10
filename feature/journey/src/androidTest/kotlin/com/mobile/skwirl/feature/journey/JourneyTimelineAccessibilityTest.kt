@@ -10,10 +10,11 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasScrollToKeyAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -61,74 +62,70 @@ class JourneyTimelineAccessibilityTest {
         }
 
         rule.onNodeWithText(text(R.string.journey_plan)).performScrollTo().performClick()
-        rule.onNode(hasScrollToKeyAction()).performScrollToKey(JOURNEY_SUMMARY_KEY)
+        val list = rule.onNodeWithTag(JOURNEY_LIST_TAG)
+        list.performScrollToKey(JOURNEY_SUMMARY_KEY)
         rule.onNodeWithText(text(R.string.journey_route_partial_coverage, 1, 3)).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText(text(R.string.journey_route_demo_source)).assertExists()
         rule.onNodeWithText(text(R.string.journey_route_stale_forecasts)).assertExists()
 
         val origin = plan.initialEvaluation.checkpoints.first()
-        rule.onNode(hasScrollToKeyAction()).performScrollToKey(origin.checkpointId)
         val title = text(R.string.journey_named_checkpoint, text(R.string.journey_origin), "Krk")
-        rule
-            .onNode(hasText(title) and hasText(text(R.string.journey_hazard_summary_hour, ""), substring = true))
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
-            .performClick()
-            .assertIsSelected()
-        assertReasonHours()
+        selectCheckpoint(origin.checkpointId, title)
+        assertReasonHours(title)
 
         assertUnknownDestination(plan)
 
-        rule.onNode(hasScrollToKeyAction()).performScrollToKey(JOURNEY_SUMMARY_KEY)
+        list.performScrollToKey(JOURNEY_SUMMARY_KEY)
         rule.onNodeWithText(text(R.string.journey_start)).performScrollTo().performClick()
         rule.onNodeWithText(text(R.string.journey_started)).performScrollTo().assertIsDisplayed()
 
-        rule.onNode(hasScrollToKeyAction()).performScrollToKey(origin.checkpointId)
-        rule.onNodeWithText(title).assertIsSelected()
-        rule.onNode(hasScrollToKeyAction()).performScrollToKey(JOURNEY_SUMMARY_KEY)
+        list.performScrollToKey(ALONG_THE_WAY_KEY)
+        rule.onNode(hasContentDescription(destinationTitle(), substring = true)).assertIsSelected()
+        list.performScrollToKey(JOURNEY_SUMMARY_KEY)
         rule.onNodeWithText(text(R.string.journey_end)).performScrollTo().performClick()
-        rule.onNode(hasScrollToKeyAction()).performScrollToKey(JOURNEY_SUMMARY_KEY)
+        list.performScrollToKey(JOURNEY_SUMMARY_KEY)
         rule.onNodeWithText(text(R.string.journey_start)).performScrollTo().assertIsDisplayed()
     }
 
+    private fun selectCheckpoint(
+        id: Long,
+        title: String,
+    ) {
+        rule.onNodeWithTag(JOURNEY_LIST_TAG).performScrollToKey(ALONG_THE_WAY_KEY)
+        rule.onNodeWithTag(ALONG_THE_WAY_TAG).performScrollToKey(id)
+        rule
+            .onNode(hasContentDescription(title, substring = true))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+            .performClick()
+            .assertIsSelected()
+        rule.onNodeWithTag(JOURNEY_LIST_TAG).performScrollToKey(CHECKPOINT_DETAIL_KEY)
+    }
+
+    private fun destinationTitle() = text(R.string.journey_named_checkpoint, text(R.string.journey_destination), "Zagreb")
+
     private fun assertUnknownDestination(plan: JourneyPlan) {
         val format = routeFormat()
-        val zone = plan.initialEvaluation.zones.last()
-        val zoneLabel =
-            text(
-                R.string.journey_zone_distance,
-                format.distance(zone.startDistanceMeters),
-                format.distance(zone.endDistanceMeters),
-            )
-        rule.onNode(hasScrollToKeyAction()).performScrollToKey("zone-${zone.id}")
-        rule
-            .onNode(
-                SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading) and
-                    hasText(zoneLabel) and
-                    hasText(text(com.mobile.skwirl.core.designsystem.R.string.ds_hazard_unknown), substring = true),
-            ).assertExists()
-
         val destination = plan.initialEvaluation.checkpoints.last()
-        rule.onNode(hasScrollToKeyAction()).performScrollToKey(destination.checkpointId)
+        selectCheckpoint(destination.checkpointId, destinationTitle())
         rule
             .onNode(
-                hasText(text(R.string.journey_named_checkpoint, text(R.string.journey_destination), "Zagreb")) and
+                hasText(destinationTitle()) and
                     hasText(text(com.mobile.skwirl.core.designsystem.R.string.ds_hazard_unknown), substring = true) and
                     hasText(text(R.string.journey_checkpoint_weather_unavailable)) and
-                    hasText(text(R.string.journey_checkpoint_eta, format.localTime(destination.assessed.checkpoint.localArrival))),
+                    hasText(text(R.string.journey_checkpoint_eta, format.clock(destination.assessed.checkpoint.localArrival))),
             ).assertExists()
     }
 
-    private fun assertReasonHours() {
+    private fun assertReasonHours(title: String) {
         val format = routeFormat()
         val zone = requireNotNull(TimelineSampleDraft.origin).timeZone
         val firstHour = TimelineSampleDeparture.truncatedTo(ChronoUnit.HOURS)
-        val first = format.localTime(firstHour.atZone(zone))
-        val second = format.localTime(firstHour.plus(1, ChronoUnit.HOURS).atZone(zone))
+        val first = format.clock(firstHour.atZone(zone))
+        val second = format.clock(firstHour.plus(1, ChronoUnit.HOURS).atZone(zone))
         val high = text(com.mobile.skwirl.core.designsystem.R.string.ds_hazard_high)
         val caution = text(com.mobile.skwirl.core.designsystem.R.string.ds_hazard_caution)
         rule
-            .onNodeWithText(text(R.string.journey_named_checkpoint, text(R.string.journey_origin), "Krk"))
-            .assert(hasText(text(R.string.journey_hazard_summary_hour, first)))
+            .onNode(hasText(title) and hasText(text(R.string.journey_hazard_summary_hour, first)))
             .assert(hasText(text(R.string.journey_reason_at, text(R.string.journey_reason_gust), high, first)))
             .assert(hasText(text(R.string.journey_reason_at, text(R.string.journey_reason_visibility), caution, second)))
     }

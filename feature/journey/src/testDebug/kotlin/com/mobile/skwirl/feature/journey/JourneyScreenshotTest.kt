@@ -2,9 +2,9 @@ package com.mobile.skwirl.feature.journey
 
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -34,7 +34,24 @@ class JourneyScreenshotTest {
     private val directory = File(System.getProperty("roborazzi.output.dir") ?: "src/test/screenshots").absoluteFile
 
     @Test
-    fun checkpointTimeline() {
+    fun tripAtAGlance() {
+        val plan = runBlocking { timelineSamplePlan() }
+        pinTimeFormat()
+        compose.setContent {
+            SkwirlTheme(darkTheme = false, reduceMotion = true) {
+                JourneyPlanner(
+                    state = JourneyUiState(TimelineSampleDraft, PlanningState.Ready(plan)),
+                    actions = JourneyActions(now = { TimelineSampleDeparture }),
+                    modifier = Modifier.testTag("planner"),
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("planner").captureRoboImage(File(directory, "journey-trip-at-a-glance.png"))
+    }
+
+    @Test
+    fun alongTheWay() {
         val plan = runBlocking { timelineSamplePlan() }
         val evaluation = plan.initialEvaluation
         val selected = evaluation.checkpoints.first().checkpointId
@@ -42,18 +59,19 @@ class JourneyScreenshotTest {
         pinTimeFormat()
         compose.setContent {
             SkwirlTheme(darkTheme = false, reduceMotion = true) {
-                Surface(Modifier.fillMaxSize().testTag("timeline")) {
-                    LazyColumn(
-                        contentPadding = PaddingValues(16.dp),
+                Surface(Modifier.fillMaxSize().testTag("timeline"), color = SkwirlTheme.colors.sheet) {
+                    Column(
+                        modifier = Modifier.padding(vertical = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        checkpointTimeline(PlanningState.Ready(plan, selectedCheckpointId = selected), TimelineSampleDraft, {})
+                        AlongTheWay(evaluation, TimelineSampleDraft, selected, {})
+                        CheckpointDetail(evaluation, TimelineSampleDraft, selected, Modifier.journeySheetItem())
                     }
                 }
             }
         }
         compose.waitForIdle()
-        compose.onNodeWithTag("timeline").captureRoboImage(File(directory, "journey-checkpoint-timeline.png"))
+        compose.onNodeWithTag("timeline").captureRoboImage(File(directory, "journey-along-the-way.png"))
     }
 
     @Test

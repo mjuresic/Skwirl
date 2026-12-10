@@ -10,7 +10,7 @@ import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.hasScrollToKeyAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -67,16 +67,17 @@ class JourneySchematicUiTest {
             }
         }
 
-        val list = rule.onNode(hasScrollToKeyAction())
+        val list = rule.onNodeWithTag(JOURNEY_LIST_TAG)
         list.performScrollToKey(JOURNEY_SUMMARY_KEY)
         val schematic = rule.onNodeWithTag(JOURNEY_SCHEMATIC_TAG, useUnmergedTree = true)
         schematic.performScrollTo().assertIsDisplayed().assertHasNoClickAction()
 
         val origin = plan.initialEvaluation.checkpoints.first()
-        list.performScrollToKey(origin.checkpointId)
+        list.performScrollToKey(ALONG_THE_WAY_KEY)
+        rule.onNodeWithTag(ALONG_THE_WAY_TAG).performScrollToKey(origin.checkpointId)
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val title = context.getString(R.string.journey_named_checkpoint, context.getString(R.string.journey_origin), "Krk")
-        rule.onNodeWithText(title).performClick().assertIsSelected()
+        rule.onNode(hasContentDescription(title, substring = true)).performClick().assertIsSelected()
         list.performScrollToKey(JOURNEY_SUMMARY_KEY)
         schematic.performScrollTo().assertIsDisplayed().assertHasNoClickAction()
     }

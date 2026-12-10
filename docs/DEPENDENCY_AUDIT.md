@@ -57,6 +57,7 @@ was completed in T-012 (verified against `services.gradle.org`, wrapper upgraded
 | core-splashscreen | — | 1.2.0 | | — |
 | AppFunctions | — | 1.0.0 | P2, isolated | — |
 | Mapbox Maps Android (+ Compose ext.) | — | v11.35.0 per release tracker (unverified) | Mapbox Maven returned 404 unauthenticated; likely needs a secret downloads token — verify in J-010 | — |
+| MapLibre Native Android `org.maplibre.gl:android-sdk` | — | 13.8.0 (2026-12-10, Maven Central; the `20xx.xx.x-globe` builds are a separate experimental track) | Keyless Journey map on OpenFreeMap tiles (ADR-0014). Only `JourneyRouteMap.kt` uses it. BSD-2-Clause | V-006 (debug build, emulator: map, route, checkpoints, dark style) |
 | Lottie Compose | — | 6.7.1 | P2 only, only if justified (D-004) | — |
 
 ## Quality, test and performance tooling

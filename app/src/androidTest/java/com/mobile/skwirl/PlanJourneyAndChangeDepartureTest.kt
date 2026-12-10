@@ -8,7 +8,6 @@ import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -88,7 +87,7 @@ class PlanJourneyAndChangeDepartureTest {
             plannerItem(hasText(text(JourneyR.string.journey_plan))).performClick()
 
             // The route result has a stable position while its asynchronously loaded contents change.
-            compose.onNode(hasScrollToKeyAction()).performScrollToKey("route-summary")
+            compose.onNodeWithTag("journey-list").performScrollToKey("route-summary")
             val demo = hasText(text(JourneyR.string.journey_route_demo_source))
             compose.waitUntil(TIMEOUT_MS) { compose.onAllNodes(demo).fetchSemanticsNodes().isNotEmpty() }
             plannerItem(demo).assertIsDisplayed()
@@ -98,18 +97,17 @@ class PlanJourneyAndChangeDepartureTest {
                 .assertIsDisplayed()
                 .assertHasNoClickAction()
 
-            val origin = hasText(context.getString(JourneyR.string.journey_named_checkpoint, text(JourneyR.string.journey_origin), "Krk"))
-            val destination =
-                hasText(context.getString(JourneyR.string.journey_named_checkpoint, text(JourneyR.string.journey_destination), "Zagreb"))
-            plannerItem(origin and risk(DesignR.string.ds_hazard_low)).performClick().assertIsSelected()
-            val originalEta = arrivalText(plannerItem(destination))
+            val origin = checkpointChip(JourneyR.string.journey_origin, "Krk")
+            val destination = checkpointChip(JourneyR.string.journey_destination, "Zagreb")
+            stripItem(origin and risk(DesignR.string.ds_hazard_low)).performClick().assertIsSelected()
+            val originalEta = arrivalText(stripItem(destination))
             val forecastRequests = fixtures.requests
             assertTrue(forecastRequests > 0)
             assertEquals(1, routeRequests.get())
 
             changeDeparture()
-            plannerItem(origin and risk(DesignR.string.ds_hazard_high)).assertIsSelected()
-            assertNotEquals(originalEta, arrivalText(plannerItem(destination)))
+            stripItem(origin and risk(DesignR.string.ds_hazard_high)).assertIsSelected()
+            assertNotEquals(originalEta, arrivalText(stripItem(destination)))
             assertEquals(forecastRequests, fixtures.requests)
             assertEquals(1, routeRequests.get())
         }
@@ -128,21 +126,34 @@ class PlanJourneyAndChangeDepartureTest {
     }
 
     private fun plannerItem(matcher: SemanticsMatcher): SemanticsNodeInteraction {
-        compose.onNode(hasScrollToKeyAction()).performScrollToNode(matcher)
+        compose.onNodeWithTag("journey-list").performScrollToNode(matcher)
         return compose.onNode(matcher).performScrollTo()
     }
 
-    private fun risk(severity: Int): SemanticsMatcher =
-        hasText(context.getString(DesignR.string.ds_hazard_spoken, text(severity)), substring = true)
-
-    private fun arrivalText(checkpoint: SemanticsNodeInteraction): String {
-        val label = text(JourneyR.string.journey_checkpoint_eta).substringBefore('%').trim()
-        return checkpoint
-            .fetchSemanticsNode()
-            .config[SemanticsProperties.Text]
-            .single { it.text.startsWith(label) }
-            .text
+    /** A checkpoint chip in the "Along the way" strip, which scrolls sideways inside the planner. */
+    private fun stripItem(matcher: SemanticsMatcher): SemanticsNodeInteraction {
+        compose.onNodeWithTag("journey-list").performScrollToKey("along-the-way")
+        compose.onNodeWithTag("along-the-way-strip").performScrollToNode(matcher)
+        return compose.onNode(matcher)
     }
+
+    private fun checkpointChip(
+        role: Int,
+        name: String,
+    ): SemanticsMatcher =
+        hasContentDescription(context.getString(JourneyR.string.journey_named_checkpoint, text(role), name), substring = true)
+
+    private fun risk(severity: Int): SemanticsMatcher {
+        val spoken = context.getString(DesignR.string.ds_hazard_spoken, text(severity))
+        return hasText(spoken, substring = true) or hasContentDescription(spoken, substring = true)
+    }
+
+    /** The chip reads "title, arrival clock, sky, temperature, risk"; the clock moves with the departure. */
+    private fun arrivalText(checkpoint: SemanticsNodeInteraction): String =
+        checkpoint
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.ContentDescription]
+            .single()
 
     private fun text(id: Int): String = context.getString(id)
 

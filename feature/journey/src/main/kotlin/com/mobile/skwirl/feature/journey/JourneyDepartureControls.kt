@@ -5,13 +5,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,6 +45,7 @@ internal fun JourneyDepartureControls(
     ready: PlanningState.Ready,
     actions: DepartureControlActions,
     now: Instant,
+    modifier: Modifier = Modifier,
 ) {
     val inputs = ready.plan.inputs
     val zone = inputs.displayZone
@@ -61,30 +61,28 @@ internal fun JourneyDepartureControls(
     val departureText = departureControlTime(selected, localNow.toLocalDate(), format)
     val spacing = SkwirlTheme.spacing
     var pickerOpen by remember(ready.plan, ready.refreshing) { mutableStateOf(false) }
-    OutlinedCard(Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(spacing.space4),
-            verticalArrangement = Arrangement.spacedBy(spacing.space2),
-        ) {
-            Text(
-                text = stringResource(R.string.journey_adjust_departure),
-                modifier = Modifier.semantics { heading() },
-                style = SkwirlTheme.typography.titleLarge,
-            )
-            Text(stringResource(R.string.journey_checkpoint_departure, departureText))
-            Text(stringResource(R.string.journey_checkpoint_eta, departureControlTime(arrival, localNow.toLocalDate(), format)))
-            if (ready.isDeparturePending) {
-                Text(stringResource(R.string.journey_departure_updating), style = SkwirlTheme.typography.bodyMedium)
-            }
-            DepartureSlider(selection.slot, departureText, !ready.refreshing, actions)
-            DepartureButtons(
-                slot = selection.slot,
-                enabled = !ready.refreshing,
-                actions = actions,
-                openPicker = { pickerOpen = true },
-            )
-            DepartureControlStatus(ready, localNow, format)
+    val arrivalText = departureControlTime(arrival, localNow.toLocalDate(), format)
+    JourneyCard(modifier) {
+        Text(
+            text = stringResource(R.string.journey_adjust_departure),
+            modifier = Modifier.semantics { heading() },
+            style = SkwirlTheme.typography.titleLarge,
+        )
+        Text(
+            text = stringResource(R.string.journey_leave_arrive, departureText, arrivalText),
+            style = SkwirlTheme.typography.titleMedium,
+        )
+        if (ready.isDeparturePending) {
+            Text(stringResource(R.string.journey_departure_updating), style = SkwirlTheme.typography.bodyMedium)
         }
+        DepartureSlider(selection.slot, departureText, !ready.refreshing, actions)
+        DepartureButtons(
+            slot = selection.slot,
+            enabled = !ready.refreshing,
+            actions = actions,
+            openPicker = { pickerOpen = true },
+        )
+        DepartureControlStatus(ready, localNow, format)
     }
     if (pickerOpen) {
         DepartureSlotPicker(
@@ -185,10 +183,10 @@ private fun DepartureButtons(
         ) {
             Text(stringResource(R.string.journey_departure_later))
         }
-        OutlinedButton(onClick = openPicker, modifier = Modifier.journeyButton(), enabled = enabled, colors = colors) {
+        TextButton(onClick = openPicker, modifier = Modifier.journeyButton(), enabled = enabled) {
             Text(stringResource(R.string.journey_departure_pick_slot))
         }
-        OutlinedButton(onClick = actions.refresh, modifier = Modifier.journeyButton(), enabled = enabled, colors = colors) {
+        TextButton(onClick = actions.refresh, modifier = Modifier.journeyButton(), enabled = enabled) {
             Text(stringResource(R.string.journey_departure_refresh))
         }
     }
@@ -201,10 +199,10 @@ internal fun departureControlTime(
     format: JourneyRouteFormat,
 ): String {
     if (time == null) return stringResource(R.string.journey_departure_time_unavailable)
-    val label = format.localTime(time)
-    return if (time.toLocalDate() == today.plusDays(1)) {
-        stringResource(R.string.journey_departure_tomorrow, label)
-    } else {
-        label
+    val clock = format.clock(time)
+    return when (time.toLocalDate()) {
+        today -> clock
+        today.plusDays(1) -> stringResource(R.string.journey_departure_tomorrow, clock)
+        else -> "${format.day(time)} $clock"
     }
 }

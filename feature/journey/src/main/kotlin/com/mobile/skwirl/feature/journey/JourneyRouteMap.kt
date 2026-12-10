@@ -1,0 +1,307 @@
+package com.mobile.skwirl.feature.journey
+
+import android.content.Context
+import android.graphics.RectF
+import android.os.Bundle
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
+import com.mobile.skwirl.core.domain.hazard.Severity
+import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapLibreMapOptions
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
+import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.sources.GeoJsonSource
+
+/** Renders the route map for a ready plan; the planner falls back to the schematic in tests and previews. */
+internal typealias RouteMapContent = @Composable (
+    ready: PlanningState.Ready,
+    select: (Long) -> Unit,
+    onDraw: (() -> Unit)?,
+    modifier: Modifier,
+) -> Unit
+
+/**
+ * A keyless MapLibre map on OpenFreeMap tiles (ADR-0014) with the route coloured by hazard and a dot per checkpoint.
+ * Gestures are off so the page scrolls over it; a tap on a dot selects that checkpoint. If the style cannot load
+ * (offline, server down), the route is drawn on a plain background instead. Credits are in the caption below it.
+ */
+@Composable
+internal fun JourneyRouteMap(
+    ready: PlanningState.Ready,
+    select: (Long) -> Unit,
+    onDraw: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val route = ready.plan.providedRoute.route
+    val model =
+        remember(route, ready.evaluation, ready.selectedCheckpointId) {
+            routeMapModel(route, ready.evaluation, ready.selectedCheckpointId)
+        }
+    val dark = SkwirlTheme.colors.sheet.luminance() < HALF
+    val palette = MapPalette(dark, SkwirlTheme.colors.sheet)
+    val padding = with(LocalDensity.current) { MAP_PADDING_DP * density }.toInt()
+    val context = LocalContext.current
+    val holder = remember { RouteMapHolder(createMapView(context)) }
+    val currentSelect by rememberUpdatedState(select)
+    val currentDraw by rememberUpdatedState(onDraw)
+
+    MapLifecycle(holder.view)
+    DisposableEffect(holder) {
+        holder.view.addOnDidFinishRenderingFrameListener { fully, _, _ -> if (fully) currentDraw?.invoke() }
+        holder.view.getMapAsync { map ->
+            holder.map = map
+            map.addOnMapClickListener { latLng ->
+                val point = map.projection.toScreenLocation(latLng)
+                val slop = TAP_SLOP_DP * holder.view.resources.displayMetrics.density
+                map
+                    .queryRenderedFeatures(RectF(point.x - slop, point.y - slop, point.x + slop, point.y + slop), DOTS)
+                    .firstNotNullOfOrNull { it.getStringProperty("id")?.toLongOrNull() }
+                    ?.let(currentSelect)
+                true
+            }
+        }
+        onDispose { }
+    }
+    LaunchedEffect(holder, palette) { holder.loadStyle(palette) }
+    LaunchedEffect(holder, model, padding) { holder.show(model, padding) }
+
+    AndroidView(factory = { holder.view }, modifier = modifier)
+}
+
+private fun createMapView(context: Context): MapView {
+    MapLibre.getInstance(context)
+    val options =
+        MapLibreMapOptions
+            .createFromAttributes(context)
+            .textureMode(true)
+            .attributionEnabled(false)
+            .logoEnabled(false)
+            .compassEnabled(false)
+            .scrollGesturesEnabled(false)
+            .zoomGesturesEnabled(false)
+            .doubleTapGesturesEnabled(false)
+            .rotateGesturesEnabled(false)
+            .tiltGesturesEnabled(false)
+    return MapView(context, options).apply {
+        onCreate(Bundle())
+        // The caption under the map and the checkpoint strip carry everything the map shows.
+        importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+    }
+}
+
+/** Forwards the host lifecycle to the map view and destroys it when it leaves composition. */
+@Composable
+private fun MapLifecycle(view: MapView) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, view) {
+        var started = false
+        var resumed = false
+        val observer =
+            LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_START -> view.onStart().also { started = true }
+                    Lifecycle.Event.ON_RESUME -> view.onResume().also { resumed = true }
+                    Lifecycle.Event.ON_PAUSE -> view.onPause().also { resumed = false }
+                    Lifecycle.Event.ON_STOP -> view.onStop().also { started = false }
+                    else -> Unit
+                }
+            }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            if (resumed) view.onPause()
+            if (started) view.onStop()
+            view.onDestroy()
+        }
+    }
+}
+
+private data class MapPalette(
+    val dark: Boolean,
+    val background: Color,
+) {
+    val styleUrl: String get() = if (dark) DARK_STYLE else LIGHT_STYLE
+}
+
+/** Holds the native map across recompositions; every call runs on the main thread. */
+private class RouteMapHolder(
+    val view: MapView,
+) {
+    var map: MapLibreMap? = null
+    private var style: Style? = null
+    private var model: RouteMapModel? = null
+    private var padding = 0
+    private var fitted: RouteMapBounds? = null
+    private var failedOver = false
+
+    init {
+        view.addOnDidFailLoadingMapListener { _ ->
+            val palette = palette ?: return@addOnDidFailLoadingMapListener
+            if (!failedOver) {
+                failedOver = true
+                apply(Style.Builder().fromJson(blankStyle(palette.background)), palette)
+            }
+        }
+    }
+
+    private var palette: MapPalette? = null
+
+    fun loadStyle(palette: MapPalette) {
+        this.palette = palette
+        failedOver = false
+        apply(Style.Builder().fromUri(palette.styleUrl), palette)
+    }
+
+    private fun apply(
+        builder: Style.Builder,
+        palette: MapPalette,
+    ) {
+        view.getMapAsync { map ->
+            this.map = map
+            style = null
+            map.setStyle(builder) { loaded ->
+                addRouteLayers(loaded, palette.dark)
+                style = loaded
+                model?.let { refresh(loaded, it) }
+            }
+        }
+    }
+
+    fun show(
+        model: RouteMapModel,
+        padding: Int,
+    ) {
+        this.model = model
+        this.padding = padding
+        style?.let { refresh(it, model) }
+    }
+
+    private fun refresh(
+        style: Style,
+        model: RouteMapModel,
+    ) {
+        style.getSourceAs<GeoJsonSource>(LINE_SOURCE)?.setGeoJson(model.lineJson)
+        style.getSourceAs<GeoJsonSource>(DOT_SOURCE)?.setGeoJson(model.checkpointJson)
+        val map = map ?: return
+        if (fitted != model.bounds) {
+            // Fit once per route; a new departure time or selection must not move the camera.
+            fitted = model.bounds
+            view.post {
+                val bounds =
+                    LatLngBounds
+                        .Builder()
+                        .include(LatLng(model.bounds.south, model.bounds.west))
+                        .include(LatLng(model.bounds.north, model.bounds.east))
+                        .build()
+                map.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, padding))
+            }
+        }
+    }
+}
+
+private fun addRouteLayers(
+    style: Style,
+    dark: Boolean,
+) {
+    style.addSource(GeoJsonSource(LINE_SOURCE, EMPTY))
+    style.addSource(GeoJsonSource(DOT_SOURCE, EMPTY))
+    val casing = if (dark) 0xFF0E1013.toInt() else 0xFF2A2D33.toInt()
+    style.addLayer(
+        LineLayer(CASING, LINE_SOURCE).withProperties(
+            PropertyFactory.lineColor(Expression.color(casing)),
+            PropertyFactory.lineWidth(CASING_WIDTH),
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+        ),
+    )
+    style.addLayer(
+        LineLayer(LINE, LINE_SOURCE).withProperties(
+            PropertyFactory.lineColor(severityColor()),
+            PropertyFactory.lineWidth(LINE_WIDTH),
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+        ),
+    )
+    val selected = Expression.eq(Expression.get("selected"), true)
+    style.addLayer(
+        CircleLayer(DOTS, DOT_SOURCE).withProperties(
+            PropertyFactory.circleColor(severityColor()),
+            PropertyFactory.circleRadius(
+                Expression.switchCase(
+                    selected,
+                    Expression.literal(SELECTED_RADIUS),
+                    Expression.eq(Expression.get("end"), true),
+                    Expression.literal(END_RADIUS),
+                    Expression.literal(DOT_RADIUS),
+                ),
+            ),
+            PropertyFactory.circleStrokeColor(if (dark) 0xFF0E1013.toInt() else android.graphics.Color.WHITE),
+            PropertyFactory.circleStrokeWidth(
+                Expression.switchCase(selected, Expression.literal(SELECTED_STROKE), Expression.literal(DOT_STROKE)),
+            ),
+        ),
+    )
+}
+
+/** Vivid map-only hues: the casing gives them contrast on both light and dark tiles. */
+private fun severityColor(): Expression =
+    Expression.match(
+        Expression.get("severity"),
+        Expression.color(UNKNOWN_HUE),
+        Expression.stop(Severity.LOW.name, Expression.color(LOW_HUE)),
+        Expression.stop(Severity.CAUTION.name, Expression.color(CAUTION_HUE)),
+        Expression.stop(Severity.HIGH.name, Expression.color(HIGH_HUE)),
+    )
+
+private fun blankStyle(background: Color): String {
+    val hex = String.format(java.util.Locale.ROOT, "#%06X", background.toArgb() and RGB_MASK)
+    return """{"version":8,"sources":{},"layers":[{"id":"background","type":"background","paint":{"background-color":"$hex"}}]}"""
+}
+
+private const val LIGHT_STYLE = "https://tiles.openfreemap.org/styles/positron"
+private const val DARK_STYLE = "https://tiles.openfreemap.org/styles/dark"
+private const val EMPTY = """{"type":"FeatureCollection","features":[]}"""
+private const val LINE_SOURCE = "skwirl-route"
+private const val DOT_SOURCE = "skwirl-checkpoints"
+private const val CASING = "skwirl-route-casing"
+private const val LINE = "skwirl-route-line"
+private const val DOTS = "skwirl-checkpoint-dots"
+private const val LOW_HUE = 0xFF1FA391.toInt()
+private const val CAUTION_HUE = 0xFFF2B300.toInt()
+private const val HIGH_HUE = 0xFFE5383B.toInt()
+private const val UNKNOWN_HUE = 0xFF9A93B5.toInt()
+private const val RGB_MASK = 0xFFFFFF
+private const val CASING_WIDTH = 8f
+private const val LINE_WIDTH = 5f
+private const val DOT_RADIUS = 4.5f
+private const val END_RADIUS = 6.5f
+private const val SELECTED_RADIUS = 9f
+private const val DOT_STROKE = 1.5f
+private const val SELECTED_STROKE = 3f
+private const val MAP_PADDING_DP = 28f
+private const val TAP_SLOP_DP = 18f
+private const val HALF = 0.5f

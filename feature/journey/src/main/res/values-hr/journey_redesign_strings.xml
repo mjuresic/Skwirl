@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="journey_hero_idle_title">Kamo?</string>
+    <string name="journey_hero_route">%1$s → %2$s</string>
+    <string name="journey_hero_arrive">Dolazak</string>
+    <string name="journey_hero_arrive_on">Dolazak · %1$s</string>
+    <string name="journey_hero_leave">Polazak %1$s · %2$s vožnje</string>
+    <string name="journey_edit_route">Uredi rutu</string>
+    <string name="journey_edit_done">Gotovo</string>
+    <string name="journey_remark_idle">Kamo idemo? Pratit ću nebo cijelim putem.</string>
+    <string name="journey_remark_clear">Cesta izgleda mirno. Uživaj u vožnji!</string>
+    <string name="journey_remark_unknown">Za dio rute još nema prognoze. Pazit ću umjesto tebe.</string>
+    <string name="journey_remark_caution">%1$s oko %2$s. Ništa strašno, samo budi na oprezu.</string>
+    <string name="journey_remark_high">%1$s oko %2$s. Gadna dionica, pogledaj prijedloge polaska niže.</string>
+    <string name="journey_remark_started">Krenuli smo! Pratim nebo umjesto tebe.</string>
+    <string name="journey_map_attribution">Karta © OpenFreeMap · © OpenMapTiles · © suradnici OpenStreetMapa</string>
+    <string name="journey_stat_distance">Udaljenost</string>
+    <string name="journey_stat_drive">Vožnja</string>
+    <string name="journey_stat_drive_estimate">Vožnja, približno</string>
+    <string name="journey_stat_stops">+ %1$s na stajalištima</string>
+    <string name="journey_calm_share">%1$d%% vožnje po mirnom vremenu</string>
+    <string name="journey_leave_arrive">Polazak %1$s · dolazak %2$s</string>
+    <string name="journey_more_options">Više opcija</string>
+    <string name="journey_fewer_options">Manje opcija</string>
+    <string name="journey_forecast_about">O prognozi</string>
+</resources>

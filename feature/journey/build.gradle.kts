@@ -22,6 +22,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.savedstate)
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
+    // Keyless route map (ADR-0014). Only JourneyRouteMap.kt touches it; tests use the drawn schematic instead.
+    implementation(libs.maplibre.android)
 
     testImplementation(libs.androidx.activity.compose)
     testImplementation(libs.androidx.compose.ui.test.junit4)

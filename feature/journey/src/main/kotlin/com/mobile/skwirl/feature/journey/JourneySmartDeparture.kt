@@ -3,23 +3,27 @@ package com.mobile.skwirl.feature.journey
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import com.mobile.skwirl.core.designsystem.component.HazardBadge
+import com.mobile.skwirl.core.designsystem.icon.SkwirlIcons
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.core.domain.journey.DepartureRecommendation
 import com.mobile.skwirl.core.domain.journey.JourneyPlan
@@ -30,7 +34,6 @@ import com.mobile.skwirl.core.domain.journey.rankDepartureSlots
 import com.mobile.skwirl.core.domain.journey.recommendDeparture
 import kotlinx.coroutines.yield
 import java.time.Instant
-import java.time.ZoneId
 import java.time.ZonedDateTime
 
 /** Smart Departure state for one plan: ranked slots (null while ranking runs) and the optional arrival deadline. */
@@ -56,38 +59,31 @@ internal suspend fun rankPlanDepartures(
 internal fun SmartDepartureCard(
     ready: PlanningState.Ready,
     actions: DepartureControlActions,
+    modifier: Modifier = Modifier,
 ) {
     val state = ready.smartDeparture
-    val zone = ready.plan.inputs.displayZone
     val format = rememberRouteFormat()
-    val spacing = SkwirlTheme.spacing
-    OutlinedCard(Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(spacing.space4),
-            verticalArrangement = Arrangement.spacedBy(spacing.space2),
-        ) {
-            Text(
-                text = stringResource(R.string.journey_smart_title),
-                modifier = Modifier.semantics { heading() },
-                style = SkwirlTheme.typography.titleLarge,
-            )
-            Text(stringResource(R.string.journey_smart_fixed_duration))
-            val ranked = state.ranked
-            if (ranked == null) {
-                SmartDepartureStatus(R.string.journey_smart_loading)
-            } else {
-                val defaultDeadline =
-                    ready.plan.initialEvaluation.checkpoints
-                        .last()
-                        .assessed.checkpoint.localArrival
-                DeadlineControls(state.deadline, defaultDeadline, format, ready.canAdjustDeparture, actions.deadline)
-                when (val recommendation = recommendDeparture(ranked, state.deadline)) {
-                    DepartureRecommendation.Unavailable -> SmartDepartureStatus(R.string.journey_smart_unavailable)
-                    DepartureRecommendation.InsufficientForecast -> SmartDepartureStatus(R.string.journey_smart_unknown)
-                    DepartureRecommendation.NoFeasibleOption -> SmartDepartureStatus(R.string.journey_smart_no_feasible)
-                    is DepartureRecommendation.Available -> SmartDepartureOptions(ready, recommendation, zone, format, actions)
-                }
+    JourneyCard(modifier) {
+        Text(
+            text = stringResource(R.string.journey_smart_title),
+            modifier = Modifier.semantics { heading() },
+            style = SkwirlTheme.typography.titleLarge,
+        )
+        val ranked = state.ranked
+        if (ranked == null) {
+            SmartDepartureStatus(R.string.journey_smart_loading)
+        } else {
+            val defaultDeadline =
+                ready.plan.initialEvaluation.checkpoints
+                    .last()
+                    .assessed.checkpoint.localArrival
+            when (val recommendation = recommendDeparture(ranked, state.deadline)) {
+                DepartureRecommendation.Unavailable -> SmartDepartureStatus(R.string.journey_smart_unavailable)
+                DepartureRecommendation.InsufficientForecast -> SmartDepartureStatus(R.string.journey_smart_unknown)
+                DepartureRecommendation.NoFeasibleOption -> SmartDepartureStatus(R.string.journey_smart_no_feasible)
+                is DepartureRecommendation.Available -> SmartDepartureOptions(ready, recommendation, format, actions)
             }
+            DeadlineControls(state.deadline, defaultDeadline, format, ready.canAdjustDeparture, actions.deadline)
         }
     }
 }
@@ -104,9 +100,11 @@ private fun DeadlineControls(
     var invalidTime by remember { mutableStateOf(false) }
     val deadline = current?.atZone(defaultDeadline.zone)
     Column(verticalArrangement = Arrangement.spacedBy(SkwirlTheme.spacing.space2)) {
-        if (deadline != null) Text(stringResource(R.string.journey_smart_deadline_value, format.localTime(deadline)))
+        if (deadline != null) {
+            JourneyIconLine(SkwirlIcons.Clock, stringResource(R.string.journey_smart_deadline_value, format.clock(deadline)))
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(SkwirlTheme.spacing.space2)) {
-            OutlinedButton(
+            TextButton(
                 onClick = {
                     picker = deadline ?: defaultDeadline
                     invalidTime = false
@@ -144,40 +142,61 @@ private fun DeadlineControls(
     }
 }
 
+/** The best departure up front with one Apply; the reasons, ranking rule and alternatives sit behind "More options". */
 @Composable
 private fun SmartDepartureOptions(
     ready: PlanningState.Ready,
     recommendation: DepartureRecommendation.Available,
-    zone: ZoneId,
     format: JourneyRouteFormat,
     actions: DepartureControlActions,
 ) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
     val best = recommendation.options.first()
-    Column(verticalArrangement = Arrangement.spacedBy(SkwirlTheme.spacing.space2)) {
+    val spacing = SkwirlTheme.spacing
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.space3)) {
         Text(
             text = stringResource(R.string.journey_smart_best),
-            style = SkwirlTheme.typography.titleMedium,
-            modifier = Modifier.semantics { heading() },
+            style = SkwirlTheme.typography.labelLarge,
+            color = SkwirlTheme.colorScheme.onSurfaceVariant,
         )
-        SmartDepartureOption(best, zone, format, ready, actions)
-        best.reasons.take(MAX_REASONS).forEach {
+        SmartDepartureOption(best, format, ready, actions, prominent = true)
+        JourneyExpander(
+            expanded = expanded,
+            toggle = { expanded = !expanded },
+            collapsedLabel = stringResource(R.string.journey_more_options),
+            expandedLabel = stringResource(R.string.journey_fewer_options),
+        )
+        if (expanded) {
             Text(
-                stringResource(
-                    R.string.journey_smart_reason,
-                    stringResource(it.kind.labelRes()),
-                    stringResource(it.severity.level().labelRes),
-                ),
+                stringResource(R.string.journey_smart_coverage, best.knownCheckpoints, best.totalCheckpoints),
+                style = SkwirlTheme.typography.bodyMedium,
             )
-        }
-        Text(stringResource(R.string.journey_smart_order))
-        val alternatives = recommendation.options.drop(1).take(MAX_ALTERNATIVES)
-        if (alternatives.isNotEmpty()) {
+            best.reasons.take(MAX_REASONS).forEach {
+                JourneyIconLine(
+                    iconRes = it.severity.level().iconRes,
+                    tint = it.severity.accent(),
+                    text =
+                        stringResource(
+                            R.string.journey_smart_reason,
+                            stringResource(it.kind.labelRes()),
+                            stringResource(it.severity.level().labelRes),
+                        ),
+                )
+            }
             Text(
-                text = stringResource(R.string.journey_smart_alternatives),
-                style = SkwirlTheme.typography.titleMedium,
-                modifier = Modifier.semantics { heading() },
+                stringResource(R.string.journey_smart_order),
+                style = SkwirlTheme.typography.bodySmall,
+                color = SkwirlTheme.colorScheme.onSurfaceVariant,
             )
-            alternatives.forEach { SmartDepartureOption(it, zone, format, ready, actions) }
+            val alternatives = recommendation.options.drop(1).take(MAX_ALTERNATIVES)
+            if (alternatives.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.journey_smart_alternatives),
+                    style = SkwirlTheme.typography.titleSmall,
+                    modifier = Modifier.semantics { heading() },
+                )
+                alternatives.forEach { SmartDepartureOption(it, format, ready, actions, prominent = false) }
+            }
         }
     }
 }
@@ -185,17 +204,23 @@ private fun SmartDepartureOptions(
 @Composable
 private fun SmartDepartureOption(
     option: RankedDeparture,
-    zone: ZoneId,
     format: JourneyRouteFormat,
     ready: PlanningState.Ready,
     actions: DepartureControlActions,
+    prominent: Boolean,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(SkwirlTheme.spacing.space2)) {
-        val departure = format.localTime(option.departure.atZone(zone))
-        Text(stringResource(R.string.journey_checkpoint_departure, departure))
-        Text(stringResource(R.string.journey_checkpoint_eta, format.localTime(option.arrival.atZone(zone))))
-        Text(stringResource(R.string.journey_smart_coverage, option.knownCheckpoints, option.totalCheckpoints))
-        Text(stringResource(option.highestSeverity.level().labelRes))
+    val zone = ready.plan.inputs.displayZone
+    val spacing = SkwirlTheme.spacing
+    val departure = format.clock(option.departure.atZone(zone))
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.space2)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.space3)) {
+            Text(
+                text = stringResource(R.string.journey_leave_arrive, departure, format.clock(option.arrival.atZone(zone))),
+                style = if (prominent) SkwirlTheme.typography.titleLarge else SkwirlTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            HazardBadge(option.highestSeverity.level(), dataMissing = option.knownCheckpoints < option.totalCheckpoints)
+        }
         if (option.reasons.isNotEmpty()) {
             Text(
                 stringResource(
@@ -203,29 +228,35 @@ private fun SmartDepartureOption(
                     format.duration(option.elevatedDuration),
                     format.distance(option.elevatedDistanceMeters),
                 ),
+                style = SkwirlTheme.typography.bodySmall,
+                color = SkwirlTheme.colorScheme.onSurfaceVariant,
             )
         }
         val selection = ready.departure
         val applied = selection.evaluatedSlot == option.slot && selection.slot == option.slot && !selection.failed
-        OutlinedButton(
-            onClick = { actions.select(option.slot, true) },
-            enabled = ready.canAdjustDeparture && !applied,
-            modifier = Modifier.journeyButton(),
-        ) {
-            Text(
-                if (applied) {
-                    stringResource(R.string.journey_smart_selected, departure)
-                } else {
-                    stringResource(R.string.journey_smart_apply, departure)
-                },
-            )
+        val label =
+            if (applied) {
+                stringResource(R.string.journey_smart_selected, departure)
+            } else {
+                stringResource(R.string.journey_smart_apply, departure)
+            }
+        val onClick = { actions.select(option.slot, true) }
+        val enabled = ready.canAdjustDeparture && !applied
+        if (prominent) {
+            FilledTonalButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().journeyButton()) { Text(label) }
+        } else {
+            OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.journeyButton()) { Text(label) }
         }
     }
 }
 
 @Composable
 private fun SmartDepartureStatus(message: Int) {
-    Text(stringResource(message), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    Text(
+        stringResource(message),
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        style = SkwirlTheme.typography.bodyMedium,
+    )
 }
 
 private const val MAX_ALTERNATIVES = 2

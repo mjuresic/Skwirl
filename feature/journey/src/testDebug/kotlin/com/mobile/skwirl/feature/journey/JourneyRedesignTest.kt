@@ -1,0 +1,64 @@
+package com.mobile.skwirl.feature.journey
+
+import com.mobile.skwirl.core.designsystem.component.MascotPose
+import com.mobile.skwirl.core.domain.hazard.HazardKind
+import com.mobile.skwirl.core.domain.hazard.Severity
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.Instant
+
+/** The pure parts of the V-006..V-008 redesign: hero mood, summary figures and the map's GeoJSON. */
+class JourneyRedesignTest {
+    @Test
+    fun moodFollowsTheWorstReasonOnTheRoute() =
+        runBlocking {
+            val evaluation = timelineSamplePlan().initialEvaluation
+            val mood = evaluation.mood()
+            val origin =
+                evaluation.checkpoints
+                    .first()
+                    .assessed.checkpoint
+            assertEquals(JourneyRemark.Hazard(HazardKind.WIND_GUST, Severity.HIGH, origin.localArrival), mood.remark)
+            assertEquals(MascotPose.WINDY, mood.pose)
+        }
+
+    @Test
+    fun summaryFiguresComeFromZones() =
+        runBlocking {
+            val plan = timelineSamplePlan()
+            val evaluation = plan.initialEvaluation
+            assertEquals(Severity.HIGH, evaluation.worstSeverity())
+            // Zones: HIGH 0–25 %, LOW 25–75 %, UNKNOWN 75–100 %.
+            assertEquals(50, evaluation.calmShare(plan.providedRoute.route.totalMeters))
+            assertEquals(null, evaluation.calmShare(0.0))
+        }
+
+    @Test
+    fun mapModelCutsTheLineByZoneAndMarksTheSelectedCheckpoint() =
+        runBlocking {
+            val plan = timelineSamplePlan()
+            val evaluation = plan.initialEvaluation
+            val selected = evaluation.checkpoints[1].checkpointId
+            val model = routeMapModel(plan.providedRoute.route, evaluation, selected)
+
+            val severities = Regex(""""severity":"(\w+)"""").findAll(model.lineJson).map { it.groupValues[1] }.toList()
+            assertEquals(listOf("HIGH", "LOW", "UNKNOWN"), severities)
+            assertEquals(evaluation.checkpoints.size, Regex(""""type":"Point"""").findAll(model.checkpointJson).count())
+            assertEquals(1, Regex(""""selected":true""").findAll(model.checkpointJson).count())
+            assertTrue(model.checkpointJson.contains(""""id":"$selected""""))
+            assertEquals(RouteMapBounds(south = 0.0, west = 0.0, north = 0.0, east = 2.0), model.bounds)
+        }
+
+    @Test
+    fun daylightFollowsTheSun() {
+        val zagreb = 45.81 to 15.98
+        assertTrue(isDaylight(zagreb.first, zagreb.second, Instant.parse("2026-06-21T10:00:00Z")))
+        assertFalse(isDaylight(zagreb.first, zagreb.second, Instant.parse("2026-12-21T17:00:00Z")))
+        // Mid-December sunrise in Zagreb is about 07:30 local (06:30 UTC).
+        assertFalse(isDaylight(zagreb.first, zagreb.second, Instant.parse("2026-12-15T06:00:00Z")))
+        assertTrue(isDaylight(zagreb.first, zagreb.second, Instant.parse("2026-12-15T07:15:00Z")))
+    }
+}
