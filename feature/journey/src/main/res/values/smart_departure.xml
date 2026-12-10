@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="journey_smart_title">Smart Departure</string>
+    <string name="journey_smart_fixed_duration">These comparisons use the same route duration for every departure and exclude traffic changes.</string>
+    <string name="journey_smart_loading">Comparing departure times…</string>
+    <string name="journey_smart_unavailable">Departure comparisons are unavailable for this route.</string>
+    <string name="journey_smart_unknown">There is too little forecast information to recommend a departure.</string>
+    <string name="journey_smart_no_feasible">No departure in this window arrives by your deadline.</string>
+    <string name="journey_smart_deadline_value">Arrive by %1$s</string>
+    <string name="journey_smart_deadline_set">Set arrival deadline</string>
+    <string name="journey_smart_deadline_clear">Clear arrival deadline</string>
+    <string name="journey_smart_best">Best available departure</string>
+    <string name="journey_smart_order">More complete forecast coverage comes first, even when it shows stronger hazards. With equal coverage, lower peak severity comes first, then shorter exposure time and distance, then earlier departure.</string>
+    <string name="journey_smart_coverage">Complete, current checkpoint forecasts: %1$d/%2$d</string>
+    <string name="journey_smart_reason">%1$s · %2$s</string>
+    <string name="journey_smart_exposure">Estimated exposure to elevated hazards: %1$s over %2$s</string>
+    <string name="journey_smart_alternatives">Alternative departures</string>
+    <string name="journey_smart_apply">Apply departure at %1$s</string>
+    <string name="journey_smart_selected">Selected departure: %1$s</string>
+</resources>

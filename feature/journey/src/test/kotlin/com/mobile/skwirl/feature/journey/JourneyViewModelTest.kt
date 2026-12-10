@@ -36,8 +36,11 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -46,6 +49,8 @@ import org.robolectric.annotation.Config
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -118,10 +123,10 @@ class JourneyViewModelTest {
                 var calls = 0
                 val error = JourneyPlanError.Routing(RouteProviderError.RoutingUnavailable)
                 val model =
-                    viewModel(host.get()) {
+                    viewModel(host.get(), repository = {
                         calls++
                         DomainResult.Failure(error)
-                    }
+                    })
                 model.plan()
                 assertEquals(
                     InputProblem.MISSING_PLACE,
@@ -143,6 +148,124 @@ class JourneyViewModelTest {
                 Dispatchers.resetMain()
             }
         }
+
+    @Test
+    fun departureReplayPublishesLatestSlotWithoutNewRoutingOrForecastRequests() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            Dispatchers.setMain(dispatcher)
+            val host = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+            try {
+                var routeCalls = 0
+                var forecastCalls = 0
+                var samples = 0
+                val clock = MutableJourneyClock(testDeparture)
+                val repository =
+                    fixturePlanner(
+                        dispatcher,
+                        onRoute = { routeCalls++ },
+                        onForecast = { forecastCalls++ },
+                        onSample = { samples++ },
+                    )
+                val model = viewModel(host.get(), repository, clock, dispatcher)
+                model.usePreset(::preset)
+                model.plan()
+                advanceUntilIdle()
+                val initial = model.ready()
+                val initialSampleCount = samples
+                val checkpointId =
+                    initial.evaluation.checkpoints
+                        .last()
+                        .checkpointId
+                model.selectCheckpoint(checkpointId)
+
+                for (slot in 1..48) model.selectDepartureSlot(slot, commit = false)
+                advanceUntilIdle()
+                val preview = model.ready()
+                assertLatestDeparturePreview(initial, preview, checkpointId)
+                assertEquals(initialSampleCount + preview.evaluation.checkpoints.size, samples)
+                assertEquals(1, routeCalls)
+                assertEquals(1, forecastCalls)
+
+                model.finishDepartureSelection()
+                assertEquals(preview.evaluation, model.ready().departure.announcement)
+                model.selectDepartureSlot(47, commit = true)
+                advanceUntilIdle()
+                assertEquals(model.ready().evaluation, model.ready().departure.announcement)
+
+                clock.time = testDeparture.plus(Duration.ofHours(2))
+                model.selectDepartureSlot(46, commit = false)
+                model.refreshDepartureAnchor()
+                advanceUntilIdle()
+                assertEquals(0, model.ready().departure.slot)
+                assertEquals(clock.time, model.ready().evaluation.departure)
+                assertEquals(clock.time, model.state.value.draft.departure)
+                assertEquals(model.ready().evaluation, model.ready().departure.announcement)
+                assertEquals(2, routeCalls)
+                assertEquals(2, forecastCalls)
+            } finally {
+                host.pause().stop().destroy()
+                Dispatchers.resetMain()
+            }
+        }
+
+    @Test
+    fun startWaitsForDepartureEvaluation() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            Dispatchers.setMain(dispatcher)
+            val host = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+            try {
+                val model = viewModel(host.get(), fixturePlanner(dispatcher), MutableJourneyClock(testDeparture), dispatcher)
+                model.usePreset(::preset)
+                model.plan()
+                advanceUntilIdle()
+                model.selectDepartureSlot(1, commit = true)
+
+                assertTrue(model.ready().isDeparturePending)
+                model.setStarted(true)
+                assertFalse(model.ready().started)
+
+                advanceUntilIdle()
+                assertFalse(model.ready().isDeparturePending)
+                model.setStarted(true)
+                assertTrue(model.ready().started)
+                assertEquals(testDeparture.plus(Duration.ofMinutes(30)), model.ready().evaluation.departure)
+            } finally {
+                host.pause().stop().destroy()
+                Dispatchers.resetMain()
+            }
+        }
+
+    @Test
+    fun slotOutsideTheDisplayZoneRangeHasNoLocalTime() {
+        val latestSaved = LocalDateTime.MAX.toInstant(ZoneOffset.MAX).atZone(ZoneOffset.UTC)
+        assertEquals(latestSaved.plusHours(18), departureSlotLocalTime(latestSaved, 36))
+        assertNull(departureSlotLocalTime(latestSaved, 37))
+    }
+
+    private fun assertLatestDeparturePreview(
+        initial: PlanningState.Ready,
+        preview: PlanningState.Ready,
+        checkpointId: Long,
+    ) {
+        val offset = Duration.ofHours(24)
+        assertSame(initial.plan, preview.plan)
+        assertEquals(checkpointId, preview.selectedCheckpointId)
+        assertEquals(testDeparture.plus(offset), preview.evaluation.departure)
+        assertEquals(
+            initial.evaluation.checkpoints
+                .last()
+                .assessed.checkpoint.arrival
+                .plus(offset),
+            preview.evaluation.checkpoints
+                .last()
+                .assessed.checkpoint.arrival,
+        )
+        assertNull(preview.departure.announcement)
+    }
+
+    private fun JourneyViewModel.ready(): PlanningState.Ready = state.value.planning as PlanningState.Ready
 
     private fun assertRestored(
         original: JourneyDraft,
@@ -173,10 +296,12 @@ class JourneyViewModelTest {
     private fun viewModel(
         activity: ComponentActivity,
         repository: RouteRepository,
+        clock: Clock = TestClock,
+        dispatcher: CoroutineDispatcher = Dispatchers.Default,
     ): JourneyViewModel {
         val factory =
             viewModelFactory {
-                initializer { JourneyViewModel(createSavedStateHandle(), TestPlaceSearch, repository, TestClock) }
+                initializer { JourneyViewModel(createSavedStateHandle(), TestPlaceSearch, repository, clock, dispatcher) }
             }
         return ViewModelProvider(activity, factory)[JourneyViewModel::class.java]
     }
@@ -196,9 +321,15 @@ private object TestPlaceSearch : PlaceSearchRepository {
     ): DomainResult.Success<List<Place>> = DomainResult.Success(listOf(testStop, SecondStop).filter { it.name == query })
 }
 
-private fun fixturePlanner(dispatcher: CoroutineDispatcher): RouteRepository =
+private fun fixturePlanner(
+    dispatcher: CoroutineDispatcher,
+    onRoute: () -> Unit = {},
+    onForecast: () -> Unit = {},
+    onSample: () -> Unit = {},
+): RouteRepository =
     PlanningRouteRepository(
         RouteProvider { points ->
+            onRoute()
             val route =
                 Route.create(
                     points.zipWithNext { start, end ->
@@ -208,17 +339,35 @@ private fun fixturePlanner(dispatcher: CoroutineDispatcher): RouteRepository =
             DomainResult.Success(ProvidedRoute(route.value, points, RouteSource.DEMO_FIXTURE))
         },
         object : RouteForecastRepository {
-            override suspend fun load(checkpoints: List<TimedCheckpoint>) = DomainResult.Success(checkpoints.map { MissingForecast })
+            override suspend fun load(checkpoints: List<TimedCheckpoint>): DomainResult.Success<List<CheckpointForecast>> {
+                onForecast()
+                return DomainResult.Success(checkpoints.map { MissingForecast(onSample) })
+            }
         },
         TestClock,
         dispatcher,
     )
 
-private object MissingForecast : CheckpointForecast {
+private class MissingForecast(
+    private val onSample: () -> Unit,
+) : CheckpointForecast {
     override val source = WeatherSource.OpenMeteo
     override val retrievedAt = null
     override val expiresAt = null
     override val refreshError = null
 
-    override fun sample(arrival: Instant): Nothing? = null
+    override fun sample(arrival: Instant): Nothing? {
+        onSample()
+        return null
+    }
+}
+
+private class MutableJourneyClock(
+    var time: Instant,
+) : Clock() {
+    override fun instant(): Instant = time
+
+    override fun getZone(): ZoneId = ZoneOffset.UTC
+
+    override fun withZone(zone: ZoneId): Clock = Clock.fixed(time, zone)
 }

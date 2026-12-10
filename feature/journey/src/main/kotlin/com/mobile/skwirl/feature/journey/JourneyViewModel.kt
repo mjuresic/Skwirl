@@ -4,19 +4,25 @@ import android.os.Bundle
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mobile.skwirl.core.domain.journey.JourneyEvaluation
 import com.mobile.skwirl.core.domain.journey.JourneyInputs
 import com.mobile.skwirl.core.domain.journey.JourneyPlan
 import com.mobile.skwirl.core.domain.journey.JourneyPlanError
 import com.mobile.skwirl.core.domain.journey.RouteRepository
+import com.mobile.skwirl.core.domain.journey.departureSlotIndices
+import com.mobile.skwirl.core.domain.journey.evaluateDepartureSlot
 import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.place.PlaceSearchRepository
 import com.mobile.skwirl.core.domain.result.DomainResult
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Clock
 import java.time.Instant
 import javax.inject.Inject
@@ -28,9 +34,7 @@ internal data class JourneyUiState(
 ) {
     fun selectCheckpoint(id: Long): JourneyUiState {
         val ready = planning as? PlanningState.Ready ?: return this
-        return if (ready.plan.initialEvaluation.checkpoints
-                .any { it.checkpointId == id }
-        ) {
+        return if (ready.evaluation.checkpoints.any { it.checkpointId == id }) {
             copy(planning = ready.copy(selectedCheckpointId = id))
         } else {
             this
@@ -39,7 +43,7 @@ internal data class JourneyUiState(
 
     fun setStarted(started: Boolean): JourneyUiState {
         val ready = planning as? PlanningState.Ready ?: return this
-        return copy(planning = ready.copy(started = started))
+        return if (started && !ready.canStart) this else copy(planning = ready.copy(started = started))
     }
 }
 
@@ -61,123 +65,233 @@ internal sealed interface PlanningState {
         val plan: JourneyPlan,
         val selectedCheckpointId: Long? = null,
         val started: Boolean = false,
-    ) : PlanningState
+        val departure: JourneyDepartureSelection = JourneyDepartureSelection(plan.initialEvaluation),
+        val refreshing: Boolean = false,
+        val refreshError: JourneyPlanError? = null,
+    ) : PlanningState {
+        val evaluation: JourneyEvaluation get() = departure.evaluation
+        val isDeparturePending: Boolean get() = departure.slot != departure.evaluatedSlot
+        val canAdjustDeparture: Boolean get() = !refreshing && !started
+        val canStart: Boolean get() = !refreshing && !isDeparturePending
+    }
 }
 
 // Keep the planner's UI event handlers on its lifecycle owner.
 @Suppress("TooManyFunctions")
 @HiltViewModel
-internal class JourneyViewModel
+internal class JourneyViewModel(
+    private val savedState: SavedStateHandle,
+    searchRepository: PlaceSearchRepository,
+    private val routeRepository: RouteRepository,
+    private val clock: Clock,
+    private val evaluationDispatcher: CoroutineDispatcher,
+    val mapTiming: JourneyMapTiming = JourneyMapTiming { awaitDraw -> awaitDraw() },
+) : ViewModel() {
     @Inject
     constructor(
-        private val savedState: SavedStateHandle,
+        savedState: SavedStateHandle,
         searchRepository: PlaceSearchRepository,
-        private val routeRepository: RouteRepository,
-        private val clock: Clock,
-    ) : ViewModel() {
-        private val restored = JourneySavedState.decode(savedState.get<Any>(JourneySavedState.KEY) as? Bundle)
-        private val mutableState = MutableStateFlow(JourneyUiState(restored ?: JourneyDraft()))
-        val state = mutableState.asStateFlow()
-        val search = JourneySearch(searchRepository, viewModelScope)
-        private var nextStopId = restored?.stops.orEmpty().size
-        private var validationAttempt = 0
-        private var request: Job? = null
+        routeRepository: RouteRepository,
+        clock: Clock,
+        mapTiming: JourneyMapTiming,
+    ) : this(savedState, searchRepository, routeRepository, clock, Dispatchers.Default.limitedParallelism(1), mapTiming)
 
-        fun choosePlace(place: Place) {
-            val slot = search.selection(place) ?: return
-            search.close()
-            edit(state.value.draft.withPlace(slot, place))
-        }
+    private val restored = JourneySavedState.decode(savedState.get<Any>(JourneySavedState.KEY) as? Bundle)
+    private val mutableState = MutableStateFlow(JourneyUiState(restored ?: JourneyDraft()))
+    val state = mutableState.asStateFlow()
+    val search = JourneySearch(searchRepository, viewModelScope)
+    private var nextStopId = restored?.stops.orEmpty().size
+    private var validationAttempt = 0
+    private var request: Job? = null
+    private var departureRequest: Job? = null
 
-        fun addStop() {
-            val draft = state.value.draft
-            if (draft.stops.size < MAX_STOPS) edit(draft.copy(stops = draft.stops + StopDraft(nextStopId++)))
-        }
+    fun choosePlace(place: Place) {
+        val slot = search.selection(place) ?: return
+        search.close()
+        edit(state.value.draft.withPlace(slot, place))
+    }
 
-        fun removeStop(id: Int) {
-            val draft = state.value.draft
-            if (search.state.value?.slot == PlaceSlot.Stop(id)) search.close()
-            edit(draft.copy(stops = draft.stops.filterNot { it.id == id }))
-        }
+    fun addStop() {
+        val draft = state.value.draft
+        if (draft.stops.size < MAX_STOPS) edit(draft.copy(stops = draft.stops + StopDraft(nextStopId++)))
+    }
 
-        fun moveStop(
-            id: Int,
-            earlier: Boolean,
-        ) {
-            val draft = state.value.draft
-            val index = draft.stops.indexOfFirst { it.id == id }
-            val target = if (earlier) index - 1 else index + 1
-            if (index < 0 || target !in draft.stops.indices) return
-            val reordered = draft.stops.toMutableList()
-            reordered.add(target, reordered.removeAt(index))
-            edit(draft.copy(stops = reordered.toList()))
-        }
+    fun removeStop(id: Int) {
+        val draft = state.value.draft
+        if (search.state.value?.slot == PlaceSlot.Stop(id)) search.close()
+        edit(draft.copy(stops = draft.stops.filterNot { it.id == id }))
+    }
 
-        fun setMinutes(
-            id: Int,
-            minutes: String,
-        ) {
-            val draft = state.value.draft
-            val stops = draft.stops.map { if (it.id == id) it.copy(minutes = minutes.take(MAX_DURATION_LENGTH)) else it }
-            edit(draft.copy(stops = stops))
-        }
+    fun moveStop(
+        id: Int,
+        earlier: Boolean,
+    ) {
+        val draft = state.value.draft
+        val index = draft.stops.indexOfFirst { it.id == id }
+        val target = if (earlier) index - 1 else index + 1
+        if (index < 0 || target !in draft.stops.indices) return
+        val reordered = draft.stops.toMutableList()
+        reordered.add(target, reordered.removeAt(index))
+        edit(draft.copy(stops = reordered.toList()))
+    }
 
-        fun changeDeparture(departure: Instant?) = edit(state.value.draft.copy(departure = departure))
+    fun setMinutes(
+        id: Int,
+        minutes: String,
+    ) {
+        val draft = state.value.draft
+        val stops = draft.stops.map { if (it.id == id) it.copy(minutes = minutes.take(MAX_DURATION_LENGTH)) else it }
+        edit(draft.copy(stops = stops))
+    }
 
-        fun selectCheckpoint(id: Long) {
-            mutableState.value = state.value.selectCheckpoint(id)
-        }
+    fun changeDeparture(departure: Instant?) = edit(state.value.draft.copy(departure = departure))
 
-        fun setStarted(started: Boolean) {
-            mutableState.value = state.value.setStarted(started)
-        }
+    fun selectCheckpoint(id: Long) {
+        mutableState.value = state.value.selectCheckpoint(id)
+    }
 
-        fun now(): Instant = clock.instant()
+    fun setStarted(started: Boolean) {
+        mutableState.value = state.value.setStarted(started)
+    }
 
-        fun usePreset(preset: (Instant) -> JourneyInputs) {
-            val inputs = preset(clock.instant())
-            search.close()
-            edit(
-                JourneyDraft(
-                    origin = Place("Krk", inputs.displayZone, inputs.origin),
-                    destination = Place("Zagreb", inputs.displayZone, inputs.destination),
-                    departure = inputs.departure,
-                ),
-            )
-        }
+    fun now(): Instant = clock.instant()
 
-        fun plan() {
-            val current = state.value
-            if (current.planning == PlanningState.Loading) return
-            when (val input = current.draft.toInputs(clock.instant())) {
-                is DomainResult.Failure -> {
-                    mutableState.value = current.copy(validation = ValidationFeedback(input.error, ++validationAttempt))
-                }
+    fun usePreset(preset: (Instant) -> JourneyInputs) {
+        val inputs = preset(clock.instant())
+        search.close()
+        edit(
+            JourneyDraft(
+                origin = Place("Krk", inputs.displayZone, inputs.origin),
+                destination = Place("Zagreb", inputs.displayZone, inputs.destination),
+                departure = inputs.departure,
+            ),
+        )
+    }
 
-                is DomainResult.Success -> {
-                    val draft = state.value.draft.copy(departure = input.value.departure)
-                    edit(draft, PlanningState.Loading)
-                    request =
-                        viewModelScope.launch {
-                            val result = routeRepository.plan(input.value)
-                            ensureActive()
-                            val status =
-                                when (result) {
-                                    is DomainResult.Success -> PlanningState.Ready(result.value)
-                                    is DomainResult.Failure -> PlanningState.Failed(result.error)
-                                }
-                            mutableState.value = JourneyUiState(draft, status)
-                        }
-                }
+    fun plan() {
+        val current = state.value
+        if (current.planning == PlanningState.Loading || (current.planning as? PlanningState.Ready)?.refreshing == true) return
+        when (val input = current.draft.toInputs(clock.instant())) {
+            is DomainResult.Failure -> {
+                mutableState.value = current.copy(validation = ValidationFeedback(input.error, ++validationAttempt))
+            }
+
+            is DomainResult.Success -> {
+                val draft = state.value.draft.copy(departure = input.value.departure)
+                edit(draft, PlanningState.Loading)
+                request =
+                    viewModelScope.launch {
+                        val result = routeRepository.plan(input.value)
+                        ensureActive()
+                        val status =
+                            when (result) {
+                                is DomainResult.Success -> PlanningState.Ready(result.value)
+                                is DomainResult.Failure -> PlanningState.Failed(result.error)
+                            }
+                        mutableState.value = JourneyUiState(draft, status)
+                    }
             }
         }
-
-        private fun edit(
-            draft: JourneyDraft,
-            planning: PlanningState = PlanningState.Idle,
-        ) {
-            request?.cancel()
-            savedState[JourneySavedState.KEY] = JourneySavedState.encode(draft)
-            mutableState.value = JourneyUiState(draft, planning)
-        }
     }
+
+    fun selectDepartureSlot(
+        slot: Int,
+        commit: Boolean,
+    ) {
+        val ready =
+            (state.value.planning as? PlanningState.Ready)
+                ?.takeIf { it.canAdjustDeparture && slot in departureSlotIndices } ?: return
+        if (slot == ready.departure.slot && !ready.departure.failed) {
+            if (commit) finishDepartureSelection()
+            return
+        }
+        departureRequest?.cancel()
+        updateReady(
+            ready.copy(
+                departure = ready.departure.copy(slot = slot, committed = commit, failed = false),
+                refreshError = null,
+            ),
+        )
+        departureRequest =
+            viewModelScope.launch {
+                val result =
+                    withContext(evaluationDispatcher) {
+                        ready.plan.evaluateDepartureSlot(slot, clock.instant())
+                    }
+                ensureActive()
+                val current = state.value.planning as? PlanningState.Ready ?: return@launch
+                val selection = current.departure
+                updateReady(
+                    current.copy(
+                        departure =
+                            when (result) {
+                                is DomainResult.Success -> {
+                                    selection.copy(
+                                        evaluatedSlot = slot,
+                                        evaluation = result.value,
+                                        announcement = if (selection.committed) result.value else selection.announcement,
+                                    )
+                                }
+
+                                is DomainResult.Failure -> {
+                                    selection.copy(slot = selection.evaluatedSlot, failed = true)
+                                }
+                            },
+                    ),
+                )
+            }
+    }
+
+    fun finishDepartureSelection() {
+        val ready = state.value.planning as? PlanningState.Ready ?: return
+        val selection = ready.departure
+        if (ready.refreshing || selection.committed || selection.failed) return
+        val announcement =
+            if (selection.slot == selection.evaluatedSlot) selection.evaluation else selection.announcement
+        updateReady(ready.copy(departure = selection.copy(committed = true, announcement = announcement)))
+    }
+
+    fun refreshDepartureAnchor() {
+        val ready = state.value.planning as? PlanningState.Ready ?: return
+        if (!ready.canAdjustDeparture) return
+        departureRequest?.cancel()
+        val original = ready.plan.inputs
+        val inputs = JourneyInputs(original.origin, original.destination, original.stops, clock.instant(), original.displayZone)
+        val departure = ready.departure.copy(slot = ready.departure.evaluatedSlot, committed = true, failed = false)
+        updateReady(ready.copy(departure = departure, refreshing = true, refreshError = null))
+        request =
+            viewModelScope.launch {
+                val result = routeRepository.plan(inputs)
+                ensureActive()
+                val current = state.value.planning as? PlanningState.Ready ?: return@launch
+                when (result) {
+                    is DomainResult.Success -> {
+                        val draft = state.value.draft.copy(departure = result.value.inputs.departure)
+                        savedState[JourneySavedState.KEY] = JourneySavedState.encode(draft)
+                        val initial = result.value.initialEvaluation
+                        val selection = JourneyDepartureSelection(initial, announcement = initial)
+                        val updated = JourneyUiState(draft, PlanningState.Ready(result.value, departure = selection))
+                        mutableState.value = current.selectedCheckpointId?.let(updated::selectCheckpoint) ?: updated
+                    }
+
+                    is DomainResult.Failure -> {
+                        updateReady(current.copy(refreshing = false, refreshError = result.error))
+                    }
+                }
+            }
+    }
+
+    private fun updateReady(ready: PlanningState.Ready) {
+        mutableState.value = state.value.copy(planning = ready)
+    }
+
+    private fun edit(
+        draft: JourneyDraft,
+        planning: PlanningState = PlanningState.Idle,
+    ) {
+        request?.cancel()
+        departureRequest?.cancel()
+        savedState[JourneySavedState.KEY] = JourneySavedState.encode(draft)
+        mutableState.value = JourneyUiState(draft, planning)
+    }
+}

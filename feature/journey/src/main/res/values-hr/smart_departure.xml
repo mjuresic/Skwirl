@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="journey_smart_title">Pametni polazak</string>
+    <string name="journey_smart_fixed_duration">Usporedba za svaki polazak koristi isto trajanje putovanja i ne uzima u obzir promjene u prometu.</string>
+    <string name="journey_smart_loading">Usporedba vremena polaska…</string>
+    <string name="journey_smart_unavailable">Usporedba vremena polaska nije dostupna za ovu rutu.</string>
+    <string name="journey_smart_unknown">Nema dovoljno podataka iz prognoze za preporuku vremena polaska.</string>
+    <string name="journey_smart_no_feasible">Nijedan polazak u ovom razdoblju ne omogućuje dolazak do zadanog roka.</string>
+    <string name="journey_smart_deadline_value">Najkasniji dolazak: %1$s</string>
+    <string name="journey_smart_deadline_set">Postavi rok dolaska</string>
+    <string name="journey_smart_deadline_clear">Ukloni rok dolaska</string>
+    <string name="journey_smart_best">Najbolji dostupni polazak</string>
+    <string name="journey_smart_order">Prednost imaju polasci s potpunijom prognozom, čak i kad ona pokazuje izraženije opasnosti. Ako je pokrivenost jednaka, prednost imaju niža najviša razina opasnosti, zatim kraće trajanje i manja udaljenost izloženosti te raniji polazak.</string>
+    <string name="journey_smart_coverage">Potpuna i aktualna prognoza po kontrolnim točkama: %1$d/%2$d</string>
+    <string name="journey_smart_reason">%1$s · %2$s</string>
+    <string name="journey_smart_exposure">Procijenjena izloženost povišenoj razini opasnosti: %1$s na %2$s</string>
+    <string name="journey_smart_alternatives">Druga vremena polaska</string>
+    <string name="journey_smart_apply">Primijeni polazak u %1$s</string>
+    <string name="journey_smart_selected">Odabrani polazak: %1$s</string>
+</resources>

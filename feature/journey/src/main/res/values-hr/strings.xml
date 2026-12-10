@@ -108,4 +108,14 @@
     <string name="journey_weather_snow_showers">Snježni pljuskovi</string>
     <string name="journey_weather_thunderstorm">Grmljavinsko nevrijeme</string>
     <string name="journey_weather_unknown">Vremenski uvjeti nepoznati</string>
+    <string name="journey_adjust_departure">Prilagodi polazak</string>
+    <string name="journey_departure_earlier">30 min ranije</string>
+    <string name="journey_departure_later">30 min kasnije</string>
+    <string name="journey_departure_pick_slot">Odaberi vrijeme polaska</string>
+    <string name="journey_departure_refresh">Osvježi prognozu od sada</string>
+    <string name="journey_departure_refreshing">Osvježavanje prognoze za rutu…</string>
+    <string name="journey_departure_updating">Ažuriranje vremena na ruti…</string>
+    <string name="journey_departure_time_unavailable">Vrijeme polaska nije dostupno</string>
+    <string name="journey_departure_tomorrow">Sutra · %1$s</string>
+    <string name="journey_departure_selected_risk">Odabrani polazak · %1$s. %2$s</string>
 </resources>

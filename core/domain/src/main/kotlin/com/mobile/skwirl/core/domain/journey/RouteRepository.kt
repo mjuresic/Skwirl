@@ -30,6 +30,7 @@ class PlanningRouteRepository(
     private val forecastRepository: RouteForecastRepository,
     private val clock: Clock,
     private val dispatcher: CoroutineDispatcher,
+    private val measureInitialEvaluation: (() -> JourneyPlan) -> JourneyPlan = { evaluate -> evaluate() },
 ) : RouteRepository {
     private val sampler = CheckpointSampler(clock)
 
@@ -75,7 +76,12 @@ class PlanningRouteRepository(
 
             is DomainResult.Success -> {
                 if (loaded.value.size == checkpoints.size) {
-                    DomainResult.Success(JourneyPlan(inputs, route, checkpoints, loaded.value, clock.instant()))
+                    val evaluatedAt = clock.instant()
+                    val plan =
+                        measureInitialEvaluation {
+                            JourneyPlan(inputs, route, checkpoints, loaded.value, evaluatedAt)
+                        }
+                    DomainResult.Success(plan)
                 } else {
                     DomainResult.Failure(JourneyPlanError.ForecastCountMismatch)
                 }

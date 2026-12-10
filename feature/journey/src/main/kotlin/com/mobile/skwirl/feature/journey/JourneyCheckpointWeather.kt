@@ -60,7 +60,7 @@ internal fun CheckpointForecastDetails(
 }
 
 @StringRes
-private fun HazardKind.labelRes(): Int =
+internal fun HazardKind.labelRes(): Int =
     when (this) {
         HazardKind.WIND_GUST -> R.string.journey_reason_gust
         HazardKind.LOW_VISIBILITY -> R.string.journey_reason_visibility

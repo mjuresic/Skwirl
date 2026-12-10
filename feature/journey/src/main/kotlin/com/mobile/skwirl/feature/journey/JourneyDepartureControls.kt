@@ -1,0 +1,208 @@
+package com.mobile.skwirl.feature.journey
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
+import com.mobile.skwirl.core.domain.journey.departureSlotIndices
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZonedDateTime
+import kotlin.math.roundToInt
+
+internal data class DepartureControlActions(
+    val select: (slot: Int, commit: Boolean) -> Unit = { _, _ -> },
+    val finish: () -> Unit = {},
+    val refresh: () -> Unit = {},
+)
+
+@Composable
+internal fun JourneyDepartureControls(
+    ready: PlanningState.Ready,
+    actions: DepartureControlActions,
+    now: Instant,
+) {
+    val inputs = ready.plan.inputs
+    val zone = inputs.displayZone
+    val anchor = inputs.departure.atZone(zone)
+    val selection = ready.departure
+    val localNow = now.atZone(zone)
+    val selected = departureSlotLocalTime(anchor, selection.slot)
+    val arrival =
+        ready.evaluation.checkpoints
+            .last()
+            .assessed.checkpoint.localArrival
+    val format = rememberRouteFormat()
+    val departureText = departureControlTime(selected, localNow.toLocalDate(), format)
+    val spacing = SkwirlTheme.spacing
+    var pickerOpen by remember(ready.plan, ready.refreshing) { mutableStateOf(false) }
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(spacing.space4),
+            verticalArrangement = Arrangement.spacedBy(spacing.space2),
+        ) {
+            Text(
+                text = stringResource(R.string.journey_adjust_departure),
+                modifier = Modifier.semantics { heading() },
+                style = SkwirlTheme.typography.titleLarge,
+            )
+            Text(stringResource(R.string.journey_checkpoint_departure, departureText))
+            Text(stringResource(R.string.journey_checkpoint_eta, departureControlTime(arrival, localNow.toLocalDate(), format)))
+            if (ready.isDeparturePending) {
+                Text(stringResource(R.string.journey_departure_updating), style = SkwirlTheme.typography.bodyMedium)
+            }
+            DepartureSlider(selection.slot, departureText, !ready.refreshing, actions)
+            DepartureButtons(
+                slot = selection.slot,
+                enabled = !ready.refreshing,
+                actions = actions,
+                openPicker = { pickerOpen = true },
+            )
+            DepartureControlStatus(ready, localNow, format)
+        }
+    }
+    if (pickerOpen) {
+        DepartureSlotPicker(
+            anchor = anchor,
+            today = localNow.toLocalDate(),
+            selectedSlot = selection.slot,
+            format = format,
+            select = { slot ->
+                pickerOpen = false
+                actions.select(slot, true)
+            },
+            dismiss = { pickerOpen = false },
+        )
+    }
+}
+
+@Composable
+private fun DepartureSlider(
+    slot: Int,
+    departureText: String,
+    enabled: Boolean,
+    actions: DepartureControlActions,
+) {
+    val label = stringResource(R.string.journey_adjust_departure)
+    val earlier = stringResource(R.string.journey_departure_earlier)
+    val later = stringResource(R.string.journey_departure_later)
+    val range = departureSlotIndices.first.toFloat()..departureSlotIndices.last.toFloat()
+    val slider = remember { SliderState(slot.toFloat(), departureSlotIndices.count() - 2, range) }
+    slider.value = slot.toFloat()
+    Slider(
+        state = slider,
+        onValueChange = { actions.select(it.roundToInt(), false) },
+        onValueChangeFinished = actions.finish,
+        enabled = enabled,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = JourneyTouchTarget)
+                .semantics {
+                    contentDescription = label
+                    stateDescription = departureText
+                    if (enabled) {
+                        setProgress { value ->
+                            val target = value.roundToInt().coerceIn(departureSlotIndices)
+                            if (target == slot) {
+                                false
+                            } else {
+                                actions.select(target, true)
+                                true
+                            }
+                        }
+                        customActions =
+                            buildList {
+                                if (slot > departureSlotIndices.first) {
+                                    add(
+                                        CustomAccessibilityAction(earlier) {
+                                            actions.select(slot - 1, true)
+                                            true
+                                        },
+                                    )
+                                }
+                                if (slot < departureSlotIndices.last) {
+                                    add(
+                                        CustomAccessibilityAction(later) {
+                                            actions.select(slot + 1, true)
+                                            true
+                                        },
+                                    )
+                                }
+                            }
+                    }
+                },
+    )
+}
+
+@Composable
+private fun DepartureButtons(
+    slot: Int,
+    enabled: Boolean,
+    actions: DepartureControlActions,
+    openPicker: () -> Unit,
+) {
+    val colors = ButtonDefaults.outlinedButtonColors(disabledContentColor = SkwirlTheme.colorScheme.onSurfaceVariant)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(SkwirlTheme.spacing.space2)) {
+        OutlinedButton(
+            onClick = { actions.select(slot - 1, true) },
+            modifier = Modifier.journeyButton(),
+            enabled = enabled && slot > departureSlotIndices.first,
+            colors = colors,
+        ) {
+            Text(stringResource(R.string.journey_departure_earlier))
+        }
+        OutlinedButton(
+            onClick = { actions.select(slot + 1, true) },
+            modifier = Modifier.journeyButton(),
+            enabled = enabled && slot < departureSlotIndices.last,
+            colors = colors,
+        ) {
+            Text(stringResource(R.string.journey_departure_later))
+        }
+        OutlinedButton(onClick = openPicker, modifier = Modifier.journeyButton(), enabled = enabled, colors = colors) {
+            Text(stringResource(R.string.journey_departure_pick_slot))
+        }
+        OutlinedButton(onClick = actions.refresh, modifier = Modifier.journeyButton(), enabled = enabled, colors = colors) {
+            Text(stringResource(R.string.journey_departure_refresh))
+        }
+    }
+}
+
+@Composable
+internal fun departureControlTime(
+    time: ZonedDateTime?,
+    today: LocalDate,
+    format: JourneyRouteFormat,
+): String {
+    if (time == null) return stringResource(R.string.journey_departure_time_unavailable)
+    val label = format.localTime(time)
+    return if (time.toLocalDate() == today.plusDays(1)) {
+        stringResource(R.string.journey_departure_tomorrow, label)
+    } else {
+        label
+    }
+}

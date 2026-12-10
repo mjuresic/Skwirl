@@ -7,12 +7,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
+import com.mobile.skwirl.core.domain.hazard.Severity
+import com.mobile.skwirl.core.domain.journey.JourneyEvaluation
+import java.time.ZonedDateTime
 
 @Composable
 internal fun RouteStatus(
@@ -41,4 +45,68 @@ internal fun RouteStatus(
             )
         }
     }
+}
+
+@Composable
+internal fun DepartureControlStatus(
+    ready: PlanningState.Ready,
+    localNow: ZonedDateTime,
+    format: JourneyRouteFormat,
+) {
+    val message =
+        when {
+            ready.refreshing -> {
+                stringResource(R.string.journey_departure_refreshing)
+            }
+
+            ready.refreshError != null -> {
+                stringResource(ready.refreshError.messageRes())
+            }
+
+            ready.departure.failed -> {
+                stringResource(R.string.journey_departure_range)
+            }
+
+            else -> {
+                ready.departure.announcement
+                    ?.let { departureAnnouncement(it, localNow, format) }
+                    .orEmpty()
+            }
+        }
+    Text(
+        text = message,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        style = SkwirlTheme.typography.bodyMedium,
+    )
+}
+
+@Composable
+private fun departureAnnouncement(
+    evaluation: JourneyEvaluation,
+    localNow: ZonedDateTime,
+    format: JourneyRouteFormat,
+): String {
+    val severity =
+        remember(evaluation) {
+            val severities = evaluation.zones.map { it.severity }
+            when {
+                Severity.HIGH in severities -> Severity.HIGH
+                Severity.CAUTION in severities -> Severity.CAUTION
+                Severity.UNKNOWN in severities || severities.isEmpty() -> Severity.UNKNOWN
+                else -> Severity.LOW
+            }
+        }
+    val time = departureControlTime(evaluation.departure.atZone(localNow.zone), localNow.toLocalDate(), format)
+    val riskLabel = stringResource(severity.level().labelRes)
+    val partial = remember(evaluation) { evaluation.zones.any { it.missingFields.isNotEmpty() } }
+    val risk =
+        stringResource(
+            if (partial && severity != Severity.UNKNOWN) {
+                com.mobile.skwirl.core.designsystem.R.string.ds_hazard_spoken_data_missing
+            } else {
+                com.mobile.skwirl.core.designsystem.R.string.ds_hazard_spoken
+            },
+            riskLabel,
+        )
+    return stringResource(R.string.journey_departure_selected_risk, time, risk)
 }

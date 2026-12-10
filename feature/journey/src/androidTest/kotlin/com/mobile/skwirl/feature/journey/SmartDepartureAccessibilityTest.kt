@@ -1,0 +1,65 @@
+package com.mobile.skwirl.feature.journey
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
+import com.mobile.skwirl.core.domain.hazard.Severity
+import com.mobile.skwirl.core.domain.journey.RankedDeparture
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.time.Duration
+
+@RunWith(AndroidJUnit4::class)
+class SmartDepartureAccessibilityTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    @Test
+    fun applyCommitsTheRankedSlotAndDeadlineStatusIsAnnounced() {
+        val ready = PlanningState.Ready(runBlocking { timelineSamplePlan() })
+        val departure = departureSlotTime(ready.plan.inputs.departure, 2)
+        val arrival = departure.plusSeconds(3_600)
+        val state =
+            SmartDepartureState().apply {
+                ranked =
+                    listOf(
+                        RankedDeparture(2, departure, arrival, 3, 3, Severity.LOW, Duration.ZERO, 0.0, emptyList()),
+                    )
+            }
+        var selection: Pair<Int, Boolean>? = null
+        rule.setContent {
+            SkwirlTheme(reduceMotion = true) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    SmartDepartureCard(ready, state, DepartureControlActions(select = { slot, commit -> selection = slot to commit }))
+                }
+            }
+        }
+
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val title = context.getString(R.string.journey_smart_title)
+        val applyPrefix = context.getString(R.string.journey_smart_apply, "").trim()
+        rule.onNodeWithText(title).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        rule.onNode(hasText(applyPrefix, substring = true)).performScrollTo().performClick()
+        rule.runOnIdle {
+            assertEquals(2 to true, selection)
+            state.deadline = arrival.minusNanos(1)
+        }
+        val noFeasible = context.getString(R.string.journey_smart_no_feasible)
+        rule.onNodeWithText(noFeasible).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
+    }
+}

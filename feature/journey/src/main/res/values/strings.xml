@@ -107,4 +107,14 @@
     <string name="journey_weather_snow_showers">Snow showers</string>
     <string name="journey_weather_thunderstorm">Thunderstorm</string>
     <string name="journey_weather_unknown">Conditions unknown</string>
+    <string name="journey_adjust_departure">Adjust departure</string>
+    <string name="journey_departure_earlier">30 min earlier</string>
+    <string name="journey_departure_later">30 min later</string>
+    <string name="journey_departure_pick_slot">Choose departure time</string>
+    <string name="journey_departure_refresh">Refresh for current time</string>
+    <string name="journey_departure_refreshing">Refreshing route forecasts…</string>
+    <string name="journey_departure_updating">Updating route weather…</string>
+    <string name="journey_departure_time_unavailable">Departure time unavailable</string>
+    <string name="journey_departure_tomorrow">Tomorrow · %1$s</string>
+    <string name="journey_departure_selected_risk">Departure selected · %1$s. %2$s</string>
 </resources>

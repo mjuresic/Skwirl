@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,10 +29,12 @@ internal fun RouteSummary(
     planning: PlanningState.Ready,
     setStarted: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    mapDraw: JourneyMapDraw? = null,
 ) {
     val plan = planning.plan
     val route = plan.providedRoute.route
-    val evaluation = plan.initialEvaluation
+    val evaluation = planning.evaluation
+    val schematic = remember(route, evaluation) { evaluation.toRouteSchematic(route.totalMeters) }
     val forecast = remember(evaluation) { evaluation.forecastStatus() }
     val format = rememberRouteFormat()
     val stops = plan.inputs.stops.fold(Duration.ZERO) { total, stop -> total.plus(stop.dwell) }
@@ -69,16 +72,18 @@ internal fun RouteSummary(
                 style = SkwirlTheme.typography.bodyMedium,
             )
             RouteForecastSummary(forecast, evaluation.evaluatedAt, format)
-            JourneyStartButton(planning.started, setStarted)
+            JourneyRouteSchematic(schematic, planning.selectedCheckpointId, journeyMapDrawModifier(mapDraw))
+            JourneyStartButton(planning, setStarted)
         }
     }
 }
 
 @Composable
 private fun JourneyStartButton(
-    started: Boolean,
+    planning: PlanningState.Ready,
     setStarted: (Boolean) -> Unit,
 ) {
+    val started = planning.started
     Column(verticalArrangement = Arrangement.spacedBy(SkwirlTheme.spacing.space2)) {
         if (started) {
             Text(
@@ -86,7 +91,12 @@ private fun JourneyStartButton(
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
-        Button(onClick = { setStarted(!started) }, modifier = Modifier.journeyButton()) {
+        Button(
+            onClick = { setStarted(!started) },
+            modifier = Modifier.journeyButton(),
+            enabled = started || planning.canStart,
+            colors = ButtonDefaults.buttonColors(disabledContentColor = SkwirlTheme.colorScheme.onSurfaceVariant),
+        ) {
             Text(stringResource(if (started) R.string.journey_end else R.string.journey_start))
         }
     }

@@ -89,7 +89,7 @@ internal fun DepartureField(
 }
 
 @Composable
-private fun DepartureDialogs(
+internal fun DepartureDialogs(
     initial: ZonedDateTime,
     onSelect: (Instant?) -> Unit,
     onDismiss: () -> Unit,

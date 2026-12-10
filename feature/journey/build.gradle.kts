@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.skwirl.android.library)
     alias(libs.plugins.skwirl.android.compose)
     alias(libs.plugins.skwirl.hilt)
+    id("skwirl.screenshot")
 }
 
 android {
@@ -23,6 +24,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
 
     testImplementation(libs.androidx.activity.compose)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
