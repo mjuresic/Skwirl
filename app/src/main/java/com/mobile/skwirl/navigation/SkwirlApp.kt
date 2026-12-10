@@ -28,10 +28,12 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.navigation3.ui.defaultPredictivePopTransitionSpec
 import androidx.window.core.layout.WindowSizeClass
 import com.mobile.skwirl.BuildConfig
+import com.mobile.skwirl.core.data.journey.JourneyPresets
 import com.mobile.skwirl.core.designsystem.component.skwirlFocusRing
 import com.mobile.skwirl.core.designsystem.theme.SkwirlMotion
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.core.designsystem.theme.isLargeFont
+import com.mobile.skwirl.feature.journey.JourneyScreen
 import com.mobile.skwirl.feature.weather.WeatherPlacesHost
 import com.mobile.skwirl.feature.weather.search.ui.PlaceSearchScreen
 import com.mobile.skwirl.feature.weather.search.ui.SearchTransition
@@ -184,7 +186,7 @@ private fun skwirlEntryProvider(
                     transition = SearchTransition(sharedTransitionScope, LocalNavAnimatedContentScope.current),
                 )
             }
-            entry<JourneyKey> { JourneyPlaceholderScreen() }
+            entry<JourneyKey> { JourneyScreen(krkToZagreb = JourneyPresets::krkToZagreb) }
         }
     }
 }

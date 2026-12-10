@@ -1,0 +1,60 @@
+package com.mobile.skwirl.feature.journey
+
+import com.mobile.skwirl.core.domain.place.Place
+import com.mobile.skwirl.core.domain.place.PlaceSearchRepository
+import com.mobile.skwirl.core.domain.result.DomainResult
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class JourneySearchTest {
+    @Test
+    fun debounceAndCancellationKeepOnlyCurrentSlotResults() =
+        runTest {
+            val calls = mutableListOf<Pair<String, String?>>()
+            val repository =
+                object : PlaceSearchRepository {
+                    override suspend fun search(
+                        query: String,
+                        limit: Int,
+                        language: String?,
+                    ): DomainResult.Success<List<Place>> {
+                        calls += query to language
+                        return withContext(NonCancellable) {
+                            if (query == "Kr") {
+                                delay(1_000)
+                                DomainResult.Success(listOf(testOrigin))
+                            } else {
+                                DomainResult.Success(listOf(testDestination))
+                            }
+                        }
+                    }
+                }
+            val search = JourneySearch(repository, this)
+            search.open(PlaceSlot.Origin)
+            search.query("K", "hr")
+            advanceTimeBy(300)
+            assertEquals(emptyList<Pair<String, String?>>(), calls)
+            search.query("Kr", "hr")
+            advanceTimeBy(300)
+            runCurrent()
+            assertEquals(listOf("Kr" to "hr"), calls)
+
+            search.open(PlaceSlot.Destination)
+            search.query("Za", "hr", immediate = true)
+            runCurrent()
+            assertEquals(PlaceSlot.Destination, search.selection(testDestination))
+            advanceTimeBy(1_000)
+            runCurrent()
+            assertNull(search.selection(testOrigin))
+            assertEquals(PlaceSlot.Destination, search.selection(testDestination))
+        }
+}

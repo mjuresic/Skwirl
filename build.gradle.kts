@@ -42,6 +42,7 @@ dependencies {
     kover(project(":core:data"))
     kover(project(":core:designsystem"))
     kover(project(":core:domain"))
+    kover(project(":feature:journey"))
     kover(project(":feature:weather"))
 }
 
