@@ -19,6 +19,6 @@ enum class TopLevelDestination(
     JOURNEY(JourneyKey, R.string.nav_journey, R.drawable.ic_nav_journey, R.drawable.ic_nav_journey_selected),
 }
 
-/** The destinations this build offers. Journey stays hidden until P1 (ADR-0010). */
+/** The destinations this build offers. Journey is on by default and can be built out with `-Pskwirl.journey=false`. */
 fun enabledDestinations(journeyEnabled: Boolean): List<TopLevelDestination> =
     TopLevelDestination.entries.filter { it != TopLevelDestination.JOURNEY || journeyEnabled }

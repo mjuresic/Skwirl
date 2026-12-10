@@ -81,8 +81,8 @@ android {
         // Runs instrumented tests in HiltTestApplication.
         testInstrumentationRunner = "com.mobile.skwirl.SkwirlTestRunner"
 
-        // Journey is a P1 placeholder, hidden until then (ADR-0010). `-Pskwirl.journey=true` shows it.
-        val journeyEnabled = providers.gradleProperty("skwirl.journey").map(String::toBoolean).getOrElse(false)
+        // Journey ships on by default (owner, 2026-12-10). `-Pskwirl.journey=false` builds the Weather-only app (ADR-0010).
+        val journeyEnabled = providers.gradleProperty("skwirl.journey").map(String::toBoolean).getOrElse(true)
         buildConfigField("boolean", "JOURNEY_ENABLED", journeyEnabled.toString())
         buildConfigField("String", "MAPBOX_ACCESS_TOKEN", "\"$mapboxAccessToken\"")
         // True only when Firebase plugins and SDKs are wired into this build (ADR-0006).

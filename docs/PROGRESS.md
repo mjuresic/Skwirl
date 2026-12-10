@@ -10,7 +10,7 @@ The canonical checkout is on local `main` with W-022 (`f5256f4`), J-005 (`a99166
 ## Next eligible tasks (dependencies done)
 
 1. Complete remaining Weather release evidence. Native Android per-app language selection passed on API 37.
-2. Journey J-010, J-012, J-013 and J-014: Claude lead took over from t3code on 2026-12-10, fixed the review findings and passed the full host gate on branch `squad/J-012-014-claude-repair`. Before merging to `main`, it still needs owner approval, Journey goldens recorded on Linux CI, and the device CUJ plus connected tests. Journey stays off in the submission build.
+2. Journey J-010, J-012, J-013 and J-014: Claude lead took over from t3code on 2026-12-10, fixed the review findings and passed the full host gate on branch `squad/J-012-014-claude-repair`. Integrated into `main` (`84081bf`) with owner approval, including Journey goldens recorded on Linux CI. The device CUJ and connected tests are still not run. Journey is on by default since 2026-12-10.
 3. ~~Replace provisional artwork with the official illustrations~~ done by V-001 (2026-12-10).
 4. Polish follow-ups (owner, 2026-12-10), not yet tasks:
    - ~~CI is red only on screenshot goldens~~ done 2026-12-10: Linux CI is the golden source (B-6, ADR-0004 addendum).
@@ -145,6 +145,7 @@ Expand a range row into individual rows when its first task starts.
 
 ## Decisions log
 
+- 2026-12-10 — Owner: turn Journey on by default for the submission (`JOURNEY_ENABLED` defaults to true; `-Pskwirl.journey=false` gives the Weather-only build). This supersedes the earlier "Journey stays off" delivery note in SPEC and PLAN for the checkpoint closed by J-014. W-020 manual release evidence is deferred until the owner has reviewed the whole app.
 - 2026-12-10 — Owner asked for a better SKWIRL title and a launch with more love, delivered as V-005:
   - **The platform branding image is gone.** Android 12+ splash branding is a small static image under the icon, so
     the wordmark moved into a Compose Canvas intro drawn over the app after the splash hands over.

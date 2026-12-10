@@ -2,7 +2,8 @@
 
 Skwirl is a native Android weather app and an interview showcase built with Kotlin and Jetpack Compose.
 Search for a city or use your current location to see current conditions, hourly weather and a daily outlook.
-Journey Planner and Smart Departure are planned behind `JOURNEY_ENABLED` and stay off in the submission build.
+The Journey tab plans a route, shows forecast hazards at timed checkpoints and suggests a better departure time.
+Without a Mapbox token it uses offline route presets. Build with `-Pskwirl.journey=false` for the Weather-only app.
 Live Trip Guard and deterministic trip replay are deferred. See the [product contract](SPEC.md) and
 [implementation status](docs/IMPLEMENTATION_STATUS.md).
 
@@ -16,7 +17,8 @@ Live Trip Guard and deterministic trip replay are deferred. See the [product con
 | Accessibility | Automated checks recorded. Human assistive-technology and API 33 checks are open |
 | Tests and automated quality gates | Local gate passed. Device coverage has gaps listed in [Testing](docs/TESTING.md) |
 | Observability | No-op build verified. Live Firebase verification is pending |
-| README and CI | Setup documented and workflow present. Fresh-clone build and hosted CI execution are open |
+| Journey Planner and Smart Departure | Implemented with offline route presets, a departure slider, an accessible checkpoint timeline and route schematic, and smart departure ranking. Live Mapbox routing needs a token |
+| README and CI | Setup documented. Fresh-clone build and hosted GitHub Actions CI pass, including Linux screenshot verification |
 
 ## Screenshots
 

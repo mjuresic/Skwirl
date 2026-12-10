@@ -49,7 +49,7 @@ callbacks, so they depend on neither Navigation 3 nor each other.
 
 | Aspect | Behaviour |
 |---|---|
-| Destinations | Weather (start); Journey only with `BuildConfig.JOURNEY_ENABLED` (`-Pskwirl.journey=true`) |
+| Destinations | Weather (start); Journey via `BuildConfig.JOURNEY_ENABLED`, on by default (`-Pskwirl.journey=false` removes it) |
 | Back stacks | One per destination, saved across rotation and process death |
 | Back | Pops the current stack, then returns to Weather, then leaves the app |
 | Layout | Bar below 600 dp width, rail from 600 dp (expanded at large font), none with a single destination |

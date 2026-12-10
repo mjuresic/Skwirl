@@ -80,7 +80,7 @@ class PlanJourneyAndChangeDepartureTest {
 
     @Test
     fun planJourneyAndChangeDeparture() {
-        assumeTrue("Run with -Pskwirl.journey=true", BuildConfig.JOURNEY_ENABLED)
+        assumeTrue("Journey is disabled in this build (-Pskwirl.journey=false)", BuildConfig.JOURNEY_ENABLED)
         hilt.inject()
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.onNode(hasContentDescription(text(R.string.nav_journey)) or hasText(text(R.string.nav_journey))).performClick()

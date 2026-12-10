@@ -1,8 +1,8 @@
 # Weather demo script
 
 A walkthrough of about four minutes for a reviewer or an interview, using the debug build on an emulator or phone
-running Android 13 (API 33) or later. Journey Planner is off in this build (`JOURNEY_ENABLED`), so the demo covers
-Weather only. Captures of each step are in the [README](../README.md#screenshots).
+running Android 13 (API 33) or later. This script covers Weather; the Journey tab is
+summarised in the README. Captures of each step are in the [README](../README.md#screenshots).
 
 ## Before you start
 
