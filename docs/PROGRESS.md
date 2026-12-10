@@ -13,8 +13,7 @@ The canonical checkout is on local `main` with W-022 (`f5256f4`), J-005 (`a99166
 2. Continue the J-008 and J-011 worktrees from their existing checkpoints. Journey stays off in the submission build until complete.
 3. ~~Replace provisional artwork with the official illustrations~~ done by V-001 (2026-12-10).
 4. Polish follow-ups (owner, 2026-12-10), not yet tasks:
-   - **CI is red only on screenshot goldens** (B-6). Fix before delivery: make Linux CI the golden source (record
-     there, commit the goldens, local `qualityCheck` without Roborazzi verify). Do not add a tolerance to get green.
+   - ~~CI is red only on screenshot goldens~~ done 2026-12-10: Linux CI is the golden source (B-6, ADR-0004 addendum).
    - **Use my location** with *Approximate* times out on the stock emulator, which has no network location
      provider. This is not a main-path bug (README limits, `docs/DEMO.md`). Check on a physical device; a faster
      fallback message on timeout is optional polish.
@@ -59,7 +58,7 @@ progress text.
 | B-3 | Mapbox public token / downloads token | J-005, J-010 | routing-unavailable state + timeline/schematic fallback |
 | B-4 | Firebase project + `google-services.json` | T-009 configured path, Q-005 | verified no-op build; live verification pending |
 | B-5 | ~~No Lottie MCP~~ resolved 2026-12-08: LottieFiles MCP (claude.ai connector) verified from a delegated Claude session; direct `lottiefiles`/`creator-mcp` servers still need interactive auth (not needed) | D-004 | — |
-| B-6 | ~~No Git remote~~ partly resolved 2026-12-10: `origin` = github.com/mjuresic/Skwirl (public), `main` pushed with owner approval. CI runs but is red: only the Roborazzi verify fails (8 `WeatherScreenshotTest` goldens, antialiasing on curved edges, macOS arm64 goldens vs Linux x64). Spotless, detekt, lint, other unit tests, release and minified builds pass on CI. `gh` CLI not installed | T-011 green CI | decide the golden source (record on Linux CI, local verify off) before delivery |
+| B-6 | ~~No Git remote~~ resolved 2026-12-10: `origin` = github.com/mjuresic/Skwirl (public), `main` pushed with owner approval. Roborazzi goldens failed on Linux (antialiasing on curved edges vs macOS arm64), so Linux CI became the golden source (`69b3adb`: CI verifies, `screenshots/*` branches record, local gate skips unless `-Pskwirl.verifyScreenshots=true`). 96 goldens recorded by run 48455943075 and committed in `bc3cca6`; **CI run 48457569279 on `bc3cca6`: Quality gate success**. No tolerance added. `ci.yml` comment on goldens is stale (needs a `workflow`-scope token to edit). | T-011 green CI | — |
 | B-7 | No API 33 system image / physical device | W-015 min-API run, Q-002 | install image; benchmarks marked pending |
 | B-8 | ~~agy writer permissions~~ resolved: owner added scoped allow rules; still no curl / out-of-cwd reads | — | inline data in briefs |
 | B-9 | ~~Android CLI update~~ done (1.1.17123800); telemetry still on unless `--no-metrics` is passed | — | always pass `--no-metrics` |
@@ -313,4 +312,4 @@ Expand a range row into individual rows when its first task starts.
 2. **Claim** the task in this file (`in-progress (orchestrator: t3code; writer …; reviewer …; date)`) before any worker starts.
 3. **Pending owner decisions:** T3 adoption (ADR-0007 addendum); Detekt 2.x alpha use if 1.23.8 fails (T-005); mascot artwork
    (B-2); Git remote for CI (T-011, B-6); install an API 33 emulator image (B-7); Mapbox/Firebase credentials later (B-3, B-4).
-4. **Active blockers:** B-2, B-3, B-4, B-6, B-7, B-10 (table above); none blocks T-004, T-005, D-001, D-002, D-006.
+4. **Active blockers:** B-2, B-3, B-4, B-7, B-10 (table above); none blocks T-004, T-005, D-001, D-002, D-006.
