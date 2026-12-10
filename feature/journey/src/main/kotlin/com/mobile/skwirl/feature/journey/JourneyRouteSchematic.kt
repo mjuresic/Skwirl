@@ -1,13 +1,16 @@
 package com.mobile.skwirl.feature.journey
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -22,6 +25,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mobile.skwirl.core.designsystem.component.HazardIcon
+import com.mobile.skwirl.core.designsystem.component.colors
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.core.domain.hazard.Severity
 
@@ -84,27 +89,38 @@ internal fun JourneyRouteSchematic(
     }
 }
 
+/** Each level as a small tinted pill (V-014): its sign, its word and the line pattern it draws on the band. */
 @Composable
 private fun SchematicLegend(strokes: Map<Severity, SchematicStroke>) {
-    val gap = SkwirlTheme.spacing.space2
+    val spacing = SkwirlTheme.spacing
     FlowRow(
         modifier = Modifier.clearAndSetSemantics {},
-        horizontalArrangement = Arrangement.spacedBy(SkwirlTheme.spacing.space4),
-        verticalArrangement = Arrangement.spacedBy(gap),
+        horizontalArrangement = Arrangement.spacedBy(spacing.space2),
+        verticalArrangement = Arrangement.spacedBy(spacing.space2),
     ) {
         for ((severity, stroke) in strokes) {
+            val level = severity.level()
+            val colors = level.colors()
             Row(
+                modifier =
+                    Modifier
+                        .background(colors.container, CircleShape)
+                        .padding(start = spacing.space1, end = spacing.space3, top = spacing.space1, bottom = spacing.space1),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(gap),
+                horizontalArrangement = Arrangement.spacedBy(spacing.space2),
             ) {
-                Canvas(Modifier.width(28.dp).height(12.dp)) {
-                    drawSchematicStroke(stroke, Offset(0f, center.y), Offset(size.width, center.y))
+                HazardIcon(level, size = LegendIcon)
+                Text(stringResource(level.labelRes), style = SkwirlTheme.typography.labelMedium, color = colors.onContainer)
+                Canvas(Modifier.width(LegendSwatch).height(LegendIcon)) {
+                    drawSchematicStroke(stroke, Offset(0f, center.y), Offset(size.width, center.y), width = 3.dp)
                 }
-                Text(stringResource(severity.level().labelRes), style = SkwirlTheme.typography.bodySmall)
             }
         }
     }
 }
+
+private val LegendIcon = 16.dp
+private val LegendSwatch = 18.dp
 
 private data class SchematicStroke(
     val color: Color,
@@ -116,9 +132,10 @@ private fun DrawScope.drawSchematicStroke(
     stroke: SchematicStroke,
     start: Offset,
     end: Offset,
+    width: Dp = 5.dp,
 ) {
     val effect = if (stroke.dash > 0.dp) PathEffect.dashPathEffect(floatArrayOf(stroke.dash.toPx(), stroke.gap.toPx())) else null
-    drawLine(stroke.color, start, end, strokeWidth = 5.dp.toPx(), pathEffect = effect)
+    drawLine(stroke.color, start, end, strokeWidth = width.toPx(), pathEffect = effect)
 }
 
 /** The hazard band and checkpoint markers use separate lanes so dense markers never cover a hazard segment. */

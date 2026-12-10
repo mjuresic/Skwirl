@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original Skwirl artwork (V-014): HIGH severity, octagon, filled sign shape. Tinted with the hazard accent; ds_ic_hazard_high_mark sits on top. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M8.1,2.6H15.9L21.4,8.1V15.9L15.9,21.4H8.1L2.6,15.9V8.1Z"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.6" />
+</vector>

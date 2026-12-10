@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original Skwirl artwork (V-014): UNKNOWN severity, rounded square, filled sign shape. Tinted with the hazard accent; ds_ic_hazard_unknown_mark sits on top. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M6,2.8H18A3.2,3.2 0 0,1 21.2,6V18A3.2,3.2 0 0,1 18,21.2H6A3.2,3.2 0 0,1 2.8,18V6A3.2,3.2 0 0,1 6,2.8Z"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.6" />
+</vector>

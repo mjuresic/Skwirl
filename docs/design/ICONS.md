@@ -40,12 +40,15 @@ variant is deferred (not required by VISUAL_DIRECTION §5).
 
 ## Hazard severity (TOKENS.md §2, shapes differ by outline)
 
-| Level | File | Shape |
-|---|---|---|
-| LOW | `ds_ic_hazard_low.xml` | Circle with horizontal bar (no check mark or shield) |
-| CAUTION | `ds_ic_hazard_caution.xml` | Triangle with "!" |
-| HIGH | `ds_ic_hazard_high.xml` | Octagon with "!" |
-| UNKNOWN | `ds_ic_hazard_unknown.xml` | Dashed circle with "?" |
+Since V-014, risk is shown with `HazardIcon`: a filled sign tinted with the level's accent and a mark punched in its
+container colour, always next to the word. The outlined files below remain for places that draw a single tinted icon.
+
+| Level | Filled sign + mark (`HazardIcon`) | Outlined (single tint) | Shape |
+|---|---|---|---|
+| LOW | `ds_ic_hazard_low_sign.xml` + `_mark` | `ds_ic_hazard_low.xml` | Disc with horizontal bar (no check mark or shield) |
+| CAUTION | `ds_ic_hazard_caution_sign.xml` + `_mark` | `ds_ic_hazard_caution.xml` | Triangle with "!" |
+| HIGH | `ds_ic_hazard_high_sign.xml` + `_mark` | `ds_ic_hazard_high.xml` | Octagon with "!" |
+| UNKNOWN | `ds_ic_hazard_unknown_sign.xml` + `_mark` | `ds_ic_hazard_unknown.xml` | Rounded square with "?" (outlined: dashed circle) |
 
 ## Status and data (`SkwirlIcons`)
 

@@ -20,6 +20,8 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import com.mobile.skwirl.core.designsystem.component.HazardIcon
+import com.mobile.skwirl.core.designsystem.component.HazardLevel
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 
 internal val JourneySheetMaxWidth = 720.dp
@@ -64,6 +66,23 @@ internal fun JourneyExpander(
             contentDescription = null,
             modifier = Modifier.padding(start = SkwirlTheme.spacing.space1).size(18.dp).rotate(if (expanded) EXPANDED_DEGREES else 0f),
         )
+    }
+}
+
+/** A hazard reason: the level's sign (V-014) and one line of text. */
+@Composable
+internal fun JourneyHazardLine(
+    level: HazardLevel,
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(SkwirlTheme.spacing.space2),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        HazardIcon(level)
+        Text(text, style = SkwirlTheme.typography.bodyMedium)
     }
 }
 

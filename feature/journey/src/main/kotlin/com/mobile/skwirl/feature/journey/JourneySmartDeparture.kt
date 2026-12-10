@@ -172,9 +172,8 @@ private fun SmartDepartureOptions(
                 style = SkwirlTheme.typography.bodyMedium,
             )
             best.reasons.take(MAX_REASONS).forEach {
-                JourneyIconLine(
-                    iconRes = it.severity.level().iconRes,
-                    tint = it.severity.accent(),
+                JourneyHazardLine(
+                    level = it.severity.level(),
                     text =
                         stringResource(
                             R.string.journey_smart_reason,

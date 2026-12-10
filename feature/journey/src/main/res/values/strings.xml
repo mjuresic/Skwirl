@@ -76,7 +76,7 @@
     <string name="journey_checkpoint_departure">Leave · %1$s</string>
     <string name="journey_checkpoint_temperature_unavailable">temperature unavailable</string>
     <string name="journey_checkpoint_weather_unavailable">Weather forecast unavailable</string>
-    <string name="journey_hazard_summary_hour">Worst hour · %1$s</string>
+    <string name="journey_hazard_summary_hour">Risk from the %1$s forecast</string>
     <string name="journey_checkpoint_age">Forecast age at planning · %1$s</string>
     <string name="journey_checkpoint_stale">Stale forecast at planning · %1$s old</string>
     <string name="journey_reason">%1$s · %2$s risk</string>

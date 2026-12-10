@@ -77,7 +77,7 @@
     <string name="journey_checkpoint_departure">Polazak · %1$s</string>
     <string name="journey_checkpoint_temperature_unavailable">temperatura nije dostupna</string>
     <string name="journey_checkpoint_weather_unavailable">Vremenska prognoza nije dostupna</string>
-    <string name="journey_hazard_summary_hour">Najgori sat · %1$s</string>
+    <string name="journey_hazard_summary_hour">Rizik prema prognozi za %1$s</string>
     <string name="journey_checkpoint_age">Starost prognoze pri planiranju · %1$s</string>
     <string name="journey_checkpoint_stale">Zastarjela prognoza pri planiranju · starost %1$s</string>
     <string name="journey_reason">%1$s · razina rizika: %2$s</string>

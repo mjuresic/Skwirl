@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.mobile.skwirl.core.designsystem.icon.WeatherIcon
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.core.domain.hazard.HazardKind
+import com.mobile.skwirl.core.domain.hazard.Severity
 import com.mobile.skwirl.core.domain.journey.JourneyCheckpointEvaluation
 import com.mobile.skwirl.core.domain.journey.RouteWeatherSample
 import com.mobile.skwirl.core.domain.weather.WeatherCategory
@@ -66,7 +67,8 @@ internal fun CheckpointForecastDetails(
     val zone = step.assessed.checkpoint.displayZone
     Column(verticalArrangement = Arrangement.spacedBy(SkwirlTheme.spacing.space2)) {
         ForecastHeadline(sample, format)
-        if (sample.hazardHours.isNotEmpty()) {
+        // Which forecast hour the rating comes from; only worth saying when there is a risk to explain (V-014).
+        if (sample.hazardHours.isNotEmpty() && assessment.severity in RiskSeverities) {
             Text(
                 stringResource(R.string.journey_hazard_summary_hour, format.clock(assessment.hour.atZone(zone))),
                 style = SkwirlTheme.typography.bodyMedium,
@@ -77,9 +79,8 @@ internal fun CheckpointForecastDetails(
             val label = stringResource(reason.kind.labelRes())
             val at = reasonHours[reason]
             val severity = stringResource(reason.severity.level().labelRes)
-            JourneyIconLine(
-                iconRes = reason.severity.level().iconRes,
-                tint = reason.severity.accent(),
+            JourneyHazardLine(
+                level = reason.severity.level(),
                 text =
                     if (at == null) {
                         stringResource(R.string.journey_reason, label, severity)
@@ -133,3 +134,5 @@ internal fun WeatherCategory?.labelRes(): Int =
         WeatherCategory.THUNDERSTORM -> R.string.journey_weather_thunderstorm
         WeatherCategory.UNKNOWN, null -> R.string.journey_weather_unknown
     }
+
+private val RiskSeverities = setOf(Severity.CAUTION, Severity.HIGH)

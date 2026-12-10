@@ -2,8 +2,8 @@ package com.mobile.skwirl.core.designsystem.component
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
@@ -24,6 +24,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mobile.skwirl.core.designsystem.R
 import com.mobile.skwirl.core.designsystem.theme.HazardColors
@@ -33,15 +35,28 @@ import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 enum class HazardLevel(
     @param:StringRes val labelRes: Int,
     @param:DrawableRes val iconRes: Int,
+    @param:DrawableRes internal val signRes: Int,
+    @param:DrawableRes internal val markRes: Int,
 ) {
-    LOW(R.string.ds_hazard_low, R.drawable.ds_ic_hazard_low),
-    CAUTION(R.string.ds_hazard_caution, R.drawable.ds_ic_hazard_caution),
-    HIGH(R.string.ds_hazard_high, R.drawable.ds_ic_hazard_high),
-    UNKNOWN(R.string.ds_hazard_unknown, R.drawable.ds_ic_hazard_unknown),
+    LOW(R.string.ds_hazard_low, R.drawable.ds_ic_hazard_low, R.drawable.ds_ic_hazard_low_sign, R.drawable.ds_ic_hazard_low_mark),
+    CAUTION(
+        R.string.ds_hazard_caution,
+        R.drawable.ds_ic_hazard_caution,
+        R.drawable.ds_ic_hazard_caution_sign,
+        R.drawable.ds_ic_hazard_caution_mark,
+    ),
+    HIGH(R.string.ds_hazard_high, R.drawable.ds_ic_hazard_high, R.drawable.ds_ic_hazard_high_sign, R.drawable.ds_ic_hazard_high_mark),
+    UNKNOWN(
+        R.string.ds_hazard_unknown,
+        R.drawable.ds_ic_hazard_unknown,
+        R.drawable.ds_ic_hazard_unknown_sign,
+        R.drawable.ds_ic_hazard_unknown_mark,
+    ),
 }
 
+/** The level's colours: [HazardColors.accent] for the sign, [HazardColors.container] behind the word. */
 @Composable
-private fun HazardLevel.colors(): HazardColors =
+fun HazardLevel.colors(): HazardColors =
     when (this) {
         HazardLevel.LOW -> SkwirlTheme.colors.hazardLow
         HazardLevel.CAUTION -> SkwirlTheme.colors.hazardCaution
@@ -54,7 +69,25 @@ private val IconGap = 6.dp
 private val BadgeVerticalPadding = 6.dp
 
 /**
- * Severity as icon shape, word and colour, so it never depends on colour. Spoken as "Forecast risk: Caution"; inside a
+ * The level as a small filled sign (V-014): a disc, triangle, octagon or rounded square in the accent colour with a
+ * light mark cut into it, like a road sign. Shapes differ so the level never depends on colour; LOW keeps a level bar,
+ * never a check mark (TOKENS.md §2). Decorative: the level is always written next to it.
+ */
+@Composable
+fun HazardIcon(
+    level: HazardLevel,
+    modifier: Modifier = Modifier,
+    size: Dp = SkwirlTheme.sizes.iconInline,
+) {
+    val colors = level.colors()
+    Box(modifier.size(size)) {
+        Icon(painterResource(level.signRes), contentDescription = null, modifier = Modifier.matchParentSize(), tint = colors.accent)
+        Icon(painterResource(level.markRes), contentDescription = null, modifier = Modifier.matchParentSize(), tint = colors.container)
+    }
+}
+
+/**
+ * Severity as a filled sign, word and colour on a soft tinted pill (V-014), so it never depends on colour. Spoken as "Forecast risk: Caution"; inside a
  * parent that merges its descendants, that phrase joins the parent's node. Lists and alerts must add a reason as text.
  *
  * A pill on one line; when it wraps ("Some data missing", or the word at large font sizes) it becomes a 16 dp rounded
@@ -83,26 +116,20 @@ fun HazardBadge(
         color = colors.container,
         contentColor = colors.onContainer,
         shape = if (showDataMissing || wordWraps) SkwirlTheme.shapes.large else CircleShape,
-        border = BorderStroke(1.dp, colors.accent),
     ) {
         Row(
             modifier =
                 Modifier
                     .heightIn(min = SkwirlTheme.sizes.badgeMinHeight)
-                    .padding(start = spacing.space2, end = spacing.space3, top = BadgeVerticalPadding, bottom = BadgeVerticalPadding),
+                    .padding(start = BadgeVerticalPadding, end = spacing.space3, top = BadgeVerticalPadding, bottom = BadgeVerticalPadding),
             horizontalArrangement = Arrangement.spacedBy(IconGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                painter = painterResource(level.iconRes),
-                contentDescription = null,
-                modifier = Modifier.size(SkwirlTheme.sizes.iconInline),
-                tint = colors.accent,
-            )
+            HazardIcon(level)
             Column {
                 Text(
                     text = word,
-                    style = SkwirlTheme.typography.labelLarge,
+                    style = SkwirlTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                     onTextLayout = { wordWraps = it.lineCount > 1 },
                 )
                 if (showDataMissing) {

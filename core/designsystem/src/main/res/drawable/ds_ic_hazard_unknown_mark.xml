@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original Skwirl artwork (V-014): UNKNOWN severity, question mark, the mark inside ds_ic_hazard_unknown_sign. Tinted with the hazard container colour. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M9.5,9.7C9.5,8.3 10.6,7.3 12,7.3C13.4,7.3 14.5,8.3 14.5,9.6C14.5,11.5 12,11.5 12,13.5M12,16.7v0.1"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.3" />
+</vector>

@@ -35,6 +35,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mobile.skwirl.core.designsystem.component.HazardBadge
+import com.mobile.skwirl.core.designsystem.component.HazardIcon
 import com.mobile.skwirl.core.designsystem.component.HazardLevel
 import com.mobile.skwirl.core.designsystem.component.SectionHeader
 import com.mobile.skwirl.core.designsystem.icon.SkwirlIcons
@@ -143,12 +144,7 @@ private fun CheckpointChip(
             Text(clock, style = SkwirlTheme.typography.titleMedium)
             WeatherIcon(weather?.condition?.category.iconType(), Modifier.size(ChipIcon), daypart = daypart)
             Text(temperature ?: "–", style = SkwirlTheme.typography.titleLarge)
-            Icon(
-                painter = painterResource(assessment.severity.level().iconRes),
-                contentDescription = null,
-                modifier = Modifier.size(SkwirlTheme.sizes.iconInline),
-                tint = assessment.severity.accent(),
-            )
+            HazardIcon(assessment.severity.level())
         }
     }
 }
