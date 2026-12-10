@@ -43,3 +43,17 @@ JVM and passed on retry.
 After the review fixes (2026-12-09): a forced re-record produced byte-identical files for all 48 images,
 `verifyRoborazziDebug` passed twice and once more with `--rerun-tasks`, and a missing plus a swapped golden failed
 `:feature:weather:qualityCheck` without recording anything.
+
+## Addendum 2026-12-10: Linux CI is the golden source
+
+The first CI run on GitHub (Ubuntu 24.04, x64) failed 8 `WeatherScreenshotTest` cases against the macOS arm64
+goldens. The diffs were antialiasing on curved edges only (clouds, sun, arcs, rounded corners); text, layout and
+colours matched. A tolerance would have hidden that noise but also small real regressions, so the goldens are now
+recorded on CI instead (`ScreenshotConventionPlugin`):
+
+- CI verifies on every push. A `screenshots/…` branch records and uploads the images in the CI artifact; they are
+  committed from there.
+- Local `qualityCheck` skips verification, since a Mac cannot match Linux goldens. `-Pskwirl.verifyScreenshots=true`
+  forces it; `compareRoborazziDebug` shows changes.
+- Trade-off: a visual regression is caught on CI, not before the push. The comment in `ci.yml` that says the goldens
+  come from macOS is now stale; it needs a token with the `workflow` scope to change.

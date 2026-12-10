@@ -12,14 +12,18 @@ Use the SDK and JDK setup in the [README](../README.md).
 ```bash
 ./gradlew qualityCheck assembleDebug assembleRelease assembleMinifiedSmoke
 ./gradlew testDebugUnitTest :core:domain:test :core:testing:test
-./gradlew :feature:weather:verifyRoborazziDebug
+./gradlew :feature:weather:compareRoborazziDebug   # local: see visual changes (diffs on a Mac include edge noise)
 ./gradlew :app:connectedDebugAndroidTest :feature:weather:connectedDebugAndroidTest
 ```
 
-`qualityCheck` includes Spotless, Android Lint, Detekt, JVM tests, screenshot verification and Kover reports.
-Use `./gradlew :feature:weather:recordRoborazziDebug` to update goldens after an intentional visual change,
-then review the images and run verification. The existing goldens were recorded on macOS arm64. Linux font rendering
-may differ. CI is configured to upload reports and Roborazzi output for inspection.
+`qualityCheck` includes Spotless, Android Lint, Detekt, JVM tests and Kover reports. Screenshot goldens are rendered
+on Linux x64 by CI (ADR-0004, 2026-12-10 addendum), because macOS arm64 antialiases curved edges differently. On CI,
+`qualityCheck` also verifies them; locally it does not, unless you pass `-Pskwirl.verifyScreenshots=true`.
+
+To update goldens after an intentional visual change, push the commit to a branch named `screenshots/<topic>`. CI then
+records instead of verifying and uploads the images under `feature/weather/build/outputs/roborazzi/recorded/` in the
+`quality-reports` artifact. Review them, copy them into `feature/weather/src/test/screenshots/`, commit, and push the
+normal branch so CI verifies them.
 
 For connected tests, select one available device or emulator and run on API 33 and the latest stable API.
 Follow the [manual accessibility matrix](ACCESSIBILITY.md#6-untested-assistive-technology) for device settings and assistive
