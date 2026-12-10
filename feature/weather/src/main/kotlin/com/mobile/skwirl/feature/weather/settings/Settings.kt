@@ -1,9 +1,12 @@
 package com.mobile.skwirl.feature.weather.settings
 
 import android.os.LocaleList
+import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -19,17 +22,17 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -51,24 +54,19 @@ import com.mobile.skwirl.feature.weather.dashboard.ui.DashboardDimens
 /** Test tag of the scrolling page. */
 internal const val SETTINGS_SCROLL_TAG = "settingsScroll"
 
-internal const val OPEN_METEO_URL = "https://open-meteo.com/"
-internal const val CC_BY_URL = "https://creativecommons.org/licenses/by/4.0/"
-internal const val GEONAMES_URL = "https://www.geonames.org/"
-
 @Immutable
 internal data class SettingsActions(
     val back: () -> Unit,
     val setDiagnostics: (Boolean) -> Unit,
-    val clearRecents: () -> Unit,
-    val clearForecasts: () -> Unit,
-    val retry: (SettingsAction) -> Unit,
+    val retryDiagnostics: () -> Unit,
     val openLink: (String) -> Unit,
     val setLanguage: (LocaleList) -> Unit,
 )
 
 /**
- * The one flat Settings page (SCREENS.md §4): privacy controls, what each provider receives, data sources and about, in
- * a centred column of at most 640 dp. Clearing asks first. Stateless apart from which question is open.
+ * Settings (SCREENS.md §4, trimmed by V-013): Language and About only, in a centred column of at most 640 dp. About opens
+ * the Data sources page, where the attributions the data licences require and what each provider receives are kept.
+ * Stateless apart from which page is open.
  */
 @Composable
 internal fun Settings(
@@ -79,34 +77,36 @@ internal fun Settings(
     modifier: Modifier = Modifier,
     snackbars: SnackbarHostState = remember { SnackbarHostState() },
 ) {
-    var confirming by rememberSaveable { mutableStateOf<SettingsAction?>(null) }
-    val recentsFocus = remember { FocusRequester() }
-    val forecastsFocus = remember { FocusRequester() }
+    var sources by rememberSaveable { mutableStateOf(false) }
+    var returning by rememberSaveable { mutableStateOf(false) }
+    val sourcesRow = remember { FocusRequester() }
+    BackHandler(enabled = sources) {
+        sources = false
+        returning = true
+    }
     Box(modifier.fillMaxSize().background(SkwirlTheme.colorScheme.background)) {
         Column(Modifier.fillMaxSize()) {
-            SettingsTopBar(actions.back)
-            Column(
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .testTag(SETTINGS_SCROLL_TAG)
-                        .verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Column(
-                    Modifier
-                        .widthIn(max = SkwirlTheme.sizes.contentMaxWidth)
-                        .fillMaxWidth()
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
-                        .padding(bottom = SkwirlTheme.spacing.space8),
-                ) {
-                    SettingsHeading(R.string.settings_language)
-                    LanguageRows(applicationLocales, actions.setLanguage)
-                    PrivacySection(state, actions, ClearRequests({ confirming = it }, recentsFocus, forecastsFocus))
-                    ProvidersSection()
-                    SourcesSection(actions.openLink)
-                    AboutSection(versionName)
+            SettingsTopBar(
+                title = if (sources) R.string.settings_sources else R.string.settings_title,
+                onBack =
+                    if (sources) {
+                        {
+                            sources = false
+                            returning = true
+                        }
+                    } else {
+                        actions.back
+                    },
+            )
+            key(sources) {
+                SettingsPage(Modifier.weight(1f)) {
+                    if (sources) {
+                        DataSources(reports = state.diagnostics != DiagnosticsSetting.Unavailable, onOpen = actions.openLink)
+                    } else {
+                        SettingsHeading(R.string.settings_language)
+                        LanguageRows(applicationLocales, actions.setLanguage)
+                        AboutSection(state, actions, versionName, AboutSources(sourcesRow) { sources = true })
+                    }
                 }
             }
         }
@@ -115,32 +115,52 @@ internal fun Settings(
             modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing),
         )
     }
-    confirming?.let { action ->
-        ConfirmClear(
-            action = action,
-            onDismiss = {
-                confirming = null
-                // Keyboard focus goes back to the row that asked.
-                (if (action == SettingsAction.CLEAR_RECENTS) recentsFocus else forecastsFocus).requestFocus()
-            },
-            onConfirm = {
-                confirming = null
-                if (action == SettingsAction.CLEAR_RECENTS) actions.clearRecents() else actions.clearForecasts()
-            },
+    if (!sources && returning) {
+        // Keyboard and TalkBack focus go back to the row that opened the page.
+        LaunchedEffect(Unit) {
+            sourcesRow.requestFocus()
+            returning = false
+        }
+    }
+}
+
+/** The "Data sources" row: where focus returns, and what opens the page. */
+@Immutable
+private data class AboutSources(
+    val focus: FocusRequester,
+    val open: () -> Unit,
+)
+
+/** A scrolling page of rows; each page starts at the top. */
+@Composable
+private fun SettingsPage(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .testTag(SETTINGS_SCROLL_TAG)
+                .verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Column(
+            Modifier
+                .widthIn(max = SkwirlTheme.sizes.contentMaxWidth)
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+                .padding(bottom = SkwirlTheme.spacing.space8),
+            content = content,
         )
     }
 }
 
-/** How a clear row asks for its confirmation, and where focus returns. */
-@Immutable
-private data class ClearRequests(
-    val ask: (SettingsAction) -> Unit,
-    val recentsFocus: FocusRequester,
-    val forecastsFocus: FocusRequester,
-)
-
 @Composable
-private fun SettingsTopBar(onBack: () -> Unit) {
+private fun SettingsTopBar(
+    @StringRes title: Int,
+    onBack: () -> Unit,
+) {
     Box(
         Modifier
             .fillMaxWidth()
@@ -165,7 +185,7 @@ private fun SettingsTopBar(onBack: () -> Unit) {
             }
             Spacer(Modifier.width(SkwirlTheme.spacing.space1))
             Text(
-                text = stringResource(R.string.settings_title),
+                text = stringResource(title),
                 style = SkwirlTheme.typography.headlineSmall,
                 color = SkwirlTheme.colorScheme.onSurface,
                 modifier = Modifier.semantics { heading() },
@@ -174,110 +194,43 @@ private fun SettingsTopBar(onBack: () -> Unit) {
     }
 }
 
+/** The data sources page, the reports switch when this build can send reports, and the version. */
 @Composable
-private fun PrivacySection(
+private fun AboutSection(
     state: SettingsUiState,
     actions: SettingsActions,
-    requests: ClearRequests,
+    versionName: String,
+    sources: AboutSources,
 ) {
-    SettingsHeading(R.string.settings_privacy)
-    DiagnosticsRow(state.diagnostics, actions.setDiagnostics)
-    if (SettingsAction.DIAGNOSTICS in state.failed) {
-        InlineFailure(
-            R.string.settings_diagnostics_failed,
-            R.string.settings_diagnostics_retry,
-            onRetry = { actions.retry(SettingsAction.DIAGNOSTICS) },
-        )
-    }
-    ActionRow(
-        title = stringResource(R.string.settings_clear_recents),
-        detail =
-            stringResource(
-                if (state.hasRecentSearches == false) R.string.settings_no_recents else R.string.settings_saved_places_kept,
-            ),
-        enabled = state.hasRecentSearches == true,
-        focus = requests.recentsFocus,
-        onClick = { requests.ask(SettingsAction.CLEAR_RECENTS) },
-    )
-    if (SettingsAction.CLEAR_RECENTS in state.failed) {
-        InlineFailure(
-            R.string.settings_clear_recents_failed,
-            R.string.settings_clear_recents_retry,
-            onRetry = { actions.retry(SettingsAction.CLEAR_RECENTS) },
-        )
-    }
-    ActionRow(
-        title = stringResource(R.string.settings_clear_forecasts),
-        detail =
-            stringResource(
-                if (state.hasForecasts == false) R.string.settings_no_forecasts else R.string.settings_saved_places_kept,
-            ),
-        enabled = state.hasForecasts == true,
-        focus = requests.forecastsFocus,
-        onClick = { requests.ask(SettingsAction.CLEAR_FORECASTS) },
-    )
-    if (SettingsAction.CLEAR_FORECASTS in state.failed) {
-        InlineFailure(
-            R.string.settings_clear_forecasts_failed,
-            R.string.settings_clear_forecasts_retry,
-            onRetry = { actions.retry(SettingsAction.CLEAR_FORECASTS) },
-        )
-    }
-}
-
-@Composable
-private fun DiagnosticsRow(
-    setting: DiagnosticsSetting,
-    onChange: (Boolean) -> Unit,
-) {
-    val title = stringResource(R.string.settings_diagnostics)
-    val detail = stringResource(R.string.settings_diagnostics_detail)
-    if (setting == DiagnosticsSetting.Unavailable) {
-        // No switch to offer: nothing could be sent (SCREENS.md §4).
-        InfoRow(title, detail = detail, note = stringResource(R.string.settings_diagnostics_unavailable))
-    } else {
-        SwitchRow(
-            title = title,
-            detail = stringResource(R.string.settings_diagnostics_enabled_detail, detail),
-            checked = (setting as? DiagnosticsSetting.Choice)?.enabled == true,
-            enabled = setting is DiagnosticsSetting.Choice,
-            onChange = onChange,
-        )
-    }
-}
-
-@Composable
-private fun ProvidersSection() {
-    SettingsHeading(R.string.settings_receives)
-    InfoRow(R.string.settings_receives_forecast_title, R.string.settings_receives_forecast)
-    InfoRow(R.string.settings_receives_zone_title, R.string.settings_receives_zone)
-    InfoRow(R.string.settings_receives_search_title, R.string.settings_receives_search)
-    InfoRow(R.string.settings_receives_geocoder_title, R.string.settings_receives_geocoder)
-    InfoRow(R.string.settings_receives_reports_title, R.string.settings_receives_reports)
-    InfoRow(R.string.settings_stored_title, R.string.settings_stored)
-}
-
-@Composable
-private fun SourcesSection(onOpen: (String) -> Unit) {
-    SettingsHeading(R.string.settings_sources)
-    InfoRow(R.string.settings_source_weather_title, R.string.settings_source_weather)
-    LinkRow(R.string.settings_link_open_meteo, OPEN_METEO_URL, onOpen)
-    LinkRow(R.string.settings_link_licence, CC_BY_URL, onOpen)
-    InfoRow(R.string.settings_source_search_title, R.string.settings_source_search)
-    LinkRow(R.string.settings_link_geonames, GEONAMES_URL, onOpen)
-    InfoRow(R.string.settings_source_geocoder_title, R.string.settings_source_geocoder)
-}
-
-@Composable
-private fun AboutSection(versionName: String) {
     SettingsHeading(R.string.settings_about)
-    // Q-004 replaces this with the licence list.
-    InfoRow(R.string.settings_licences, R.string.settings_licences_pending)
+    ActionRow(
+        title = stringResource(R.string.settings_sources),
+        detail = stringResource(R.string.settings_sources_detail),
+        enabled = true,
+        focus = sources.focus,
+        onClick = sources.open,
+    )
+    // Reports are opt-in (ADR-0006). A build without a backend sends nothing and shows no switch; with one, the switch
+    // stays so that a choice made earlier can always be withdrawn.
+    if (state.diagnostics != DiagnosticsSetting.Unavailable) {
+        SwitchRow(
+            title = stringResource(R.string.settings_diagnostics),
+            detail = stringResource(R.string.settings_diagnostics_enabled_detail, stringResource(R.string.settings_diagnostics_detail)),
+            checked = (state.diagnostics as? DiagnosticsSetting.Choice)?.enabled == true,
+            enabled = state.diagnostics is DiagnosticsSetting.Choice,
+            onChange = actions.setDiagnostics,
+        )
+        if (state.diagnosticsFailed) {
+            InlineFailure(R.string.settings_diagnostics_failed, R.string.settings_diagnostics_retry, onRetry = actions.retryDiagnostics)
+        }
+    }
     InfoRow(stringResource(R.string.settings_version, versionName))
 }
 
 @Composable
-private fun SettingsHeading(title: Int) {
+internal fun SettingsHeading(
+    @StringRes title: Int,
+) {
     SectionHeader(
         title = stringResource(title),
         modifier =
@@ -287,25 +240,5 @@ private fun SettingsHeading(title: Int) {
                 top = SkwirlTheme.spacing.space6,
                 bottom = SkwirlTheme.spacing.space2,
             ),
-    )
-}
-
-@Composable
-private fun ConfirmClear(
-    action: SettingsAction,
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit,
-) {
-    val recents = action == SettingsAction.CLEAR_RECENTS
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(stringResource(if (recents) R.string.settings_clear_recents_title else R.string.settings_clear_forecasts_title))
-        },
-        text = {
-            Text(stringResource(if (recents) R.string.settings_clear_recents_message else R.string.settings_clear_forecasts_message))
-        },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.settings_clear_confirm)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
     )
 }

@@ -22,7 +22,6 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -45,10 +44,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-private val Ready =
-    SettingsUiState(DiagnosticsSetting.Choice(false), hasRecentSearches = true, hasForecasts = true)
+private val Ready = SettingsUiState(DiagnosticsSetting.Choice(false))
 
-/** Settings rows, dialogs and their semantics (docs/ACCESSIBILITY.md). */
+/** Settings rows, the Data sources page and their semantics (docs/ACCESSIBILITY.md; V-013). */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "en-rUS")
 class SettingsUiTest {
@@ -62,9 +60,7 @@ class SettingsUiTest {
         SettingsActions(
             back = { events += "back" },
             setDiagnostics = { events += "diagnostics $it" },
-            clearRecents = { events += "clear recents" },
-            clearForecasts = { events += "clear forecasts" },
-            retry = { events += "retry $it" },
+            retryDiagnostics = { events += "retry" },
             openLink = { events += "open $it" },
             setLanguage = { applicationLocales = it },
         )
@@ -91,31 +87,60 @@ class SettingsUiTest {
     }
 
     @Test
-    fun everySectionIsAHeadingAndEveryRowIsThere() {
+    fun settingsHasOnlyLanguageAndAbout() {
         setContent()
 
-        rule.onNode(hasText("Settings") and isHeading()).assertIsDisplayed()
-        for (heading in listOf("Language", "Privacy", "What providers receive", "Data sources", "About")) {
+        val headings = rule.onAllNodes(isHeading()).fetchSemanticsNodes().map { it.config[SemanticsProperties.Text].joinToString() }
+        assertEquals(listOf("Settings", "Language", "About"), headings)
+        for (text in listOf("Data sources", "Crash and performance reports", "Version 9.8")) {
+            row(text).performScrollTo().assertIsDisplayed()
+        }
+        for (gone in listOf("Clear recent searches", "Clear cached forecasts", "What providers receive", "Open-source licences")) {
+            rule.onAllNodes(hasText(gone, substring = true)).assertCountEquals(0)
+        }
+    }
+
+    @Test
+    fun dataSourcesOpensItsOwnPageAndBackReturns() {
+        setContent()
+
+        row("Data sources").assert(role(Role.Button)).performScrollTo().performClick()
+        rule.onNode(hasText("Data sources") and isHeading()).assertIsDisplayed()
+        for (heading in listOf("Credits and licences", "What providers receive")) {
             rule.onNode(hasText(heading) and isHeading()).performScrollTo().assertIsDisplayed()
         }
-        val texts =
+        val rows =
             listOf(
-                "Crash and performance reports",
-                "Clear recent searches",
-                "Clear cached forecasts",
-                "Open-Meteo forecast",
-                "Open-Meteo time zone lookup",
-                "Open-Meteo place search",
-                "Your device’s place name service",
-                "Google Firebase",
-                "Kept on this device",
                 "Weather: Open-Meteo.com",
                 "Place search: GeoNames",
+                "Map: OpenFreeMap",
+                "Routes: Mapbox or OSRM",
+                "Bridges and tunnels: Valhalla",
                 "Names for your location",
-                "Open-source licences",
-                "Version 9.8",
+                "Fonts: Inter and Fraunces",
+                "Open-Meteo forecast",
+                "Journey routes",
+                "Google Firebase",
+                "Kept on this device",
             )
-        for (text in texts) row(text).performScrollTo().assertIsDisplayed()
+        for (text in rows) row(text).performScrollTo().assertIsDisplayed()
+        rule.onAllNodes(hasText("Language")).assertCountEquals(0)
+
+        rule.onNodeWithContentDescription("Back").performClick()
+        rule.onNode(hasText("Language") and isHeading()).assertIsDisplayed()
+        rule.onNode(hasText("Settings") and isHeading()).assertIsDisplayed()
+        assertEquals(emptyList<String>(), events)
+    }
+
+    @Test
+    fun withoutTelemetryThereIsNoSwitchAndFirebaseIsNotListed() {
+        setContent(Ready.copy(diagnostics = DiagnosticsSetting.Unavailable))
+
+        rule.onAllNodes(isToggleable()).assertCountEquals(0)
+        rule.onAllNodes(hasText("Crash and performance reports")).assertCountEquals(0)
+        row("Data sources").performScrollTo().performClick()
+        rule.onNode(hasText("Kept on this device")).performScrollTo().assertIsDisplayed()
+        rule.onAllNodes(hasText("Google Firebase")).assertCountEquals(0)
     }
 
     @Test
@@ -180,83 +205,39 @@ class SettingsUiTest {
     }
 
     @Test
-    fun aBuildWithoutTelemetrySaysSoAndHasNoSwitch() {
-        setContent(Ready.copy(diagnostics = DiagnosticsSetting.Unavailable))
-
-        rule.onAllNodes(isToggleable()).assertCountEquals(0)
-        row("Crash and performance reports").assert(hasText("Not available in this build."))
-    }
-
-    @Test
-    fun clearingAsksFirstAndCancelDoesNothing() {
-        setContent()
-
-        row("Clear recent searches").assert(role(Role.Button)).performScrollTo().performClick()
-        rule.onNode(isDialog()).assertIsDisplayed()
-        rule.onNodeWithText("Clear recent searches?").assertIsDisplayed()
-        rule.onNodeWithText("Cancel").performClick()
-
-        rule.onAllNodes(isDialog()).assertCountEquals(0)
-        assertEquals(emptyList<String>(), events)
-
-        row("Clear recent searches").performScrollTo().performClick()
-        rule.onNodeWithText("Clear").performClick()
-        rule.onAllNodes(isDialog()).assertCountEquals(0)
-        assertEquals(listOf("clear recents"), events)
-    }
-
-    @Test
-    fun clearingForecastsSaysSavedPlacesAreKept() {
-        setContent()
-
-        row("Clear cached forecasts").performScrollTo().performClick()
-        rule.onNode(hasText("Forecasts stored on this device are removed.", substring = true)).assertIsDisplayed()
-        rule.onNodeWithText("Clear").performClick()
-
-        assertEquals(listOf("clear forecasts"), events)
-    }
-
-    @Test
-    fun withNothingToClearTheRowsSaySoAndAreDisabled() {
-        setContent(Ready.copy(hasRecentSearches = false, hasForecasts = false))
-
-        row("Clear recent searches").assert(hasText("No recent searches")).assertIsNotEnabled()
-        row("Clear cached forecasts").assert(hasText("No cached forecasts")).assertIsNotEnabled()
-    }
-
-    @Test
-    fun failuresShowInlineWithALabelledRetry() {
-        setContent(Ready.copy(failed = SettingsAction.entries.toSet()))
+    fun aFailedSaveShowsInlineWithALabelledRetry() {
+        setContent(Ready.copy(diagnosticsFailed = true))
 
         rule.onNodeWithText("Couldn’t save your choice.").assertExists()
-        rule.onNodeWithText("Couldn’t clear recent searches.").assertExists()
-        rule.onNodeWithText("Couldn’t clear the cache.").assertExists()
-        listOf("Retry saving your choice", "Retry clearing recent searches", "Retry clearing the cache").forEach { label ->
-            rule
-                .onNodeWithContentDescription(label)
-                .performScrollTo()
-                .assertHasClickAction()
-                .assert(role(Role.Button))
-                .performSemanticsAction(SemanticsActions.OnClick)
-        }
+        rule
+            .onNodeWithContentDescription("Retry saving your choice")
+            .performScrollTo()
+            .assertHasClickAction()
+            .assert(role(Role.Button))
+            .performSemanticsAction(SemanticsActions.OnClick)
 
         rule.onAllNodesWithText("Retry").assertCountEquals(0)
-        assertEquals(SettingsAction.entries.map { "retry $it" }, events)
+        assertEquals(listOf("retry"), events)
     }
 
     @Test
     fun linksShowTheirAddressAndAreLabelledButtons() {
         setContent()
+        row("Data sources").performScrollTo().performClick()
         val links =
             mapOf(
-                "Open-Meteo website, https://open-meteo.com/" to "https://open-meteo.com/",
-                "CC BY 4.0 licence, https://creativecommons.org/licenses/by/4.0/" to "https://creativecommons.org/licenses/by/4.0/",
-                "GeoNames website, https://www.geonames.org/" to "https://www.geonames.org/",
+                "Open-Meteo website" to OPEN_METEO_URL,
+                "CC BY 4.0 licence" to CC_BY_URL,
+                "GeoNames website" to GEONAMES_URL,
+                "OpenStreetMap copyright and licence" to OSM_COPYRIGHT_URL,
+                "Mapbox attribution" to MAPBOX_ATTRIBUTION_URL,
+                "Fix the map" to FIX_THE_MAP_URL,
+                "SIL Open Font License" to OFL_URL,
             )
 
-        for ((label, url) in links) {
+        for ((name, url) in links) {
             rule
-                .onNodeWithContentDescription(label)
+                .onNodeWithContentDescription("$name, $url")
                 .performScrollTo()
                 .assert(role(Role.Button))
                 .assertHasClickAction()
@@ -270,11 +251,10 @@ class SettingsUiTest {
     @Test
     @Config(qualifiers = "en-rUS-w360dp-h800dp-xhdpi", fontScale = 2f)
     fun atTwiceTheFontSizeEveryControlStaysReachableAndLargeEnough() {
-        setContent(Ready.copy(failed = SettingsAction.entries.toSet()))
+        setContent(Ready.copy(diagnosticsFailed = true))
 
         assertTouchTarget(isToggleable())
-        assertTouchTarget(hasText("Clear recent searches"))
-        assertTouchTarget(hasText("Clear cached forecasts"))
+        assertTouchTarget(hasText("Data sources"))
         rule.onNodeWithContentDescription("Back").assertIsDisplayed()
         rule.onNodeWithText("Version 9.8").performScrollTo().assertIsDisplayed()
     }

@@ -46,6 +46,7 @@ import com.mobile.skwirl.core.designsystem.component.hasSkwirlMascotRoom
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.core.domain.journey.JourneyInputs
 import com.mobile.skwirl.core.domain.journey.SavedJourney
+import com.mobile.skwirl.core.domain.place.Place
 import java.time.Instant
 
 /** Entry point for the Journey navigation key. The app supplies its configured demo preset. */
@@ -53,13 +54,15 @@ import java.time.Instant
 fun JourneyScreen(
     krkToZagreb: (Instant) -> JourneyInputs,
     modifier: Modifier = Modifier,
+    onSettings: (() -> Unit)? = null,
 ) {
-    JourneyScreenContent(krkToZagreb, modifier)
+    JourneyScreenContent(krkToZagreb, onSettings, modifier)
 }
 
 @Composable
 private fun JourneyScreenContent(
     krkToZagreb: (Instant) -> JourneyInputs,
+    onSettings: (() -> Unit)?,
     modifier: Modifier = Modifier,
     model: JourneyViewModel = hiltViewModel(),
 ) {
@@ -68,7 +71,6 @@ private fun JourneyScreenContent(
     val savedTrips by model.savedTrips.collectAsStateWithLifecycle()
     val snackbars = remember { SnackbarHostState() }
     TripNoticeEffect(model.notices, snackbars, model::undoRemoveTrip)
-    val language = journeyLocale().language
     JourneyPlanner(
         state = state,
         actions =
@@ -98,6 +100,7 @@ private fun JourneyScreenContent(
                         refresh = model::refreshDepartureAnchor,
                         deadline = model::setArrivalDeadline,
                     ),
+                settings = onSettings,
             ),
         modifier = modifier,
         routeMap = { ready, labels, select, onDraw, mapModifier ->
@@ -108,18 +111,30 @@ private fun JourneyScreenContent(
     )
     search?.let { picker ->
         val stopNumber = state.draft.stops.indexOfFirst { PlaceSlot.Stop(it.id) == picker.slot } + 1
-        JourneyPlacePicker(
-            state = picker,
-            fieldLabel = stringResource(picker.slot.labelRes(), stopNumber),
-            actions =
-                PickerActions(
-                    query = { model.search.query(it, language) },
-                    submit = { model.search.query(picker.query, language, immediate = true) },
-                    select = model::choosePlace,
-                    dismiss = model.search::close,
-                ),
-        )
+        PlacePickerFor(model.search, picker, stopNumber, model::choosePlace)
     }
+}
+
+/** The place search sheet for the slot being chosen. */
+@Composable
+private fun PlacePickerFor(
+    search: JourneySearch,
+    picker: JourneySearchState,
+    stopNumber: Int,
+    select: (Place) -> Unit,
+) {
+    val language = journeyLocale().language
+    JourneyPlacePicker(
+        state = picker,
+        fieldLabel = stringResource(picker.slot.labelRes(), stopNumber),
+        actions =
+            PickerActions(
+                query = { search.query(it, language) },
+                submit = { search.query(picker.query, language, immediate = true) },
+                select = select,
+                dismiss = search::close,
+            ),
+    )
 }
 
 internal data class JourneyActions(
@@ -137,6 +152,8 @@ internal data class JourneyActions(
     val departureControls: DepartureControlActions = DepartureControlActions(),
     val mapDraw: (() -> Unit)? = null,
     val trips: SavedTripActions = SavedTripActions(),
+    /** Opens Settings (V-013); null hides the action. */
+    val settings: (() -> Unit)? = null,
 )
 
 internal data class SavedTripActions(
@@ -202,6 +219,7 @@ internal fun JourneyPlanner(
                     now = actions.now(),
                     tripSaved = draftTrip?.let { it in savedTrips },
                     toggleSaved = actions.trips.toggle,
+                    onSettings = actions.settings,
                 )
             }
             if (ready == null && savedTrips.isNotEmpty()) {

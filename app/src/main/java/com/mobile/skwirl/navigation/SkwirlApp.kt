@@ -186,7 +186,18 @@ private fun skwirlEntryProvider(
                     transition = SearchTransition(sharedTransitionScope, LocalNavAnimatedContentScope.current),
                 )
             }
-            entry<JourneyKey> { JourneyScreen(krkToZagreb = JourneyPresets::krkToZagreb) }
+            entry<JourneyKey> {
+                JourneyScreen(
+                    krkToZagreb = JourneyPresets::krkToZagreb,
+                    onSettings = { navigationState.navigate(JourneySettingsKey) },
+                )
+            }
+            entry<JourneySettingsKey>(metadata = fullScreenMotion(motion)) {
+                SettingsScreen(
+                    versionName = BuildConfig.VERSION_NAME,
+                    onBack = { navigationState.close(JourneySettingsKey) },
+                )
+            }
         }
     }
 }

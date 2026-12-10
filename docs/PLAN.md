@@ -108,6 +108,8 @@ Q-001/Q-002 start after W-015 (weather CUJs) and are extended with Journey journ
 | V-011 | Road and nearest town per checkpoint | P1 | V-009 |
 | V-012 | Road status next to the weather | P1 | V-011 |
 | V-013 | Settings: only Language and About, Data sources page, reachable from Journey | P1 | V-012 |
+| V-014 | Journey risk labels: icon + text, nicer than coloured words | P1 | V-013 |
+| V-015 | Crashlytics ready to switch on (Firebase config supplied by the owner) | P1 | V-013 |
 | W-022 | Localization: English + Croatian (per-app language) | **P0** (owner 2026-12-09) | W-018 |
 | W-007 | Navigation 3 adaptive shell | P0 | W-006, T-008 |
 | W-008 | Dashboard state holder | P0 | W-005, W-007 |

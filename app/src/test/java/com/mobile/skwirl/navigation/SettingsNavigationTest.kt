@@ -17,7 +17,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** Settings on the Weather stack (ADR-0010) with stand-in screens, as in [WeatherSearchNavigationTest]. */
+/** Settings on the Weather and Journey stacks (ADR-0010) with stand-in screens, as in [WeatherSearchNavigationTest]. */
 @RunWith(RobolectricTestRunner::class)
 class SettingsNavigationTest {
     @get:Rule
@@ -25,11 +25,11 @@ class SettingsNavigationTest {
 
     private lateinit var navigation: SkwirlNavigationState
 
-    private fun setApp() {
+    private fun setApp(destinations: List<TopLevelDestination> = listOf(TopLevelDestination.WEATHER)) {
         rule.setContent {
             SkwirlTheme(reduceMotion = true) {
-                navigation = rememberSkwirlNavigationState(listOf(TopLevelDestination.WEATHER))
-                SkwirlApp(listOf(TopLevelDestination.WEATHER), navigationState = navigation, entryProvider = entries())
+                navigation = rememberSkwirlNavigationState(destinations)
+                SkwirlApp(destinations, navigationState = navigation, entryProvider = entries())
             }
         }
     }
@@ -38,9 +38,13 @@ class SettingsNavigationTest {
         entryProvider {
             entry<WeatherKey> { TextButton(onClick = { navigation.navigate(SettingsKey) }) { Text("Open settings") } }
             entry<SettingsKey> { Text("Settings stand-in") }
+            entry<JourneyKey> { TextButton(onClick = { navigation.navigate(JourneySettingsKey) }) { Text("Journey settings") } }
+            entry<JourneySettingsKey> { Text("Journey settings stand-in") }
         }
 
     private fun weatherStack() = navigation.backStacks.getValue(TopLevelDestination.WEATHER).toList()
+
+    private fun journeyStack() = navigation.backStacks.getValue(TopLevelDestination.JOURNEY).toList()
 
     @Test
     fun settingsOpensOnTopOfWeatherAndBackReturns() {
@@ -55,5 +59,24 @@ class SettingsNavigationTest {
 
         assertEquals(listOf<NavKey>(WeatherKey), weatherStack())
         rule.onNodeWithText("Open settings").assertIsDisplayed()
+    }
+
+    /** V-013: Settings opens from Journey on Journey's own stack, so changing the language never leaves the trip. */
+    @Test
+    fun settingsOpensOnTopOfJourneyAndBackReturnsToJourney() {
+        setApp(listOf(TopLevelDestination.WEATHER, TopLevelDestination.JOURNEY))
+        rule.runOnUiThread { navigation.select(TopLevelDestination.JOURNEY) }
+
+        rule.onNodeWithText("Journey settings").performClick()
+        rule.onNodeWithText("Journey settings stand-in").assertIsDisplayed()
+        assertEquals(listOf(JourneyKey, JourneySettingsKey), journeyStack())
+        assertEquals(listOf<NavKey>(WeatherKey), weatherStack())
+
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.waitForIdle()
+
+        assertEquals(listOf<NavKey>(JourneyKey), journeyStack())
+        assertEquals(TopLevelDestination.JOURNEY, navigation.selected)
+        rule.onNodeWithText("Journey settings").assertIsDisplayed()
     }
 }

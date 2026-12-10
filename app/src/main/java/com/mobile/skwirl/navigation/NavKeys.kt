@@ -25,3 +25,10 @@ data object PlaceSearchKey : NavKey
 /** Settings, about and data sources, opened from Weather's app bar; only the Weather stack holds it. */
 @Serializable
 data object SettingsKey : NavKey
+
+/**
+ * The same Settings, opened from Journey's header (V-013); only the Journey stack holds it. A key of its own, because
+ * one key on both stacks would share its saved state and ViewModel.
+ */
+@Serializable
+data object JourneySettingsKey : NavKey

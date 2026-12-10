@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.tryPerformAccessibilityChecks
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -40,22 +41,24 @@ class SettingsAccessibilityChecksTest {
             SkwirlTheme(darkTheme = darkTheme, reduceMotion = true) {
                 Settings(
                     state,
-                    SettingsActions({}, {}, {}, {}, {}, {}, {}),
+                    SettingsActions({}, {}, {}, {}, {}),
                     versionName = "1.0",
                     applicationLocales = LocaleList.getEmptyLocaleList(),
                 )
             }
         }
         rule.onRoot().tryPerformAccessibilityChecks()
-        rule.onNodeWithText("Privacy").performScrollTo()
+        rule.onNodeWithText("Version 1.0").performScrollTo()
+        rule.onRoot().tryPerformAccessibilityChecks()
+        rule.onNodeWithText("Data sources").performScrollTo().performClick()
         rule.onRoot().tryPerformAccessibilityChecks()
         rule.onNodeWithContentDescription("GeoNames website, $GEONAMES_URL").performScrollTo()
         rule.onRoot().tryPerformAccessibilityChecks()
-        rule.onNodeWithText("Version 1.0").performScrollTo()
+        rule.onNodeWithText("Kept on this device").performScrollTo()
         rule.onRoot().tryPerformAccessibilityChecks()
     }
 
-    private val ready = SettingsUiState(DiagnosticsSetting.Choice(false), hasRecentSearches = true, hasForecasts = true)
+    private val ready = SettingsUiState(DiagnosticsSetting.Choice(false))
 
     @Test
     fun switchAndActionsPassInLightTheme() = check(ready, darkTheme = false)
@@ -64,9 +67,8 @@ class SettingsAccessibilityChecksTest {
     fun switchAndActionsPassInDarkTheme() = check(ready, darkTheme = true)
 
     @Test
-    fun defaultBuildWithNothingToClearPasses() =
-        check(SettingsUiState(DiagnosticsSetting.Unavailable, hasRecentSearches = false, hasForecasts = false), darkTheme = false)
+    fun defaultBuildWithoutTelemetryPasses() = check(SettingsUiState(DiagnosticsSetting.Unavailable), darkTheme = false)
 
     @Test
-    fun inlineFailuresPassInDarkTheme() = check(ready.copy(failed = SettingsAction.entries.toSet()), darkTheme = true)
+    fun inlineFailuresPassInDarkTheme() = check(ready.copy(diagnosticsFailed = true), darkTheme = true)
 }

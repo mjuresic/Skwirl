@@ -9,11 +9,15 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -21,6 +25,8 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -32,6 +38,7 @@ import com.mobile.skwirl.core.designsystem.component.MascotRemark
 import com.mobile.skwirl.core.designsystem.component.SKWIRL_MASCOT_ASPECT
 import com.mobile.skwirl.core.designsystem.component.SkwirlMascot
 import com.mobile.skwirl.core.designsystem.component.rememberSkwirlMascotEntrance
+import com.mobile.skwirl.core.designsystem.component.skwirlFocusRing
 import com.mobile.skwirl.core.designsystem.icon.WeatherIconType
 import com.mobile.skwirl.core.designsystem.theme.Atmosphere
 import com.mobile.skwirl.core.designsystem.theme.Daypart
@@ -58,6 +65,7 @@ internal fun JourneyHero(
     modifier: Modifier = Modifier,
     tripSaved: Boolean? = null,
     toggleSaved: () -> Unit = {},
+    onSettings: (() -> Unit)? = null,
 ) {
     val ready = state.planning as? PlanningState.Ready
     val mood = remember(ready?.evaluation) { ready?.evaluation?.mood() }
@@ -80,12 +88,7 @@ internal fun JourneyHero(
                     .padding(bottom = JourneySheetCorner + spacing.space4),
             verticalArrangement = Arrangement.spacedBy(spacing.space2),
         ) {
-            Text(
-                text = stringResource(R.string.journey_title),
-                style = SkwirlTheme.typography.labelLarge,
-                color = SkwirlTheme.colors.heroOnVariant,
-                modifier = Modifier.semantics { heading() },
-            )
+            HeroTitle(onSettings)
             if (ready == null) {
                 Text(
                     text = stringResource(R.string.journey_hero_idle_title),
@@ -111,6 +114,39 @@ internal fun JourneyHero(
                         .align(Alignment.BottomEnd)
                         .padding(end = spacing.space4, bottom = JourneySheetCorner - MascotFooting),
             )
+        }
+    }
+}
+
+/**
+ * "Journey" and, when [onSettings] is given, the Settings action (V-013), so the language can change without going back
+ * to Weather. The button overlaps the label's line instead of growing the header.
+ */
+@Composable
+private fun HeroTitle(onSettings: (() -> Unit)?) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+        Text(
+            text = stringResource(R.string.journey_title),
+            style = SkwirlTheme.typography.labelLarge,
+            color = SkwirlTheme.colors.heroOnVariant,
+            modifier = Modifier.semantics { heading() },
+        )
+        if (onSettings != null) {
+            IconButton(
+                onClick = onSettings,
+                colors = IconButtonDefaults.iconButtonColors(contentColor = SkwirlTheme.colors.heroOn),
+                modifier =
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .offset(x = SkwirlTheme.spacing.space3)
+                        .layout { measurable, constraints ->
+                            // Keeps the 48 dp target without pushing the hero down: the row is as tall as the label.
+                            val placeable = measurable.measure(constraints)
+                            layout(placeable.width, 0) { placeable.place(0, -placeable.height / 2) }
+                        }.skwirlFocusRing(SkwirlTheme.colors.heroAccent),
+            ) {
+                Icon(painterResource(R.drawable.journey_ic_settings), contentDescription = stringResource(R.string.journey_settings))
+            }
         }
     }
 }

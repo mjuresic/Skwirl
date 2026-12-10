@@ -27,8 +27,13 @@ In:
 Out: new settings, theme switch, moving the language picker elsewhere.
 
 ## Acceptance
-- [ ] Settings shows exactly Language and About (with "Data sources").
-- [ ] Data sources lists every required attribution; nothing legally required was dropped.
-- [ ] Journey has a labelled Settings action; back returns to the trip with its state kept.
-- [ ] Diagnostics consent decision recorded; no data is sent without consent.
-- [ ] `qualityCheck` green; emulator check in HR.
+- [x] Settings shows exactly Language and About (with "Data sources").
+- [x] Data sources lists every required attribution; nothing legally required was dropped.
+- [x] Journey has a labelled Settings action; back returns to the trip with its state kept.
+- [x] Diagnostics consent decision recorded; no data is sent without consent.
+- [x] `qualityCheck` green; emulator check in HR.
+
+## Outcome (2026-12-10)
+Done on local `main`; evidence and decisions in `docs/PROGRESS.md` (V-013 row, Decisions log). Deviations: clear actions
+left Settings (SPEC §9: search keeps "clear recent", the cache evicts itself); the Journey action is a gear button, not
+Weather's overflow menu. Settings goldens were re-recorded locally; Linux CI is the source of truth if they differ.

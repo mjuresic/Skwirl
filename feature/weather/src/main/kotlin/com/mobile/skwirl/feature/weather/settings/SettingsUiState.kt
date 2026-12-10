@@ -4,7 +4,7 @@ import androidx.compose.runtime.Immutable
 
 /** The crash and performance reports setting (SCREENS.md §4). */
 internal sealed interface DiagnosticsSetting {
-    /** This build has no telemetry backend: there is no switch. */
+    /** This build has no telemetry backend: there is no switch, and nothing is sent. */
     data object Unavailable : DiagnosticsSetting
 
     /** The stored choice is not read yet: the switch is disabled. */
@@ -15,28 +15,13 @@ internal sealed interface DiagnosticsSetting {
     ) : DiagnosticsSetting
 }
 
-/** What the user can do on Settings that can fail. */
-internal enum class SettingsAction {
-    DIAGNOSTICS,
-    CLEAR_RECENTS,
-    CLEAR_FORECASTS,
-}
-
 /**
- * @property hasRecentSearches `null` until read; `false` disables the clear row.
- * @property hasForecasts `null` until read; `false` disables the clear row.
- * @property failed actions whose last attempt failed, shown inline with Retry.
+ * Settings keeps Language and About only (V-013).
+ *
+ * @property diagnosticsFailed the last attempt to save the reports choice failed, shown inline with Retry.
  */
 @Immutable
 internal data class SettingsUiState(
     val diagnostics: DiagnosticsSetting = DiagnosticsSetting.Loading,
-    val hasRecentSearches: Boolean? = null,
-    val hasForecasts: Boolean? = null,
-    val failed: Set<SettingsAction> = emptySet(),
+    val diagnosticsFailed: Boolean = false,
 )
-
-/** One-off confirmations. */
-internal enum class SettingsMessage {
-    RECENTS_CLEARED,
-    FORECASTS_CLEARED,
-}

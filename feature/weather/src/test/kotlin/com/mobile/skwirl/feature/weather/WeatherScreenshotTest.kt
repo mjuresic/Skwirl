@@ -68,12 +68,11 @@ import java.time.ZoneOffset
 import java.util.Locale
 import java.util.TimeZone
 
-private val SettingsSample =
-    SettingsUiState(DiagnosticsSetting.Choice(false), hasRecentSearches = true, hasForecasts = false)
+private val SettingsSample = SettingsUiState(DiagnosticsSetting.Choice(false))
 
 private const val SCENE_MIDPOINT = WEATHER_SCENE_MILLIS / 2_000f
 
-private val NoSettingsActions = SettingsActions({}, {}, {}, {}, {}, {}, {})
+private val NoSettingsActions = SettingsActions({}, {}, {}, {}, {})
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "en-rUS-w1040dp-h900dp-mdpi")
