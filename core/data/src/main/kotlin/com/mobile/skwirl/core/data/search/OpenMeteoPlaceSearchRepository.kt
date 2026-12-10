@@ -60,7 +60,7 @@ class OpenMeteoPlaceSearchRepository private constructor(
                         language = language?.takeIf { it.isNotBlank() },
                     )
                 },
-                parse = parser::parse,
+                parse = { body -> parser.parse(body).map { it.copy(places = it.places.exactNamesFirst(name)) } },
             )
         }
     }
@@ -114,3 +114,9 @@ class OpenMeteoPlaceSearchRepository private constructor(
             )
     }
 }
+
+/**
+ * The provider ranks fuzzy matches by population, so "Pula" lists Indonesian "Pulau" islands before Pula, Croatia.
+ * A stable sort moves places whose name equals the query to the top and keeps the provider order otherwise.
+ */
+internal fun List<Place>.exactNamesFirst(query: String): List<Place> = sortedByDescending { it.name.equals(query, ignoreCase = true) }

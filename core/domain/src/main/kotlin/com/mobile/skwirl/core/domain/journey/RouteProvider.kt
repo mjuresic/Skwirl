@@ -20,6 +20,9 @@ class ProvidedRoute(
 enum class RouteSource {
     MAPBOX_DIRECTIONS,
 
+    /** Public OSRM demo server on OpenStreetMap data (ADR-0014). Callers must credit OSRM and OpenStreetMap. */
+    OSRM,
+
     /** Synthetic demo data. Callers must identify it as such wherever it is shown. */
     DEMO_FIXTURE,
 }

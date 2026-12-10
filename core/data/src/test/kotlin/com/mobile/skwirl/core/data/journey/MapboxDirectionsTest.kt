@@ -120,9 +120,13 @@ class MapboxDirectionsTest {
         }
 
     private fun provider(client: OkHttpClient = http) =
-        RouteProviders.select(TEST_TOKEN, Dispatchers.IO, { error("Live routes must never read fixtures") }) {
-            MapboxRouteProvider.create(it, Dispatchers.IO, Clock.systemUTC(), server.url("/"), client)
-        }
+        RouteProviders.select(
+            TEST_TOKEN,
+            Dispatchers.IO,
+            readFixture = { error("Live routes must never read fixtures") },
+            mapbox = { MapboxRouteProvider.create(it, Dispatchers.IO, Clock.systemUTC(), server.url("/"), client) },
+            keyless = { error("A token must never select keyless routing") },
+        )
 
     private fun enqueue(
         code: Int,

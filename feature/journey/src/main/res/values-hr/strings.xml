@@ -60,6 +60,7 @@
     <string name="journey_route_drive_time_estimate">Približno vrijeme vožnje · %1$s</string>
     <string name="journey_route_demo_source">Ogledna ruta</string>
     <string name="journey_route_mapbox_source">Izračun rute omogućuje Mapbox</string>
+    <string name="journey_route_osrm_source">Izračun rute: OSRM · © OpenStreetMap suradnici</string>
     <string name="journey_route_summary">Sažetak rute</string>
     <string name="journey_route_stop_time">Vrijeme na stajanjima · %1$s</string>
     <string name="journey_route_total_time">Procijenjeno ukupno vrijeme · %1$s</string>

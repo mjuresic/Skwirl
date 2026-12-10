@@ -59,6 +59,7 @@
     <string name="journey_route_drive_time_estimate">Approximate driving time · %1$s</string>
     <string name="journey_route_demo_source">Illustrative demo route</string>
     <string name="journey_route_mapbox_source">Routing by Mapbox</string>
+    <string name="journey_route_osrm_source">Routing by OSRM · © OpenStreetMap contributors</string>
     <string name="journey_route_summary">Route summary</string>
     <string name="journey_route_stop_time">Time at stops · %1$s</string>
     <string name="journey_route_total_time">Estimated total time · %1$s</string>

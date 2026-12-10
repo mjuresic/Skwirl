@@ -105,6 +105,21 @@ class OpenMeteoPlaceSearchRepositoryTest {
     }
 
     @Test
+    fun `exact name matches come first and the provider order is otherwise kept`() {
+        val body =
+            """{"results":[
+            {"id":1,"name":"Nias Island","latitude":1.1,"longitude":97.5,"country":"Indonesia","timezone":"Asia/Jakarta"},
+            {"id":2,"name":"Batam","latitude":1.1,"longitude":104.0,"country":"Indonesia","timezone":"Asia/Jakarta"},
+            {"id":3,"name":"Pula","latitude":44.87,"longitude":13.85,"country":"Croatia","timezone":"Europe/Zagreb"},
+            {"id":4,"name":"Pula","latitude":39.0,"longitude":9.0,"country":"Italy","timezone":"Europe/Rome"}]}"""
+        enqueue(body = body)
+
+        val names = requireNotNull(search("pula").getOrNull()).map { "${it.name}, ${it.country}" }
+
+        assertEquals(listOf("Pula, Croatia", "Pula, Italy", "Nias Island, Indonesia", "Batam, Indonesia"), names)
+    }
+
+    @Test
     fun `success returns the mapped places`() {
         enqueue(body = fixture("geocoding_split.json"))
 

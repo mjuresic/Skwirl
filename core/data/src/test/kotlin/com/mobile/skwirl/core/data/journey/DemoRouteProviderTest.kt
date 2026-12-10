@@ -2,9 +2,11 @@ package com.mobile.skwirl.core.data.journey
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.mobile.skwirl.core.domain.journey.RouteProvider
 import com.mobile.skwirl.core.domain.journey.RouteProviderError
 import com.mobile.skwirl.core.domain.journey.RouteSource
 import com.mobile.skwirl.core.domain.place.Coordinates
+import com.mobile.skwirl.core.domain.result.DomainResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -12,15 +14,14 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import java.time.Clock
 
 @RunWith(RobolectricTestRunner::class)
 class DemoRouteProviderTest {
     @Test
-    fun `blank token selects packaged deterministic demo routes`() =
+    fun `demo provider returns packaged deterministic routes`() =
         runBlocking {
             val context = ApplicationProvider.getApplicationContext<Context>()
-            val provider = RouteProviders.create("  ", context.assets, Dispatchers.IO, Clock.systemUTC())
+            val provider = RouteProviders.demo(context.assets, Dispatchers.IO)
 
             val split = requireNotNull(provider.route(DemoRoute.ZAGREB_SPLIT.points).getOrNull())
             val again = requireNotNull(provider.route(DemoRoute.ZAGREB_SPLIT.points).getOrNull())
@@ -35,22 +36,37 @@ class DemoRouteProviderTest {
         }
 
     @Test
-    fun `empty token never constructs the network provider and arbitrary trips stay unavailable`() =
+    fun `demo provider snaps nearby endpoints to a preset and rejects other trips`() =
         runBlocking {
-            val provider =
-                RouteProviders.select("", Dispatchers.IO, { error("No matching demo") }) {
-                    error("Mapbox provider must not be constructed")
-                }
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val provider = RouteProviders.demo(context.assets, Dispatchers.IO)
             val zagreb = DemoRoute.ZAGREB_SPLIT.points.first()
-            val differentOrigin = Coordinates.of(45.813, 15.98)
+            val searchedZagreb = Coordinates.of(45.813, 15.977)
+            val pula = Coordinates.of(44.8666, 13.8496)
 
-            assertEquals(
-                RouteProviderError.RoutingUnavailable,
-                provider.route(listOf(differentOrigin, zagreb)).errorOrNull(),
-            )
+            val split = requireNotNull(provider.route(listOf(searchedZagreb, DemoRoute.ZAGREB_SPLIT.points.last())).getOrNull())
+            assertEquals(RouteSource.DEMO_FIXTURE, split.source)
+            assertEquals(DemoRoute.ZAGREB_SPLIT.points, split.snappedWaypoints)
+            assertEquals(RouteProviderError.RoutingUnavailable, provider.route(listOf(zagreb, pula)).errorOrNull())
             assertEquals(
                 RouteProviderError.RoutingUnavailable,
                 provider.route(DemoRoute.ZAGREB_SPLIT.points.reversed()).errorOrNull(),
             )
+        }
+
+    @Test
+    fun `empty token selects keyless routing and never constructs Mapbox`() =
+        runBlocking {
+            val keyless = RouteProvider { DomainResult.Failure(RouteProviderError.NoRoute) }
+            val provider =
+                RouteProviders.select(
+                    " ",
+                    Dispatchers.IO,
+                    readFixture = { error("NoRoute is final and must not fall back") },
+                    mapbox = { error("Mapbox provider must not be constructed") },
+                    keyless = { keyless },
+                )
+
+            assertEquals(RouteProviderError.NoRoute, provider.route(DemoRoute.KRK_ZAGREB.points).errorOrNull())
         }
 }

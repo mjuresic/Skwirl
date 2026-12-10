@@ -28,8 +28,12 @@ internal object DirectionsParser {
             val response = json.decodeFromString<DirectionsResponse>(body)
             when (response.code) {
                 "Ok" -> mapRoute(response, expectedWaypoints, source)
+
                 "NoRoute", "NoSegment" -> DomainResult.Failure(RouteProviderError.NoRoute)
-                "InvalidInput" -> DomainResult.Failure(RouteProviderError.InvalidRequest)
+
+                // Mapbox uses InvalidInput; OSRM uses InvalidQuery, InvalidValue and InvalidOptions.
+                "InvalidInput", "InvalidQuery", "InvalidValue", "InvalidOptions" -> DomainResult.Failure(RouteProviderError.InvalidRequest)
+
                 else -> invalidResponse()
             }
         } catch (_: IllegalArgumentException) {

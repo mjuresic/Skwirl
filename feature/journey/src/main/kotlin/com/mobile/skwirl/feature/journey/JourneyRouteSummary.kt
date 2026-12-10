@@ -67,6 +67,7 @@ internal fun RouteSummary(
                     when (plan.providedRoute.source) {
                         RouteSource.DEMO_FIXTURE -> R.string.journey_route_demo_source
                         RouteSource.MAPBOX_DIRECTIONS -> R.string.journey_route_mapbox_source
+                        RouteSource.OSRM -> R.string.journey_route_osrm_source
                     },
                 ),
                 style = SkwirlTheme.typography.bodyMedium,

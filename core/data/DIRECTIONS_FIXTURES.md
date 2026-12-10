@@ -1,6 +1,6 @@
 # Directions fixtures
 
-The three routes in `src/main/assets/journey` are hand-authored synthetic examples using public locations around Krk, Zagreb, Split, and Rijeka. Their polylines, distances, and durations are illustrative. They contain no Mapbox responses, traffic observations, or private GPS traces. Each preset matches its exact ordered endpoints. The provider returns `DEMO_FIXTURE` on success and `RoutingUnavailable` for other pairs.
+The three routes in `src/main/assets/journey` are hand-authored synthetic examples using public locations around Krk, Zagreb, Split, and Rijeka. Their polylines, distances, and durations are illustrative. They contain no Mapbox responses, traffic observations, or private GPS traces. A preset matches when the request has the same number of points and each one is within 25 km of the preset's point, in order. Without a Mapbox token the app routes through OSRM and uses a preset only when OSRM can't be reached (ADR-0014). The demo provider returns `DEMO_FIXTURE` on success and `RoutingUnavailable` for other pairs.
 
 The fixtures in `src/test/resources/journey` are also synthetic. They use the Directions v5 response structure for a two-leg Krk → Karlovac → Zagreb request, with a snapped origin and a second version that omits the first leg's annotations.
 

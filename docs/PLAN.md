@@ -100,6 +100,9 @@ Q-001/Q-002 start after W-015 (weather CUJs) and are extended with Journey journ
 | V-002 | Splash scene + wordmark + welcome meadow | P0 | V-001, V-004 |
 | V-003 | Mascot chatter easter egg | P1 | V-001 |
 | V-005 | Launch intro: paw-print SKWIRL wordmark (owner 2026-12-10) | P0 | V-002 |
+| V-006 | Journey shares the Weather look (owner 2026-12-10) | P0 | J-014, V-004 |
+| V-007 | Route hero: real map (MapLibre) + clear summary | P0 | J-015, V-006 |
+| V-008 | Journey details: strip, condensed Smart Departure | P0 | V-007 |
 | W-022 | Localization: English + Croatian (per-app language) | **P0** (owner 2026-12-09) | W-018 |
 | W-007 | Navigation 3 adaptive shell | P0 | W-006, T-008 |
 | W-008 | Dashboard state holder | P0 | W-005, W-007 |
@@ -129,6 +132,7 @@ Q-001/Q-002 start after W-015 (weather CUJs) and are extended with Journey journ
 | J-012 | Departure slider + accessible controls | P1 | J-011, J-009 |
 | J-013 | Smart Departure | P1 | J-011, J-012 |
 | J-014 | Journey CUJ, screenshots, traces | P1 | J-013, J-010, W-016 |
+| J-015 | Keyless routing (OSRM) for any two places (owner 2026-12-10) | P0 | J-007 |
 | G-001 | TripMonitorEngine (deferred) | optional | J-004, J-011 |
 | G-002 | Trip session persistence (deferred) | optional | G-001, W-004 |
 | G-003 | Trip notifications (deferred) | optional | G-001 |

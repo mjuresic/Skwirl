@@ -71,7 +71,7 @@ class PlanJourneyAndChangeDepartureTest {
     @BindValue
     @JvmField
     val routes: RouteProvider =
-        RouteProviders.create(accessToken = "", context.assets, Dispatchers.IO, clock).let { assetFixture ->
+        RouteProviders.demo(context.assets, Dispatchers.IO).let { assetFixture ->
             RouteProvider { points ->
                 routeRequests.incrementAndGet()
                 assetFixture.route(points)
