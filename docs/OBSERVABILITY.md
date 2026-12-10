@@ -43,9 +43,10 @@ Firebase configuration or connectivity, and reviewers can build, test and run ev
 
 Never commit `google-services.json`, service account credentials or signing keys.
 
-1. In the Firebase Console, register Android app `com.mobile.skwirl` (and optionally `com.mobile.skwirl.review` /
-   `com.mobile.skwirl.smoke` if you also want to assemble `review` or `minifiedSmoke` with `google-services.json`
-   present).
+1. In the Firebase Console, register Android app `com.mobile.skwirl`. Also register `com.mobile.skwirl.review`,
+   `com.mobile.skwirl.smoke` and `com.mobile.skwirl.benchmark` if you build those variants while the config is
+   present; the google-services plugin fails any variant whose package is missing from the file. `debug` and `release`
+   both use `com.mobile.skwirl`.
 2. Download `google-services.json` and either:
    - place it at `app/google-services.json` (already listed in `.gitignore`), or
    - keep it outside the repository and pass `-Pskwirl.googleServicesFile=/path/to/google-services.json` to Gradle.
@@ -61,7 +62,15 @@ Never commit `google-services.json`, service account credentials or signing keys
    ```
    `debug`, `review`, and `minifiedSmoke` always keep `mappingFileUploadEnabled = false`.
 5. Never ship a production crash button. Any deliberate crash or non-fatal verification happens only in an explicitly
-   enabled local test build (Q-005).
+   enabled local test build (Q-005). No code is needed for the test crash (V-015):
+   ```bash
+   ./gradlew :app:installDebug                       # with the config present
+   # In the app: Settings -> About -> switch on crash and performance reports.
+   adb shell am crash com.mobile.skwirl              # the system throws inside the app's main thread
+   adb shell am start -n com.mobile.skwirl/.MainActivity   # Crashlytics sends the report on the next launch
+   ```
+   The report should appear under Crashlytics -> Issues within a few minutes, with a sanitized message
+   (`unknown:<exception class>`) and no place names or coordinates.
 
 ## 3. Privacy hard gate and data handling
 
@@ -87,6 +96,10 @@ SPEC §9.1 treats telemetry privacy as a hard gate. Privacy is enforced structur
   low-cardinality `DiagnosticsErrorCategory`, original exception class names, and stack frames. Original exception
   messages, cause messages, and suppressed exceptions are stripped so HTTP URLs with coordinates or queries can never
   leak into Crashlytics.
+- **Sanitized fatal crashes (V-015):** in configured builds a startup task wraps the Crashlytics crash handler in
+  `SanitizingCrashHandler` (`:core:data`). Every uncaught exception goes through the same `DiagnosticsSanitizer` as the
+  non-fatals before it reaches Crashlytics. Only class names and stack frames are kept, so an exception message that
+  holds a place name or coordinates never leaves the device. ANRs carry no exception message.
 - **Endpoint audit and disabled automatic HTTP/HTTPS network instrumentation (W-017):**
 
   | Endpoint | Request shape | Sensitive data in URL | Decision |
