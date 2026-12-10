@@ -13,6 +13,8 @@ The canonical checkout is on local `main` with W-022 (`f5256f4`), J-005 (`a99166
 2. Continue the J-008 and J-011 worktrees from their existing checkpoints. Journey stays off in the submission build until complete.
 3. ~~Replace provisional artwork with the official illustrations~~ done by V-001 (2026-12-10).
 4. Polish follow-ups (owner, 2026-12-10), not yet tasks:
+   - **CI is red only on screenshot goldens** (B-6). Fix before delivery: make Linux CI the golden source (record
+     there, commit the goldens, local `qualityCheck` without Roborazzi verify). Do not add a tolerance to get green.
    - **Use my location** with *Approximate* times out on the stock emulator, which has no network location
      provider. This is not a main-path bug (README limits, `docs/DEMO.md`). Check on a physical device; a faster
      fallback message on timeout is optional polish.
@@ -57,7 +59,7 @@ progress text.
 | B-3 | Mapbox public token / downloads token | J-005, J-010 | routing-unavailable state + timeline/schematic fallback |
 | B-4 | Firebase project + `google-services.json` | T-009 configured path, Q-005 | verified no-op build; live verification pending |
 | B-5 | ~~No Lottie MCP~~ resolved 2026-12-08: LottieFiles MCP (claude.ai connector) verified from a delegated Claude session; direct `lottiefiles`/`creator-mcp` servers still need interactive auth (not needed) | D-004 | — |
-| B-6 | No Git remote / `gh` CLI | T-011 CI execution | local equivalent command; CI unverified |
+| B-6 | ~~No Git remote~~ partly resolved 2026-12-10: `origin` = github.com/mjuresic/Skwirl (public), `main` pushed with owner approval. CI runs but is red: only the Roborazzi verify fails (8 `WeatherScreenshotTest` goldens, antialiasing on curved edges, macOS arm64 goldens vs Linux x64). Spotless, detekt, lint, other unit tests, release and minified builds pass on CI. `gh` CLI not installed | T-011 green CI | decide the golden source (record on Linux CI, local verify off) before delivery |
 | B-7 | No API 33 system image / physical device | W-015 min-API run, Q-002 | install image; benchmarks marked pending |
 | B-8 | ~~agy writer permissions~~ resolved: owner added scoped allow rules; still no curl / out-of-cwd reads | — | inline data in briefs |
 | B-9 | ~~Android CLI update~~ done (1.1.17123800); telemetry still on unless `--no-metrics` is passed | — | always pass `--no-metrics` |
