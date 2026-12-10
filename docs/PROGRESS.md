@@ -12,6 +12,14 @@ The canonical checkout is on local `main` with W-022 (`f5256f4`), J-005 (`a99166
 1. Complete remaining Weather release evidence. Native Android per-app language selection passed on API 37.
 2. Continue the J-008 and J-011 worktrees from their existing checkpoints. Journey stays off in the submission build until complete.
 3. ~~Replace provisional artwork with the official illustrations~~ done by V-001 (2026-12-10).
+4. Polish follow-ups (owner, 2026-12-10), not yet tasks:
+   - **Use my location** with *Approximate* times out on the stock emulator, which has no network location
+     provider. This is not a main-path bug (README limits, `docs/DEMO.md`). Check on a physical device; a faster
+     fallback message on timeout is optional polish.
+   - HR `weather_feels_like` reads "Osjećaj %1$s", which sounds unnatural; "Osjeća se kao %1$s" is better.
+     Left alone to avoid a conflict with the W-023 worktree.
+   - The hands-on accessibility pass (TalkBack, D-pad, Remove animations across the app) is deferred until after the
+     J tasks and the redesign. The V-005 intro is already off with TalkBack and reduced motion.
 
 ## Environment facts (verified 2026-12-07)
 
