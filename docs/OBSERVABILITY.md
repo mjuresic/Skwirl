@@ -250,6 +250,15 @@ For W-018 (Settings / privacy controls):
     `firebase-analytics` / `play-services-measurement` on `releaseRuntimeClasspath`.
   - `--dry-run` confirmed `:app:uploadCrashlyticsMappingFileRelease` is **absent** from `:app:assembleRelease` by
     default and **present** only when `-Pskwirl.crashlyticsUpload=true` is passed (dry-run only; no upload executed).
-- **Live Firebase project telemetry (Q-005):** **configured path not verified: no Firebase project** (live crash/non-fatal
-  delivery, mapping symbolication, and Performance console traces remain pending until owner Firebase project access is
-  available in Q-005).
+- **Live Firebase project telemetry (Q-005), Crashlytics part verified 2026-12-10:** owner Firebase project, real
+  `app/google-services.json` kept local and ignored by Git, debug build (`com.mobile.skwirl`) on the API 37 emulator.
+  - Steps: `./gradlew :app:installDebug`, Settings → About → "Crash and performance reports" on,
+    `adb shell am crash com.mobile.skwirl`, relaunch.
+  - Device log (`setprop log.tag.FirebaseCrashlytics DEBUG`, reset to INFO afterwards): Crashlytics handled
+    `SanitizedNonFatalException: unknown:android.app.RemoteServiceException$CrashedByAdbException`, reported
+    "automatic data collection ENABLED by API" (consent switch) and "report successfully enqueued to DataTransport".
+    The original message ("shell-induced crash") appeared only in the local `AndroidRuntime` logcat line, which the
+    platform prints before any handler runs.
+  - The owner confirmed the issue in the Firebase console (Crashlytics) the same day. No screenshot is kept in the repo.
+  - Still pending: Performance console traces (`weather_dashboard_load`, `city_search_response`) and a release build
+    with `-Pskwirl.crashlyticsUpload=true` for mapping symbolication.

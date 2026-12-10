@@ -11,7 +11,7 @@ The canonical checkout is on local `main` with W-022 (`f5256f4`), J-005 (`a99166
 
 1. Complete remaining Weather release evidence. Native Android per-app language selection passed on API 37.
 2. Journey J-010, J-012, J-013 and J-014: Claude lead took over from t3code on 2026-12-10, fixed the review findings and passed the full host gate on branch `squad/J-012-014-claude-repair`. Integrated into `main` (`84081bf`) with owner approval, including Journey goldens recorded on Linux CI. The device CUJ and connected tests are still not run. Journey is on by default since 2026-12-10.
-2a. Journey owner review (2026-12-10): J-015 done; V-006 → V-008 implemented and host-gated (Weather look, MapLibre map + summary, scannable details). Goldens recorded by Linux CI run 48540391902 (`screenshots/journey-redesign`, success). V-009 → V-015 done (V-015 live Crashlytics check is the owner's, Q-005). Pending: the owner's visual review.
+2a. Journey owner review (2026-12-10): J-015 done; V-006 → V-008 implemented and host-gated (Weather look, MapLibre map + summary, scannable details). Goldens recorded by Linux CI run 48540391902 (`screenshots/journey-redesign`, success). V-009 → V-015 done; live Crashlytics delivery verified with the owner's project (Q-005, Performance traces pending). Pending: the owner's visual review.
 3. ~~Replace provisional artwork with the official illustrations~~ done by V-001 (2026-12-10).
 4. Polish follow-ups (owner, 2026-12-10), not yet tasks:
    - ~~CI is red only on screenshot goldens~~ done 2026-12-10: Linux CI is the golden source (B-6, ADR-0004 addendum).
@@ -57,7 +57,7 @@ progress text.
 | B-1 | ~~Git author identity / SPEC.md~~ resolved: owner's global git identity; SPEC.md committed | T-001 | — |
 | B-2 | ~~Official owner-supplied mascot illustrations not in repo~~ resolved 2026-12-10: owner-supplied sheets shipped by V-001 | D-005 | — |
 | B-3 | Mapbox runtime token for live Directions and Maps. Unauthenticated Maven metadata for both v11.36.1 NDK 27 dependencies returned HTTP 200 on 2026-12-10. | J-005, J-010 configured runtime and smoke | routing-unavailable state + timeline/schematic fallback |
-| B-4 | Firebase project + `google-services.json` | T-009 configured path, Q-005 | verified no-op build; live verification pending |
+| B-4 | Firebase project + `google-services.json` | T-009 configured path, Q-005 | owner config local only (ignored); live Crashlytics verified 2026-12-10; Performance traces + mapping upload pending |
 | B-5 | ~~No Lottie MCP~~ resolved 2026-12-08: LottieFiles MCP (claude.ai connector) verified from a delegated Claude session; direct `lottiefiles`/`creator-mcp` servers still need interactive auth (not needed) | D-004 | — |
 | B-6 | ~~No Git remote~~ resolved 2026-12-10: `origin` = github.com/mjuresic/Skwirl (public), `main` pushed with owner approval. Roborazzi goldens failed on Linux (antialiasing on curved edges vs macOS arm64), so Linux CI became the golden source (`69b3adb`: CI verifies, `screenshots/*` branches record, local gate skips unless `-Pskwirl.verifyScreenshots=true`). 96 goldens recorded by run 48455943075 and committed in `bc3cca6`; **CI run 48457569279 on `bc3cca6`: Quality gate success**. No tolerance added. `ci.yml` comment on goldens is stale (needs a `workflow`-scope token to edit). | T-011 green CI | — |
 | B-7 | No API 33 system image / physical device | W-015 min-API run, Q-002 | install image; benchmarks marked pending |
@@ -151,7 +151,9 @@ progress text.
 | G-001 – G-007 | deferred (owner 2026-12-09: optional backlog, not scheduled) | |
 | X-001 – X-006 | deferred (owner 2026-12-09) | |
 | Q-001 – Q-002 | Q-001/Q-002 done for the Weather development build (2026-12-09; final candidate validation open) | T3: writer codex gpt-6.2-sol (sandbox: no Gradle/device → lead ran everything on emulator-5554 API 37): `:benchmark` (Macrobenchmark 1.5.0, baselineprofile 1.5.0, ProfileInstaller 1.4.1), benchmark-only fixture seeding via launch extra registered per variant (`androidComponents.onVariants`; build-type source sets leaked — lead fix), Baseline Profile 27,556 rules + Startup Profile 22,762 rules generated offline (b67c017 journeys), packaged in release (`assets/dexopt/baseline.prof` 10,533 B + `.profm`), StartupBenchmark COLD/WARM/HOT × None vs Partial(Require), DashboardScroll + PlaceSwitch FrameTimingMetric. Emulator development evidence (no improvement claim): TTID median COLD 950 vs 913 ms, WARM 623 vs 937 (noisy), HOT 383 vs 390; A later API 37 run recovered at takeover includes cold/warm TTFD and both scroll compilation modes. The rebuilt release APK packages the regenerated profile. Reviews claude-sonnet-5-5 low: r1 request_changes (BLOCKER: lead had committed benchmark/build → removed from history before sharing; naming, measure-block lookups, selectors) → codex repair + lead lint fixes → r2 approve. Fast-forwarded 1309ad4; post-integration gate exit 0. Fresh `754f6ad` Firebase-disabled release assembly passed and packaged `baseline.prof` (10,569 B) and `baseline.profm` (651 B). Both versioned profile text inputs were present. Final regeneration and physical-device numbers pending. |
-| Q-003 – Q-006 | todo | |
+| Q-003 – Q-004 | todo | |
+| Q-005 | in-progress (Crashlytics verified 2026-12-10) | Lead claude-opus-5-5 with the owner's Firebase project (config local, ignored by Git). Debug build on emulator API 37, consent on, `adb shell am crash`: Crashlytics received the sanitized `unknown:…CrashedByAdbException` (enqueue logged); owner saw the issue in the console. Evidence: `docs/OBSERVABILITY.md` §6. Pending: Performance console traces, release mapping upload. |
+| Q-006 | todo | |
 
 Expand a range row into individual rows when its first task starts.
 
