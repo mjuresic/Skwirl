@@ -17,6 +17,7 @@ private const val SELECTOR_TIMEOUT_MS = 8_000L
 private const val FIXTURE_TIMEOUT_MS = 30_000L
 private const val FIXTURE_STATUS_PREFIX = "Benchmark fixtures "
 private const val FIXTURES_READY = "Benchmark fixtures ready"
+private const val BENCHMARK_LOCALE = "en-US"
 
 // One cohesive UI Automator script per journey step; splitting it would scatter the shared selectors.
 @Suppress("TooManyFunctions")
@@ -25,6 +26,8 @@ internal class BenchmarkJourneys(
 ) {
     fun seedFixtures() {
         forceStop()
+        // The selectors below read English labels: pin the benchmark app's language so a Croatian device measures too.
+        device.executeShellCommand("cmd locale set-app-locales $APP_ID --locales $BENCHMARK_LOCALE")
         try {
             val output =
                 device.executeShellCommand(
@@ -105,7 +108,7 @@ internal class BenchmarkJourneys(
     fun visitSettings() {
         find(By.desc("More options")).click()
         find(By.res("benchmarkSettingsMenuItem")).click()
-        find(By.text("Privacy"))
+        find(By.text("Language"))
         find(By.desc("Back")).click()
         awaitForecast(SECOND_CITY)
     }

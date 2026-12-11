@@ -6,6 +6,7 @@ import com.mobile.skwirl.core.domain.journey.RouteRepository
 import com.mobile.skwirl.core.domain.journey.SavedJourney
 import com.mobile.skwirl.core.domain.journey.SavedJourneyLibrary
 import com.mobile.skwirl.core.domain.journey.SavedJourneyStop
+import com.mobile.skwirl.core.domain.journey.SavedJourneyToggle
 import com.mobile.skwirl.core.domain.place.Coordinates
 import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.place.PlaceSearchRepository
@@ -152,6 +153,17 @@ internal class FakeTripLibrary : SavedJourneyLibrary {
         }
 
     override suspend fun remove(journey: SavedJourney) = write { trips -> trips.filterNot { it.key == journey.key } }
+
+    override suspend fun toggle(journey: SavedJourney): SavedJourneyToggle {
+        val index = saved.value.indexOf(journey)
+        return if (index >= 0) {
+            remove(journey)
+            SavedJourneyToggle.Removed(index)
+        } else {
+            save(journey)
+            SavedJourneyToggle.Saved
+        }
+    }
 
     override suspend fun restore(
         journey: SavedJourney,

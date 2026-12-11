@@ -3,6 +3,11 @@ package com.mobile.skwirl.feature.journey
 import com.mobile.skwirl.core.designsystem.component.MascotPose
 import com.mobile.skwirl.core.domain.hazard.HazardKind
 import com.mobile.skwirl.core.domain.hazard.Severity
+import com.mobile.skwirl.core.domain.journey.HazardZone
+import com.mobile.skwirl.core.domain.journey.Route
+import com.mobile.skwirl.core.domain.journey.RouteLeg
+import com.mobile.skwirl.core.domain.place.Coordinates
+import com.mobile.skwirl.core.domain.result.DomainResult
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -60,6 +65,37 @@ class JourneyRedesignTest {
             assertTrue(model.checkpointJson.contains(""""label":"Krk \"Bay\" 11°""""))
             assertEquals(RouteMapBounds(south = 0.0, west = 0.0, north = 0.0, east = 2.0), model.bounds)
         }
+
+    @Test
+    fun aRouteAcrossTheAntimeridianTakesTheShortWayOnTheMap() {
+        val route =
+            (
+                Route.create(
+                    listOf(
+                        RouteLeg(
+                            points = listOf(Coordinates.of(-17.0, 179.0), Coordinates.of(-17.0, -179.0)),
+                            legMeters = 200_000.0,
+                            legSeconds = 7_200.0,
+                        ),
+                    ),
+                ) as DomainResult.Success
+            ).value
+        val now = Instant.parse("2026-12-11T08:00:00Z")
+
+        fun zone(
+            start: Double,
+            end: Double,
+            severity: Severity,
+        ) = HazardZone(start, end, now, now, severity, emptyList(), emptySet(), emptyList())
+
+        val line = routeMapLine(route, listOf(zone(0.0, 100_000.0, Severity.LOW), zone(100_000.0, 200_000.0, Severity.HIGH)))
+
+        // The zones meet at 180°, the route's own midpoint, not at 0° on the far side of the world.
+        assertTrue(line.json.contains("[179.000000,-17.000000],[180.000000,-17.000000]"))
+        assertTrue(line.json.contains("[180.000000,-17.000000],[181.000000,-17.000000]"))
+        // The camera spans the 2° the route covers.
+        assertEquals(RouteMapBounds(south = -17.0, west = 179.0, north = -17.0, east = 181.0), line.bounds)
+    }
 
     @Test
     fun daylightFollowsTheSun() {

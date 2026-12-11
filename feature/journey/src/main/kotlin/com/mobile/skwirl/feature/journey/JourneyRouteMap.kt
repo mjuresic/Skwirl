@@ -32,7 +32,6 @@ import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.core.domain.hazard.Severity
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
-import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
@@ -69,9 +68,12 @@ internal fun JourneyRouteMap(
     modifier: Modifier = Modifier,
 ) {
     val route = ready.plan.providedRoute.route
-    val model =
-        remember(route, ready.evaluation, ready.selectedCheckpointId, labels) {
-            routeMapModel(route, ready.evaluation, ready.selectedCheckpointId, labels)
+    // Selecting a checkpoint or a town label arriving only redraws the dots; the line is built once per route and zones.
+    val zones = ready.evaluation.zones
+    val line = remember(route, zones) { routeMapLine(route, zones) }
+    val dots =
+        remember(ready.evaluation, ready.selectedCheckpointId, labels) {
+            checkpointJson(ready.evaluation, ready.selectedCheckpointId, labels)
         }
     val dark = SkwirlTheme.colors.sheet.luminance() < HALF
     val palette = MapPalette(dark, SkwirlTheme.colors.sheet)
@@ -99,7 +101,8 @@ internal fun JourneyRouteMap(
         onDispose { }
     }
     LaunchedEffect(holder, palette) { holder.loadStyle(palette) }
-    LaunchedEffect(holder, model, padding) { holder.show(model, padding) }
+    LaunchedEffect(holder, line, padding) { holder.showLine(line, padding) }
+    LaunchedEffect(holder, dots) { holder.showDots(dots) }
 
     Box(modifier) {
         AndroidView(factory = { holder.view }, modifier = Modifier.matchParentSize())
@@ -183,7 +186,8 @@ private class RouteMapHolder(
 ) {
     var map: MapLibreMap? = null
     private var style: Style? = null
-    private var model: RouteMapModel? = null
+    private var line: RouteMapLine? = null
+    private var dots: String? = null
     private var padding = 0
     private var fitted: RouteMapBounds? = null
     private var failedOver = false
@@ -223,37 +227,38 @@ private class RouteMapHolder(
                 // The offline fallback style has no glyphs, so it draws the dots without labels.
                 addRouteLayers(loaded, palette.dark, labels = !failedOver)
                 style = loaded
-                model?.let { refresh(loaded, it) }
+                line?.let { refreshLine(loaded, it) }
+                dots?.let { loaded.getSourceAs<GeoJsonSource>(DOT_SOURCE)?.setGeoJson(it) }
             }
         }
     }
 
-    fun show(
-        model: RouteMapModel,
+    fun showLine(
+        line: RouteMapLine,
         padding: Int,
     ) {
-        this.model = model
+        this.line = line
         this.padding = padding
-        style?.let { refresh(it, model) }
+        style?.let { refreshLine(it, line) }
     }
 
-    private fun refresh(
+    fun showDots(dots: String) {
+        this.dots = dots
+        style?.getSourceAs<GeoJsonSource>(DOT_SOURCE)?.setGeoJson(dots)
+    }
+
+    private fun refreshLine(
         style: Style,
-        model: RouteMapModel,
+        line: RouteMapLine,
     ) {
-        style.getSourceAs<GeoJsonSource>(LINE_SOURCE)?.setGeoJson(model.lineJson)
-        style.getSourceAs<GeoJsonSource>(DOT_SOURCE)?.setGeoJson(model.checkpointJson)
+        style.getSourceAs<GeoJsonSource>(LINE_SOURCE)?.setGeoJson(line.json)
         val map = map ?: return
-        if (fitted != model.bounds) {
+        if (fitted != line.bounds) {
             // Fit once per route; a new departure time or selection must not move the camera.
-            fitted = model.bounds
+            fitted = line.bounds
             view.post {
-                val bounds =
-                    LatLngBounds
-                        .Builder()
-                        .include(LatLng(model.bounds.south, model.bounds.west))
-                        .include(LatLng(model.bounds.north, model.bounds.east))
-                        .build()
+                // Bounds from corners, not from points: `east` may be past 180° for a route across the antimeridian.
+                val bounds = LatLngBounds.from(line.bounds.north, line.bounds.east, line.bounds.south, line.bounds.west)
                 map.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, padding))
             }
         }

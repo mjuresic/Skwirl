@@ -118,7 +118,7 @@ private fun entries(
     entryProvider {
         entry<WeatherKey> { WeatherStandIn(search, selected.value) }
         entry<PlaceSearchKey> { SearchStandIn(search) { selected.value = it } }
-        entry<JourneyKey> { JourneyPlaceholderScreen() }
+        entry<JourneyKey> { Text("Journey stand-in") }
     }
 
 /** Takes the handed-over place the way WeatherHomeScreen does, and shows it. */

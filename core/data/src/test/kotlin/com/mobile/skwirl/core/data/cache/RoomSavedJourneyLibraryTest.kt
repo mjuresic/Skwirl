@@ -1,5 +1,6 @@
 package com.mobile.skwirl.core.data.cache
 
+import android.database.sqlite.SQLiteException
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.platform.app.InstrumentationRegistry
 import app.cash.turbine.test
@@ -7,10 +8,15 @@ import com.mobile.skwirl.core.data.cache.ForecastCacheTestFixtures.createInMemor
 import com.mobile.skwirl.core.data.cache.ForecastCacheTestFixtures.zagreb
 import com.mobile.skwirl.core.domain.journey.SavedJourney
 import com.mobile.skwirl.core.domain.journey.SavedJourneyStop
+import com.mobile.skwirl.core.domain.journey.SavedJourneyToggle
 import com.mobile.skwirl.core.domain.place.Coordinates
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -107,6 +113,59 @@ class RoomSavedJourneyLibraryTest {
                 assertEquals(listOf(good), library.saved.first())
             } finally {
                 database.close()
+            }
+        }
+
+    @Test
+    fun twoQuickTogglesAlternate_andAnotherStopTimeSavesInPlace() =
+        runBlocking {
+            val database = createInMemoryDatabase()
+            try {
+                val library = RoomSavedJourneyLibrary(database, Dispatchers.IO)
+                val trip = SavedJourney(krk, listOf(SavedJourneyStop(rijeka, Duration.ofMinutes(20))), zagreb)
+                val other = SavedJourney(zagreb, emptyList(), pula)
+                library.save(other)
+
+                val results = List(2) { async(Dispatchers.IO) { library.toggle(trip) } }.awaitAll()
+                assertEquals(setOf(SavedJourneyToggle.Saved, SavedJourneyToggle.Removed(0)), results.toSet())
+                assertEquals(listOf(other), library.saved.first())
+
+                assertEquals(SavedJourneyToggle.Saved, library.toggle(trip))
+                val longerStop = SavedJourney(krk, listOf(SavedJourneyStop(rijeka, Duration.ofMinutes(45))), zagreb)
+                assertEquals(SavedJourneyToggle.Saved, library.toggle(longerStop))
+                assertEquals(listOf(longerStop, other), library.saved.first())
+                assertEquals(SavedJourneyToggle.Removed(0), library.toggle(longerStop))
+            } finally {
+                database.close()
+            }
+        }
+
+    @Test
+    fun aFailedReadKeepsTheLastListAndReadsAgain() =
+        runTest {
+            var reads = 0
+            val store =
+                flow {
+                    reads++
+                    emit(listOf("Krk → Zagreb"))
+                    if (reads == 1) throw SQLiteException("disk I/O error")
+                    emit(listOf("Krk → Zagreb", "Zagreb → Pula"))
+                }
+            store.retryFailedReads().test {
+                assertEquals(listOf("Krk → Zagreb"), awaitItem())
+                // Nothing in between: an empty list would look like every trip was deleted.
+                assertEquals(listOf("Krk → Zagreb"), awaitItem())
+                assertEquals(listOf("Krk → Zagreb", "Zagreb → Pula"), awaitItem())
+                awaitComplete()
+            }
+            assertEquals(2, reads)
+        }
+
+    @Test
+    fun otherFailuresAreNotHidden() =
+        runTest {
+            flow<List<String>> { throw IllegalStateException("bug") }.retryFailedReads().test {
+                assertEquals("bug", awaitError().message)
             }
         }
 }

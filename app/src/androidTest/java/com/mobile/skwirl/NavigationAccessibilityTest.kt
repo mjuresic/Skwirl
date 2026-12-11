@@ -22,7 +22,6 @@ import com.google.android.apps.common.testing.accessibility.framework.Accessibil
 import com.google.android.apps.common.testing.accessibility.framework.integrations.espresso.AccessibilityValidator
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.navigation.JourneyKey
-import com.mobile.skwirl.navigation.JourneyPlaceholderScreen
 import com.mobile.skwirl.navigation.SkwirlApp
 import com.mobile.skwirl.navigation.WeatherKey
 import com.mobile.skwirl.navigation.enabledDestinations
@@ -72,7 +71,7 @@ class NavigationAccessibilityTest {
 private val shellEntries: (NavKey) -> NavEntry<NavKey> =
     entryProvider {
         entry<WeatherKey> { WeatherStandIn() }
-        entry<JourneyKey> { JourneyPlaceholderScreen() }
+        entry<JourneyKey> { Text("Journey stand-in") }
     }
 
 @Composable

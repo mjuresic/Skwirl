@@ -37,10 +37,19 @@ class SavedJourney(
 
 /** Kept on the device only. Writes fail with [com.mobile.skwirl.core.domain.place.PlaceWriteFailure], rolled back. */
 interface SavedJourneyLibrary {
-    /** Most recently saved first. When storage cannot be read, the list is empty: planning never depends on it. */
+    /**
+     * Most recently saved first. When storage cannot be read, the last list read stays (empty if none was) while reading
+     * is retried: planning never depends on it.
+     */
     val saved: Flow<List<SavedJourney>>
 
     suspend fun save(journey: SavedJourney)
+
+    /**
+     * Removes [journey] when exactly this trip (same places and stop times) is saved, otherwise saves it. The check and
+     * the write are one change, so two quick toggles alternate instead of both saving.
+     */
+    suspend fun toggle(journey: SavedJourney): SavedJourneyToggle
 
     suspend fun remove(journey: SavedJourney)
 
@@ -49,4 +58,14 @@ interface SavedJourneyLibrary {
         journey: SavedJourney,
         index: Int,
     )
+}
+
+/** What [SavedJourneyLibrary.toggle] did. */
+sealed interface SavedJourneyToggle {
+    data object Saved : SavedJourneyToggle
+
+    /** The trip was removed from [index] of the saved list, where Undo puts it back. */
+    data class Removed(
+        val index: Int,
+    ) : SavedJourneyToggle
 }

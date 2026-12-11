@@ -2,6 +2,4 @@
     <string name="app_name">Skwirl</string>
     <string name="nav_weather">Weather</string>
     <string name="nav_journey">Journey</string>
-    <string name="journey_title">Journey</string>
-    <string name="journey_coming_soon">Journey planning is coming soon.</string>
 </resources>

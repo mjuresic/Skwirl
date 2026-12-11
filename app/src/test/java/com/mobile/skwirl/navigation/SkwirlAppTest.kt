@@ -65,7 +65,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 private const val WEATHER_TEXT = "Weather stand-in"
-private const val JOURNEY_TEXT = "Journey planning is coming soon."
+private const val JOURNEY_TEXT = "Journey stand-in"
 
 private val BothDestinations = enabledDestinations(journeyEnabled = true)
 
@@ -303,8 +303,13 @@ class SkwirlAppTest {
 private val shellEntries: (NavKey) -> NavEntry<NavKey> =
     entryProvider {
         entry<WeatherKey> { WeatherStandIn() }
-        entry<JourneyKey> { JourneyPlaceholderScreen() }
+        entry<JourneyKey> { JourneyStandIn() }
     }
+
+@Composable
+private fun JourneyStandIn() {
+    Text(JOURNEY_TEXT)
+}
 
 @Composable
 private fun WeatherStandIn() {

@@ -1,12 +1,15 @@
 package com.mobile.skwirl.feature.journey
 
 import com.mobile.skwirl.core.domain.hazard.Severity
+import com.mobile.skwirl.core.domain.journey.HazardZone
 import com.mobile.skwirl.core.domain.journey.JourneyEvaluation
 import com.mobile.skwirl.core.domain.journey.Route
-import com.mobile.skwirl.core.domain.journey.RoutePosition
 import java.util.Locale
 
-/** Bounds of the route geometry, in degrees. */
+/**
+ * Bounds of the route geometry, in degrees. Longitudes are unwrapped along the route, so a route across the
+ * antimeridian has `east` past 180° instead of a box around the whole world.
+ */
 internal data class RouteMapBounds(
     val south: Double,
     val west: Double,
@@ -20,8 +23,16 @@ internal data class RouteMapBounds(
  * `place`s, drawn larger and labelled first. Colours are applied by the map layer, so this stays pure.
  */
 internal data class RouteMapModel(
-    val lineJson: String,
+    val line: RouteMapLine,
     val checkpointJson: String,
+) {
+    val lineJson: String get() = line.json
+    val bounds: RouteMapBounds get() = line.bounds
+}
+
+/** The route line and its camera bounds: they change with the route and its zones, not with a selection or labels. */
+internal data class RouteMapLine(
+    val json: String,
     val bounds: RouteMapBounds,
 )
 
@@ -32,22 +43,22 @@ internal fun routeMapModel(
     labels: List<String> = emptyList(),
 ): RouteMapModel =
     RouteMapModel(
-        lineJson = routeLineJson(route, evaluation),
+        line = routeMapLine(route, evaluation.zones),
         checkpointJson = checkpointJson(evaluation, selectedCheckpointId, labels),
-        bounds = route.bounds(),
     )
 
-internal fun routeLineJson(
+internal fun routeMapLine(
     route: Route,
-    evaluation: JourneyEvaluation,
-): String {
+    zones: List<HazardZone>,
+): RouteMapLine {
+    val longitudes = route.unwrappedLongitudes()
     val ranges =
-        evaluation.zones
+        zones
             .map { Triple(it.startDistanceMeters, it.endDistanceMeters, it.severity) }
             .ifEmpty { listOf(Triple(0.0, route.totalMeters, Severity.UNKNOWN)) }
     val features =
         ranges.mapNotNull { (start, end, severity) ->
-            val coordinates = route.vertices.slice(start, end)
+            val coordinates = route.slice(longitudes, start, end)
             if (coordinates.size < 2) {
                 null
             } else {
@@ -55,7 +66,14 @@ internal fun routeLineJson(
                     """"geometry":{"type":"LineString","coordinates":[${coordinates.joinToString(",") { it.json() }}]}}"""
             }
         }
-    return featureCollection(features)
+    val bounds =
+        RouteMapBounds(
+            south = route.vertices.minOf { it.point.latitude },
+            west = longitudes.min(),
+            north = route.vertices.maxOf { it.point.latitude },
+            east = longitudes.max(),
+        )
+    return RouteMapLine(featureCollection(features), bounds)
 }
 
 internal fun checkpointJson(
@@ -76,41 +94,62 @@ internal fun checkpointJson(
         },
     )
 
+/**
+ * Each vertex's longitude, continued across the antimeridian: every step takes the short way round, as the route
+ * index does, so 179° → -179° becomes 179° → 181° and MapLibre draws the short line instead of one around the world.
+ */
+private fun Route.unwrappedLongitudes(): DoubleArray {
+    val result = DoubleArray(vertices.size)
+    vertices.forEachIndexed { index, vertex ->
+        result[index] =
+            if (index == 0) {
+                vertex.point.longitude
+            } else {
+                result[index - 1] + shortDelta(vertices[index - 1].point.longitude, vertex.point.longitude)
+            }
+    }
+    return result
+}
+
+private fun shortDelta(
+    from: Double,
+    to: Double,
+): Double {
+    val delta = (to - from) % FULL_TURN
+    return when {
+        delta > HALF_TURN -> delta - FULL_TURN
+        delta < -HALF_TURN -> delta + FULL_TURN
+        else -> delta
+    }
+}
+
 /** Vertices inside [start, end], with interpolated endpoints, so adjacent zones meet exactly. */
-private fun List<RoutePosition>.slice(
+private fun Route.slice(
+    longitudes: DoubleArray,
     start: Double,
     end: Double,
 ): List<Pair<Double, Double>> {
-    val route = this
     val points =
         buildList<Pair<Double, Double>> {
-            add(route.at(start))
-            route.filter { it.distanceMeters > start && it.distanceMeters < end }.forEach {
-                add(it.point.longitude to it.point.latitude)
+            add(at(longitudes, start))
+            vertices.forEachIndexed { index, vertex ->
+                if (vertex.distanceMeters > start && vertex.distanceMeters < end) add(longitudes[index] to vertex.point.latitude)
             }
-            add(route.at(end))
+            add(at(longitudes, end))
         }
     return points.filterIndexed { index, point -> index == 0 || point != points[index - 1] }
 }
 
-private fun List<RoutePosition>.at(distance: Double): Pair<Double, Double> {
-    val after = indexOfFirst { it.distanceMeters >= distance }
-    if (after <= 0) return (if (after == 0) first() else last()).let { it.point.longitude to it.point.latitude }
-    val a = this[after - 1]
-    val b = this[after]
-    val span = b.distanceMeters - a.distanceMeters
-    val t = if (span <= 0.0) 0.0 else (distance - a.distanceMeters) / span
-    return (a.point.longitude + (b.point.longitude - a.point.longitude) * t) to
-        (a.point.latitude + (b.point.latitude - a.point.latitude) * t)
+/** The route's own interpolation ([Route.atDistanceMeters]), moved onto the unwrapped longitude of its segment. */
+private fun Route.at(
+    longitudes: DoubleArray,
+    distance: Double,
+): Pair<Double, Double> {
+    val position = atDistanceMeters(distance.coerceIn(0.0, totalMeters))
+    val after = vertices.indexOfFirst { it.distanceMeters >= position.distanceMeters }.coerceAtLeast(0)
+    val longitude = longitudes[after] + shortDelta(vertices[after].point.longitude, position.point.longitude)
+    return longitude to position.point.latitude
 }
-
-private fun Route.bounds(): RouteMapBounds =
-    RouteMapBounds(
-        south = vertices.minOf { it.point.latitude },
-        west = vertices.minOf { it.point.longitude },
-        north = vertices.maxOf { it.point.latitude },
-        east = vertices.maxOf { it.point.longitude },
-    )
 
 private fun featureCollection(features: List<String>): String =
     """{"type":"FeatureCollection","features":[${features.joinToString(",")}]}"""
@@ -127,3 +166,6 @@ private fun String.jsonEscaped(): String =
     }
 
 private fun Pair<Double, Double>.json(): String = String.format(Locale.ROOT, "[%.6f,%.6f]", first, second)
+
+private const val HALF_TURN = 180.0
+private const val FULL_TURN = 360.0

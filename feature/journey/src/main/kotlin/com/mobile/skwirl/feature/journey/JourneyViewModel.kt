@@ -14,6 +14,7 @@ import com.mobile.skwirl.core.domain.journey.RouteRepository
 import com.mobile.skwirl.core.domain.journey.RouteTowns
 import com.mobile.skwirl.core.domain.journey.SavedJourney
 import com.mobile.skwirl.core.domain.journey.SavedJourneyLibrary
+import com.mobile.skwirl.core.domain.journey.SavedJourneyToggle
 import com.mobile.skwirl.core.domain.journey.departureSlotIndices
 import com.mobile.skwirl.core.domain.journey.evaluateDepartureSlot
 import com.mobile.skwirl.core.domain.place.Place
@@ -185,22 +186,17 @@ internal class JourneyViewModel(
     fun toggleSavedTrip() {
         val trip = state.value.draft.savedTrip() ?: return
         tripChange {
-            val saved = tripLibrary.saved.first()
-            if (trip in saved) {
-                val index = saved.indexOf(trip)
-                tripLibrary.remove(trip)
-                TripNotice.Removed(trip, index)
-            } else {
-                // Same places with other stop times: saving again updates that trip in place.
-                tripLibrary.save(trip)
-                TripNotice.Saved
+            when (val result = tripLibrary.toggle(trip)) {
+                SavedJourneyToggle.Saved -> TripNotice.Saved
+                is SavedJourneyToggle.Removed -> TripNotice.Removed(trip, result.index)
             }
         }
     }
 
     fun removeSavedTrip(trip: SavedJourney) =
         tripChange {
-            val index = tripLibrary.saved.first().indexOfFirst { it.key == trip.key }
+            // The list on screen: reading the store again could wait for a failed read to be retried.
+            val index = savedTrips.value.indexOfFirst { it.key == trip.key }
             tripLibrary.remove(trip)
             if (index >= 0) TripNotice.Removed(trip, index) else null
         }

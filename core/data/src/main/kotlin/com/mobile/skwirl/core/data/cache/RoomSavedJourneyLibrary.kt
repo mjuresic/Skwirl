@@ -10,15 +10,17 @@ import androidx.room.withTransaction
 import com.mobile.skwirl.core.domain.journey.SavedJourney
 import com.mobile.skwirl.core.domain.journey.SavedJourneyLibrary
 import com.mobile.skwirl.core.domain.journey.SavedJourneyStop
+import com.mobile.skwirl.core.domain.journey.SavedJourneyToggle
 import com.mobile.skwirl.core.domain.place.Coordinates
 import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.place.PlaceWriteFailure
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -57,6 +59,20 @@ internal interface SavedJourneyDao {
     suspend fun write(row: SavedJourneyRow)
 }
 
+private const val READ_RETRY_MS = 1_000L
+private const val MAX_READ_RETRY_STEPS = 30L
+
+/**
+ * Saved trips are a convenience: a failed read keeps the last list on screen and observes again after a growing pause
+ * (1 s, 2 s, … up to 30 s), instead of completing with an empty list that would look like every trip was deleted.
+ */
+internal fun <T> Flow<T>.retryFailedReads(): Flow<T> =
+    retryWhen { cause, attempt ->
+        (cause is SQLiteException).also { retry ->
+            if (retry) delay(READ_RETRY_MS * (attempt + 1).coerceAtMost(MAX_READ_RETRY_STEPS))
+        }
+    }
+
 @Serializable
 internal data class StoredJourneyPlace(
     val name: String,
@@ -79,8 +95,7 @@ internal class RoomSavedJourneyLibrary(
         dao
             .saved()
             .map { rows -> rows.mapNotNull(::decode) }
-            // Saved trips are a convenience: an unreadable store hides them instead of blocking the planner.
-            .catch { cause -> if (cause is SQLiteException) emit(emptyList()) else throw cause }
+            .retryFailedReads()
             .distinctUntilChanged()
             .flowOn(dispatcher)
 
@@ -91,6 +106,21 @@ internal class RoomSavedJourneyLibrary(
         }
 
     override suspend fun remove(journey: SavedJourney) = mutate { dao.delete(journey.key) }
+
+    override suspend fun toggle(journey: SavedJourney): SavedJourneyToggle =
+        mutate {
+            // The index in the list as observers see it, where undecodable rows are skipped.
+            val index = dao.rows().mapNotNull(::decode).indexOf(journey)
+            if (index >= 0) {
+                dao.delete(journey.key)
+                SavedJourneyToggle.Removed(index)
+            } else {
+                // Same places with other stop times: saving again updates that trip in place.
+                val order = dao.find(journey.key)?.savedOrder ?: dao.nextOrder()
+                dao.write(SavedJourneyRow(journey.key, encode(journey), order))
+                SavedJourneyToggle.Saved
+            }
+        }
 
     override suspend fun restore(
         journey: SavedJourney,
@@ -107,7 +137,7 @@ internal class RoomSavedJourneyLibrary(
     }
 
     /** One writer at a time, in call order, each in a transaction (see [RoomPlaceLibrary]). */
-    private suspend fun mutate(action: suspend () -> Unit) =
+    private suspend fun <T> mutate(action: suspend () -> T): T =
         writes.withLock {
             withContext(dispatcher) {
                 try {
