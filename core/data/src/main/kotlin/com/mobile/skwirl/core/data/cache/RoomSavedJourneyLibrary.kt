@@ -84,16 +84,17 @@ internal data class StoredJourneyPlace(
     val dwellMinutes: Long = 0,
 )
 
+/** [rows] is the table as observed; tests replace it to make reads fail. */
 internal class RoomSavedJourneyLibrary(
     private val database: SkwirlWeatherDatabase,
     private val dispatcher: CoroutineDispatcher,
+    rows: Flow<List<SavedJourneyRow>> = database.savedJourneyDao().saved(),
 ) : SavedJourneyLibrary {
     private val dao = database.savedJourneyDao()
     private val writes = Mutex()
 
     override val saved: Flow<List<SavedJourney>> =
-        dao
-            .saved()
+        rows
             .map { rows -> rows.mapNotNull(::decode) }
             .retryFailedReads()
             .distinctUntilChanged()
@@ -105,15 +106,12 @@ internal class RoomSavedJourneyLibrary(
             dao.write(SavedJourneyRow(journey.key, encode(journey), order))
         }
 
-    override suspend fun remove(journey: SavedJourney) = mutate { dao.delete(journey.key) }
+    override suspend fun remove(journey: SavedJourney): SavedJourneyToggle.Removed? = mutate { delete(journey.key) }
 
     override suspend fun toggle(journey: SavedJourney): SavedJourneyToggle =
         mutate {
-            // The index in the list as observers see it, where undecodable rows are skipped.
-            val index = dao.rows().mapNotNull(::decode).indexOf(journey)
-            if (index >= 0) {
-                dao.delete(journey.key)
-                SavedJourneyToggle.Removed(index)
+            if (dao.find(journey.key)?.let(::decode) == journey) {
+                checkNotNull(delete(journey.key))
             } else {
                 // Same places with other stop times: saving again updates that trip in place.
                 val order = dao.find(journey.key)?.savedOrder ?: dao.nextOrder()
@@ -127,13 +125,26 @@ internal class RoomSavedJourneyLibrary(
         index: Int,
     ) = mutate {
         val others = dao.rows().filterNot { it.id == journey.key }
-        val ordered = others.toMutableList<SavedJourneyRow?>().apply { add(index.coerceIn(0, others.size), null) }
+        // [index] counts trips as observers see them, without undecodable rows: go in before the trip now at [index].
+        val position = others.withIndex().filter { decode(it.value) != null }.getOrNull(index.coerceAtLeast(0))
+        val ordered = others.toMutableList<SavedJourneyRow?>().apply { add(position?.index ?: others.size, null) }
         // Newest first, so the first row gets the highest order. Renumbered in one transaction: one change to observers.
-        ordered.forEachIndexed { position, existing ->
-            val order = (ordered.size - position).toLong()
+        ordered.forEachIndexed { at, existing ->
+            val order = (ordered.size - at).toLong()
             val row = existing ?: SavedJourneyRow(journey.key, encode(journey), order)
             if (existing == null || existing.savedOrder != order) dao.write(row.copy(savedOrder = order))
         }
+    }
+
+    /**
+     * Deletes the row [key]; when it decodes, returns that trip with its index among the trips observers see (where
+     * undecodable rows are skipped). Call inside [mutate].
+     */
+    private suspend fun delete(key: String): SavedJourneyToggle.Removed? {
+        val trips = dao.rows().mapNotNull { row -> decode(row)?.let { row.id to it } }
+        dao.delete(key)
+        val index = trips.indexOfFirst { it.first == key }
+        return if (index >= 0) SavedJourneyToggle.Removed(trips[index].second, index) else null
     }
 
     /** One writer at a time, in call order, each in a transaction (see [RoomPlaceLibrary]). */

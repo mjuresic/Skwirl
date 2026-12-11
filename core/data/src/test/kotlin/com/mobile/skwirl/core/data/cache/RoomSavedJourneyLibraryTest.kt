@@ -16,6 +16,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -117,6 +118,35 @@ class RoomSavedJourneyLibraryTest {
         }
 
     @Test
+    fun removeReturnsTheTripAsStored_andUndoKeepsItsPlaceAmongUnreadableRows() =
+        runBlocking {
+            val database = createInMemoryDatabase()
+            try {
+                val library = RoomSavedJourneyLibrary(database, Dispatchers.IO)
+                val a = SavedJourney(zagreb, emptyList(), pula)
+                val b = SavedJourney(krk, listOf(SavedJourneyStop(rijeka, Duration.ofMinutes(45))), zagreb)
+                library.save(b)
+                library.save(a)
+                // Stored newest first: [unreadable, A, B]; observers see [A, B].
+                database.savedJourneyDao().write(SavedJourneyRow("broken", "not json", 99))
+
+                // Removed with other stop times than stored: the stored trip comes back, for Undo.
+                val onScreen = SavedJourney(krk, listOf(SavedJourneyStop(rijeka, Duration.ofMinutes(20))), zagreb)
+                assertEquals(SavedJourneyToggle.Removed(b, 1), library.remove(onScreen))
+                assertEquals(null, library.remove(onScreen))
+                library.restore(b, 1)
+                assertEquals(listOf(a, b), library.saved.first())
+
+                assertEquals(SavedJourneyToggle.Removed(a, 0), library.toggle(a))
+                library.restore(a, 0)
+                assertEquals(listOf(a, b), library.saved.first())
+                assertEquals(listOf("broken", a.key, b.key), database.savedJourneyDao().rows().map { it.id })
+            } finally {
+                database.close()
+            }
+        }
+
+    @Test
     fun twoQuickTogglesAlternate_andAnotherStopTimeSavesInPlace() =
         runBlocking {
             val database = createInMemoryDatabase()
@@ -127,14 +157,14 @@ class RoomSavedJourneyLibraryTest {
                 library.save(other)
 
                 val results = List(2) { async(Dispatchers.IO) { library.toggle(trip) } }.awaitAll()
-                assertEquals(setOf(SavedJourneyToggle.Saved, SavedJourneyToggle.Removed(0)), results.toSet())
+                assertEquals(setOf(SavedJourneyToggle.Saved, SavedJourneyToggle.Removed(trip, 0)), results.toSet())
                 assertEquals(listOf(other), library.saved.first())
 
                 assertEquals(SavedJourneyToggle.Saved, library.toggle(trip))
                 val longerStop = SavedJourney(krk, listOf(SavedJourneyStop(rijeka, Duration.ofMinutes(45))), zagreb)
                 assertEquals(SavedJourneyToggle.Saved, library.toggle(longerStop))
                 assertEquals(listOf(longerStop, other), library.saved.first())
-                assertEquals(SavedJourneyToggle.Removed(0), library.toggle(longerStop))
+                assertEquals(SavedJourneyToggle.Removed(longerStop, 0), library.toggle(longerStop))
             } finally {
                 database.close()
             }
@@ -143,22 +173,36 @@ class RoomSavedJourneyLibraryTest {
     @Test
     fun aFailedReadKeepsTheLastListAndReadsAgain() =
         runTest {
-            var reads = 0
-            val store =
-                flow {
-                    reads++
-                    emit(listOf("Krk → Zagreb"))
-                    if (reads == 1) throw SQLiteException("disk I/O error")
-                    emit(listOf("Krk → Zagreb", "Zagreb → Pula"))
+            val database = createInMemoryDatabase()
+            try {
+                val a = SavedJourney(zagreb, emptyList(), pula)
+                val b = SavedJourney(krk, emptyList(), zagreb)
+                val writer = RoomSavedJourneyLibrary(database, Dispatchers.IO)
+                writer.save(a)
+                val first = database.savedJourneyDao().rows()
+                writer.save(b)
+                val second = database.savedJourneyDao().rows()
+
+                var reads = 0
+                val failingOnce =
+                    flow {
+                        reads++
+                        emit(first)
+                        if (reads == 1) throw SQLiteException("disk I/O error")
+                        emit(second)
+                    }
+                val library = RoomSavedJourneyLibrary(database, StandardTestDispatcher(testScheduler), failingOnce)
+                library.saved.test {
+                    assertEquals(listOf(a), awaitItem())
+                    // Nothing in between: an empty list would look like every trip was deleted, and the list read
+                    // again after the retry is not repeated.
+                    assertEquals(listOf(b, a), awaitItem())
+                    awaitComplete()
                 }
-            store.retryFailedReads().test {
-                assertEquals(listOf("Krk → Zagreb"), awaitItem())
-                // Nothing in between: an empty list would look like every trip was deleted.
-                assertEquals(listOf("Krk → Zagreb"), awaitItem())
-                assertEquals(listOf("Krk → Zagreb", "Zagreb → Pula"), awaitItem())
-                awaitComplete()
+                assertEquals(2, reads)
+            } finally {
+                database.close()
             }
-            assertEquals(2, reads)
         }
 
     @Test

@@ -106,6 +106,21 @@ class JourneySavedTripsTest {
         }
 
     @Test
+    fun undoAfterRemovingFromAnOlderListPutsBackTheTripAsStored() =
+        withModel { model, library, notices ->
+            val longerStop = SavedJourney(testOrigin, listOf(SavedJourneyStop(testStop, Duration.ofMinutes(45))), testDestination)
+            library.saved.value = listOf(longerStop)
+            // The sheet still shows the 20-minute version when the user removes it.
+            model.removeSavedTrip(viaStop)
+            advanceUntilIdle()
+            assertEquals(listOf(TripNotice.Removed(longerStop, 0)), notices)
+
+            model.undoRemoveTrip(longerStop, 0)
+            advanceUntilIdle()
+            assertEquals(listOf(longerStop), library.saved.value)
+        }
+
+    @Test
     fun aFailedWriteIsReported() =
         withModel { model, library, notices ->
             library.failWrites = true
@@ -152,18 +167,23 @@ internal class FakeTripLibrary : SavedJourneyLibrary {
             if (index >= 0) trips.toMutableList().apply { set(index, journey) } else listOf(journey) + trips
         }
 
-    override suspend fun remove(journey: SavedJourney) = write { trips -> trips.filterNot { it.key == journey.key } }
+    override suspend fun remove(journey: SavedJourney): SavedJourneyToggle.Removed? {
+        var removed: SavedJourneyToggle.Removed? = null
+        write { trips ->
+            val index = trips.indexOfFirst { it.key == journey.key }
+            if (index >= 0) removed = SavedJourneyToggle.Removed(trips[index], index)
+            trips.filterNot { it.key == journey.key }
+        }
+        return removed
+    }
 
-    override suspend fun toggle(journey: SavedJourney): SavedJourneyToggle {
-        val index = saved.value.indexOf(journey)
-        return if (index >= 0) {
-            remove(journey)
-            SavedJourneyToggle.Removed(index)
+    override suspend fun toggle(journey: SavedJourney): SavedJourneyToggle =
+        if (journey in saved.value) {
+            checkNotNull(remove(journey))
         } else {
             save(journey)
             SavedJourneyToggle.Saved
         }
-    }
 
     override suspend fun restore(
         journey: SavedJourney,

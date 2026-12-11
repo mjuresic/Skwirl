@@ -51,7 +51,11 @@ interface SavedJourneyLibrary {
      */
     suspend fun toggle(journey: SavedJourney): SavedJourneyToggle
 
-    suspend fun remove(journey: SavedJourney)
+    /**
+     * Removes the saved trip with [journey]'s places, whatever its stop times. Returns the trip as it was stored and
+     * where it was, for Undo, or null when no such trip was saved.
+     */
+    suspend fun remove(journey: SavedJourney): SavedJourneyToggle.Removed?
 
     /** Saves [journey] again at [index] (clamped) of [saved] in one change, as Undo after a remove. */
     suspend fun restore(
@@ -64,8 +68,9 @@ interface SavedJourneyLibrary {
 sealed interface SavedJourneyToggle {
     data object Saved : SavedJourneyToggle
 
-    /** The trip was removed from [index] of the saved list, where Undo puts it back. */
+    /** [journey], as it was stored, was removed from [index] of [SavedJourneyLibrary.saved], where Undo puts it back. */
     data class Removed(
+        val journey: SavedJourney,
         val index: Int,
     ) : SavedJourneyToggle
 }

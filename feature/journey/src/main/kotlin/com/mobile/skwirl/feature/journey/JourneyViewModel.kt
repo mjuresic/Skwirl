@@ -188,17 +188,15 @@ internal class JourneyViewModel(
         tripChange {
             when (val result = tripLibrary.toggle(trip)) {
                 SavedJourneyToggle.Saved -> TripNotice.Saved
-                is SavedJourneyToggle.Removed -> TripNotice.Removed(trip, result.index)
+                is SavedJourneyToggle.Removed -> TripNotice.Removed(result.journey, result.index)
             }
         }
     }
 
     fun removeSavedTrip(trip: SavedJourney) =
         tripChange {
-            // The list on screen: reading the store again could wait for a failed read to be retried.
-            val index = savedTrips.value.indexOfFirst { it.key == trip.key }
-            tripLibrary.remove(trip)
-            if (index >= 0) TripNotice.Removed(trip, index) else null
+            // What was actually stored, not the row on screen, which can be older: Undo must not bring back stale stops.
+            tripLibrary.remove(trip)?.let { TripNotice.Removed(it.journey, it.index) }
         }
 
     /** Undo after a remove: the trip goes back where it was. */
