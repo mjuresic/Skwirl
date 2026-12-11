@@ -28,15 +28,26 @@ import kotlin.time.toJavaDuration
 /** In order of preference: the fused provider combines the others and answers fastest. */
 private val PROVIDERS = listOf(LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
 
-internal val DEFAULT_FIX_TIMEOUT: Duration = 10.seconds
+/**
+ * The platform's own limit for one `getCurrentLocation` (`MAX_GET_CURRENT_LOCATION_TIMEOUT_MS` in AOSP). With
+ * approximate permission the request runs at low power and a cold device can need most of it; the screen shows progress
+ * and Cancel meanwhile (SPEC §3: no short response timeouts).
+ */
+internal val DEFAULT_FIX_TIMEOUT: Duration = 30.seconds
 
-/** The platform may answer with a recent cached position; anything older than this is not "where you are". */
-internal val MAX_FIX_AGE: Duration = 2.minutes
+/**
+ * Anything older than this is not "where you are". The platform refreshes the position it gives approximate-only apps
+ * at most every 10 minutes (`MIN_COARSE_INTERVAL_MS`), so a stricter limit would often reject the only position it has.
+ * The trade-off: someone who stayed put gets the right town, while someone driving may get a town up to a quarter of an
+ * hour behind them, which they can see and change. The fix is dated when it was taken.
+ */
+internal val MAX_FIX_AGE: Duration = 15.minutes
 
 /**
  * [LocationProvider] on the platform [LocationManager] (no Play services): one `getCurrentLocation` request, cancelled
- * through its [CancellationSignal] after [timeout] or when the caller stops waiting. Approximate permission is enough.
- * Positions are coarsened here and never logged.
+ * through its [CancellationSignal] after [timeout] or when the caller stops waiting. When it brings no usable position,
+ * the newest last known position of the enabled providers is used if it is recent enough. Approximate permission is
+ * enough. Positions are coarsened here and never logged.
  */
 internal class PlatformLocationProvider(
     private val context: Context,
@@ -61,18 +72,21 @@ internal class PlatformLocationProvider(
         context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     private suspend fun locate(manager: LocationManager): LocationResult {
-        val provider =
-            PROVIDERS.firstOrNull { manager.hasProvider(it) && manager.isProviderEnabled(it) }
-                ?: return LocationResult.Unavailable
+        val providers = PROVIDERS.filter { manager.hasProvider(it) && manager.isProviderEnabled(it) }
+        if (providers.isEmpty()) return LocationResult.Unavailable
         return try {
             // `null` is the time-out; an [Answer] without a location means the platform gave up.
-            val answer = withTimeoutOrNull(timeout) { Answer(request(manager, provider)) }
-            when {
-                answer == null -> LocationResult.Timeout
-                answer.location != null -> result(answer.location)
-                manager.isLocationEnabled -> LocationResult.Unavailable
-                else -> LocationResult.Disabled
-            }
+            val answer = withTimeoutOrNull(timeout) { Answer(request(manager, providers.first())) }
+            answer?.location?.let(::located)
+                ?: lastKnown(manager, providers)
+                ?: when {
+                    // Switched off while waiting: the settings, not a retry, are the way out.
+                    !manager.isLocationEnabled -> LocationResult.Disabled
+
+                    answer == null -> LocationResult.Timeout
+
+                    else -> LocationResult.Unavailable
+                }
         } catch (_: SecurityException) {
             // Revoked between the check and the request. The message is dropped: nothing about it is logged.
             LocationResult.PermissionDenied
@@ -93,11 +107,23 @@ internal class PlatformLocationProvider(
             }
         }
 
-    private fun result(location: Location): LocationResult {
+    /** The newest position the enabled providers already hold, when it is recent enough. */
+    @SuppressLint("MissingPermission")
+    private fun lastKnown(
+        manager: LocationManager,
+        providers: List<String>,
+    ): LocationResult.Located? =
+        providers
+            .mapNotNull { manager.getLastKnownLocation(it) }
+            .maxByOrNull { it.elapsedRealtimeNanos }
+            ?.let(::located)
+
+    /** @return null for a position that is invalid or too old to be "where you are". */
+    private fun located(location: Location): LocationResult.Located? {
         val age = (elapsedRealtimeNanos() - location.elapsedRealtimeNanos).coerceAtLeast(0).nanoseconds
         val coordinates = Coordinates.create(location.latitude, location.longitude).getOrNull()
         return if (coordinates == null || age > MAX_FIX_AGE) {
-            LocationResult.Unavailable
+            null
         } else {
             LocationResult.Located(coordinates.coarsened(), clock.instant().minus(age.toJavaDuration()))
         }

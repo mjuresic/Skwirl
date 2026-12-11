@@ -111,6 +111,7 @@ provider when needed. The protocol, its validation drills (S-001 – S-008) and 
 | W-022 | done (2026-12-09) | English and Croatian with native per-app language; on API 37 both the in-app selector and Android Settings apply. |
 | W-023 | done (2026-12-09) | Defect batch: rate-limit message after clearing the cache, HTTP clients built off the main thread, redacted invariant messages. |
 | W-024 | done (2026-12-09) | Decorative mascot on the welcome and empty-search screens. |
+| W-025 | done (2026-12-11) | Field report (UK, approximate location): the first three taps failed. Wait 30 s (the platform limit) instead of 10 s, fall back to the newest last known position, accept fixes up to 15 min old; 18 Robolectric tests, cross-provider review approved. Not reproduced on a device. |
 
 ### Visual refresh and owner review
 

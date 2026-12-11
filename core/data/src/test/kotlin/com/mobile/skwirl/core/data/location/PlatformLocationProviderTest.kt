@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -35,9 +36,11 @@ import java.util.function.Consumer
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
-/** Positions here are the public centre of Zagreb, never anyone's. */
+/** Positions here are the public centres of Zagreb and Split, never anyone's. */
 private const val LATITUDE = 45.8131
 private const val LONGITUDE = 15.9772
+private const val SPLIT_LATITUDE = 43.5081
+private const val SPLIT_LONGITUDE = 16.4402
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -53,6 +56,7 @@ class PlatformLocationProviderTest {
         shadow.setLocationEnabled(true)
         shadow.setProviderEnabled(LocationManager.NETWORK_PROVIDER, true)
         shadow.setProviderEnabled(LocationManager.GPS_PROVIDER, true)
+        ScriptedLocationManager.onLastKnown = null
     }
 
     private fun TestScope.provider() = PlatformLocationProvider(app, clock, StandardTestDispatcher(testScheduler))
@@ -60,9 +64,11 @@ class PlatformLocationProviderTest {
     private fun fix(
         provider: String,
         age: kotlin.time.Duration = 0.seconds,
+        latitude: Double = LATITUDE,
+        longitude: Double = LONGITUDE,
     ) = Location(provider).apply {
-        latitude = LATITUDE
-        longitude = LONGITUDE
+        this.latitude = latitude
+        this.longitude = longitude
         accuracy = 50f
         time = System.currentTimeMillis()
         elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos() - age.inWholeNanoseconds
@@ -139,11 +145,16 @@ class PlatformLocationProviderTest {
         }
 
     @Test
-    fun noFixWithinTenSecondsTimesOutAndStopsThePlatformRequest() =
+    fun noFixWithinTheTimeOutTimesOutAndStopsThePlatformRequest() =
         runTest {
             val result = async { provider().currentLocation() }
             runCurrent()
-            advanceTimeBy(DEFAULT_FIX_TIMEOUT)
+            // As long as the platform itself would wait: a cold approximate fix can take most of it.
+            advanceTimeBy(29.seconds)
+            runCurrent()
+            assertFalse("still waiting after 29 s", result.isCompleted)
+            assertEquals(1, pending(LocationManager.NETWORK_PROVIDER))
+            advanceTimeBy(1.seconds)
             runCurrent()
             shadowOf(Looper.getMainLooper()).idle()
 
@@ -191,16 +202,95 @@ class PlatformLocationProviderTest {
     @Test
     fun anOldPositionIsNeverPresentedAsCurrent() =
         runTest {
-            assertEquals(LocationResult.Unavailable, locateWithFixOfAge(3.minutes))
+            assertEquals(LocationResult.Unavailable, locateWithFixOfAge(16.minutes))
         }
 
     @Test
-    fun aRecentCachedPositionIsDatedToWhenItWasTaken() =
+    fun aCachedPositionAsOldAsThePlatformsCoarseCadenceIsDatedToWhenItWasTaken() =
         runTest {
+            // Approximate-only apps get a new platform position at most every 10 minutes.
             assertEquals(
-                LocationResult.Located(Coordinates.of(45.81, 15.98), clock.instant().minusSeconds(60)),
-                locateWithFixOfAge(1.minutes),
+                LocationResult.Located(Coordinates.of(45.81, 15.98), clock.instant().minusSeconds(600)),
+                locateWithFixOfAge(10.minutes),
             )
+        }
+
+    /** Lets the request run out without an answer, the way a cold low-power request often does. */
+    private fun TestScope.locateWithoutAnswer(provider: PlatformLocationProvider): LocationResult {
+        val result = async { provider.currentLocation() }
+        runCurrent()
+        advanceTimeBy(DEFAULT_FIX_TIMEOUT)
+        runCurrent()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue("answered at the time-out", result.isCompleted)
+        return result.getCompleted()
+    }
+
+    @Test
+    fun whenNoFixComesInTimeARecentLastKnownPositionIsUsed() =
+        runTest {
+            // Older than the 10 s within which Robolectric's shadow answers with it at once (the platform: 30 s).
+            val known = fix(LocationManager.NETWORK_PROVIDER, age = 1.minutes)
+            shadow.setLastKnownLocation(LocationManager.NETWORK_PROVIDER, known)
+
+            val result = locateWithoutAnswer(providerReadingTheFix(known, later = 5.minutes))
+
+            assertEquals(LocationResult.Located(Coordinates.of(45.81, 15.98), clock.instant().minusSeconds(300)), result)
+            assertEquals(0, pending(LocationManager.NETWORK_PROVIDER))
+        }
+
+    @Test
+    fun aLastKnownPositionTooOldToBeCurrentLeavesTheTimeOut() =
+        runTest {
+            val known = fix(LocationManager.NETWORK_PROVIDER, age = 1.minutes)
+            shadow.setLastKnownLocation(LocationManager.NETWORK_PROVIDER, known)
+
+            assertEquals(LocationResult.Timeout, locateWithoutAnswer(providerReadingTheFix(known, later = 16.minutes)))
+        }
+
+    @Test
+    fun theNewestLastKnownPositionOfTheEnabledProvidersWins() =
+        runTest {
+            val older = fix(LocationManager.NETWORK_PROVIDER, age = 8.minutes)
+            val newer = fix(LocationManager.GPS_PROVIDER, age = 2.minutes, SPLIT_LATITUDE, SPLIT_LONGITUDE)
+            shadow.setLastKnownLocation(LocationManager.NETWORK_PROVIDER, older)
+            shadow.setLastKnownLocation(LocationManager.GPS_PROVIDER, newer)
+            // "Now" on the boot clock is when the newer fix was two minutes old.
+            val provider = providerReadingTheFix(newer, later = 2.minutes)
+
+            assertEquals(
+                LocationResult.Located(Coordinates.of(43.51, 16.44), clock.instant().minusSeconds(120)),
+                locateWithoutAnswer(provider),
+            )
+        }
+
+    @Test
+    fun aDisabledProvidersLastKnownPositionIsNotUsed() =
+        runTest {
+            val older = fix(LocationManager.NETWORK_PROVIDER, age = 8.minutes)
+            val newer = fix(LocationManager.GPS_PROVIDER, age = 2.minutes, SPLIT_LATITUDE, SPLIT_LONGITUDE)
+            shadow.setLastKnownLocation(LocationManager.NETWORK_PROVIDER, older)
+            shadow.setLastKnownLocation(LocationManager.GPS_PROVIDER, newer)
+            shadow.setProviderEnabled(LocationManager.GPS_PROVIDER, false)
+            val provider = providerReadingTheFix(older, later = 8.minutes)
+
+            assertEquals(
+                LocationResult.Located(Coordinates.of(45.81, 15.98), clock.instant().minusSeconds(480)),
+                locateWithoutAnswer(provider),
+            )
+        }
+
+    @Test
+    fun locationSwitchedOffWhileWaitingIsDisabledNotATimeOut() =
+        runTest {
+            val result = async { provider().currentLocation() }
+            runCurrent()
+            shadow.setLocationEnabled(false)
+            advanceTimeBy(DEFAULT_FIX_TIMEOUT)
+            runCurrent()
+            shadowOf(Looper.getMainLooper()).idle()
+
+            assertEquals(LocationResult.Disabled, result.await())
         }
 
     @Test
@@ -226,6 +316,30 @@ class PlatformLocationProviderTest {
             }
             assertEquals(LocationResult.Disabled, provider().currentLocation())
         }
+
+    @Test
+    @Config(shadows = [ScriptedLocationManager::class])
+    fun aPermissionRevokedBeforeTheLastKnownPositionIsReadIsADenial() =
+        runTest {
+            ScriptedLocationManager.onRequest = { answer -> answer.accept(null) }
+            ScriptedLocationManager.onLastKnown = { throw SecurityException("fixture") }
+
+            assertEquals(LocationResult.PermissionDenied, provider().currentLocation())
+        }
+
+    @Test
+    @Config(shadows = [ScriptedLocationManager::class])
+    fun whenThePlatformGivesUpARecentLastKnownPositionIsUsed() =
+        runTest {
+            val known = fix(LocationManager.NETWORK_PROVIDER)
+            shadowOf(manager).setLastKnownLocation(LocationManager.NETWORK_PROVIDER, known)
+            ScriptedLocationManager.onRequest = { answer -> answer.accept(null) }
+
+            assertEquals(
+                LocationResult.Located(Coordinates.of(45.81, 15.98), clock.instant().minusSeconds(240)),
+                providerReadingTheFix(known, later = 4.minutes).currentLocation(),
+            )
+        }
 }
 
 /** Lets a test decide what `getCurrentLocation` does. */
@@ -239,7 +353,13 @@ class ScriptedLocationManager : ShadowLocationManager() {
         consumer: Consumer<Location?>,
     ) = onRequest(consumer)
 
+    @Implementation
+    override fun getLastKnownLocation(provider: String): Location? = onLastKnown?.invoke() ?: super.getLastKnownLocation(provider)
+
     companion object {
         var onRequest: (Consumer<Location?>) -> Unit = {}
+
+        /** When set, answers `getLastKnownLocation` instead of the fixture's stored positions. */
+        var onLastKnown: (() -> Location?)? = null
     }
 }
