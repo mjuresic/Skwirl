@@ -10,8 +10,8 @@
     <string name="weather_separator">"\u00A0· "</string>
     <string name="weather_local_time">%1$s · %2$s</string>
     <string name="weather_feels_like">Osjeća se kao %1$s</string>
-    <string name="weather_high">Najv. %1$s</string>
-    <string name="weather_low">Najn. %1$s</string>
+    <string name="weather_high">Max %1$s</string>
+    <string name="weather_low">Min %1$s</string>
     <string name="weather_no_current_forecast">Trenutačna prognoza nije dostupna</string>
     <string name="weather_provenance">Prognoza za %1$s · Preuzeto %2$s · %3$s</string>
     <string name="weather_provenance_no_current">Preuzeto %1$s · %2$s</string>
@@ -240,7 +240,7 @@
     <string name="places_moved_up">Mjesto %1$s pomaknuto je gore</string>
     <string name="places_moved_down">Mjesto %1$s pomaknuto je dolje</string>
     <string name="places_line_separator">" · "</string>
-    <string name="places_high_low">Najv. %1$s Najn. %2$s</string>
+    <string name="places_high_low">Max\u00A0%1$s\u00A0Min\u00A0%2$s</string>
     <string name="places_retrieved">Preuzeto %1$s</string>
     <string name="places_uncached">Nema spremljene prognoze</string>
     <string name="places_unreadable">Prognoza nije dostupna</string>

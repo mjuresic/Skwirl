@@ -130,8 +130,8 @@ class SavedPlacesUiTest {
                 "Retrieved 3 hours ago.",
         )
         // Visible: one compact line and the relative age, never a numeric date. Non-breaking spaces keep each separator
-        // with the part it ends and "H 21° L 12°" on one line.
-        val line = "17:00\u00A0· Overcast\u00A0· H\u00A021°\u00A0L\u00A012°"
+        // with the part it ends and "Max 21° Min 12°" on one line.
+        val line = "17:00\u00A0· Overcast\u00A0· Max\u00A021°\u00A0Min\u00A012°"
         assertEquals(2, rule.onAllNodes(hasText(line), useUnmergedTree = true).fetchSemanticsNodes().size)
         assertEquals(2, rule.onAllNodes(hasText("Retrieved 3 h ago"), useUnmergedTree = true).fetchSemanticsNodes().size)
     }
