@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -24,10 +25,12 @@ import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -190,7 +193,7 @@ internal fun JourneyPlanner(
     val canOpenSavedTrips = savedTrips.isNotEmpty() && ready?.started != true
     val startedForm = state.draft.destination != null || state.draft.stops.isNotEmpty()
     val draftTrip = remember(state.draft) { state.draft.savedTrip() }
-    BoxWithConstraints(modifier.fillMaxSize().background(SkwirlTheme.colors.sheet)) {
+    PlannerSheet(modifier) {
         val showMascot = hasSkwirlMascotRoom(maxHeight)
         val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val listState = rememberLazyListState()
@@ -241,6 +244,17 @@ internal fun JourneyPlanner(
         PlannerOverlays(scrolled, snackbars)
     }
     if (savedTripsOpen && canOpenSavedTrips) SavedTripsSheet(savedTrips, actions.trips) { savedTripsOpen = false }
+}
+
+/** The sheet behind the planner; it sets its own text colour, as the app's scaffold does, so tests and previews match. */
+@Composable
+private fun PlannerSheet(
+    modifier: Modifier = Modifier,
+    content: @Composable BoxWithConstraintsScope.() -> Unit,
+) {
+    CompositionLocalProvider(LocalContentColor provides SkwirlTheme.colorScheme.onBackground) {
+        BoxWithConstraints(modifier.fillMaxSize().background(SkwirlTheme.colors.sheet), content = content)
+    }
 }
 
 @Composable

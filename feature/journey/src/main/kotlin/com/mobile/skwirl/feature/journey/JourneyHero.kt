@@ -101,11 +101,11 @@ internal fun JourneyHero(
                     color = SkwirlTheme.colors.heroOn,
                 )
                 MascotRemark(stringResource(R.string.journey_remark_idle), Modifier.padding(end = endInset))
-                if (newTrip != null) HeroPill(stringResource(R.string.journey_new_trip), newTrip)
+                if (newTrip != null) HeroPill(stringResource(R.string.journey_new_trip), newTrip, Modifier.padding(end = endInset))
             } else {
                 ReadyHeroText(state, ready, now)
                 if (mood != null) MascotRemark(remarkText(ready, mood), Modifier.padding(end = endInset))
-                if (!ready.started) HeroPills(editing, toggleEditing, tripSaved, toggleSaved, newTrip)
+                if (!ready.started) HeroPills(editing, toggleEditing, tripSaved, toggleSaved, newTrip, Modifier.padding(end = endInset))
             }
         }
         SheetEdge(Modifier.align(Alignment.BottomCenter))
@@ -182,7 +182,10 @@ private fun SheetEdge(modifier: Modifier = Modifier) {
     )
 }
 
-/** "Edit route", once the draft is a whole trip ([tripSaved] not null) "Save trip" (V-010), and "New trip". */
+/**
+ * "Edit route", once the draft is a whole trip ([tripSaved] not null) "Save trip" (V-010), and "New trip". Like the
+ * remark, the row keeps clear of the mascot and wraps instead of running under it.
+ */
 @Composable
 private fun HeroPills(
     editing: Boolean,
@@ -190,9 +193,11 @@ private fun HeroPills(
     tripSaved: Boolean?,
     toggleSaved: () -> Unit,
     newTrip: (() -> Unit)?,
+    modifier: Modifier = Modifier,
 ) {
     val spacing = SkwirlTheme.spacing
     FlowRow(
+        modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(spacing.space2),
         verticalArrangement = Arrangement.spacedBy(spacing.space2),
     ) {
@@ -206,10 +211,11 @@ private fun HeroPills(
 private fun HeroPill(
     text: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     TextButton(
         onClick = onClick,
-        modifier = Modifier.journeyButton(),
+        modifier = modifier.journeyButton(),
         colors =
             ButtonDefaults.textButtonColors(
                 containerColor = SkwirlTheme.colors.heroOn.copy(alpha = PILL_ALPHA),
