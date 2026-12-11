@@ -96,6 +96,7 @@ Q-001/Q-002 start after W-015 (weather CUJs) and are extended with Journey journ
 | W-023 | P0 defect and polish batch (recorded follow-ups) | P0 | W-017, W-018 |
 | W-024 | Mascot moments (welcome + empty states) | P0 | D-005, W-021 |
 | W-025 | "Use my location" fails on the first tries with approximate permission (field report) | P0 | W-013 |
+| W-026 | "Use my location" never answers where Wi-Fi and cell positioning are off (emulator) | P0 | W-025 |
 | V-001 | Official mascot, launcher/splash, weather-aware mascot + sky scenes | P0 | D-005, W-021, W-024, W-022 |
 | V-004 | Vivid persimmon palette (owner 2026-12-10) | P0 | V-001, W-021 |
 | V-002 | Splash scene + wordmark + welcome meadow | P0 | V-001, V-004 |

@@ -13,6 +13,10 @@ import com.mobile.skwirl.core.domain.location.LocationResult
 import com.mobile.skwirl.core.domain.location.coarsened
 import com.mobile.skwirl.core.domain.place.Coordinates
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -25,7 +29,10 @@ import kotlin.time.Duration.Companion.nanoseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration
 
-/** In order of preference: the fused provider combines the others and answers fastest. */
+/**
+ * All asked at once; the first usable answer wins. With approximate permission the fused provider runs at low power and
+ * relies on Wi-Fi and cell positioning, which may be off (as on the emulator), while GPS still answers.
+ */
 private val PROVIDERS = listOf(LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
 
 /**
@@ -44,8 +51,9 @@ internal val DEFAULT_FIX_TIMEOUT: Duration = 30.seconds
 internal val MAX_FIX_AGE: Duration = 15.minutes
 
 /**
- * [LocationProvider] on the platform [LocationManager] (no Play services): one `getCurrentLocation` request, cancelled
- * through its [CancellationSignal] after [timeout] or when the caller stops waiting. When it brings no usable position,
+ * [LocationProvider] on the platform [LocationManager] (no Play services): one `getCurrentLocation` request per enabled
+ * provider, all at once. The first usable position wins and the other requests are cancelled through their
+ * [CancellationSignal]s, as all are after [timeout] or when the caller stops waiting. When none brings a usable position,
  * the newest last known position of the enabled providers is used if it is recent enough. Approximate permission is
  * enough. Positions are coarsened here and never logged.
  */
@@ -75,9 +83,9 @@ internal class PlatformLocationProvider(
         val providers = PROVIDERS.filter { manager.hasProvider(it) && manager.isProviderEnabled(it) }
         if (providers.isEmpty()) return LocationResult.Unavailable
         return try {
-            // `null` is the time-out; an [Answer] without a location means the platform gave up.
-            val answer = withTimeoutOrNull(timeout) { Answer(request(manager, providers.first())) }
-            answer?.location?.let(::located)
+            // `null` is the time-out; an [Answer] without a location means every provider gave up.
+            val answer = withTimeoutOrNull(timeout) { Answer(firstFix(manager, providers)) }
+            answer?.location
                 ?: lastKnown(manager, providers)
                 ?: when {
                     // Switched off while waiting: the settings, not a retry, are the way out.
@@ -92,6 +100,16 @@ internal class PlatformLocationProvider(
             LocationResult.PermissionDenied
         }
     }
+
+    /** The first usable position any of [providers] gives; null when all of them give up without one. */
+    private suspend fun firstFix(
+        manager: LocationManager,
+        providers: List<String>,
+    ): LocationResult.Located? =
+        channelFlow { providers.forEach { provider -> launch { send(request(manager, provider)) } } }
+            .mapNotNull { location -> location?.let(::located) }
+            // Taking the first cancels the remaining requests; a SecurityException from any of them reaches the caller.
+            .firstOrNull()
 
     // The permission is checked by the caller; a revocation in between surfaces as SecurityException, handled there.
     @SuppressLint("MissingPermission")
@@ -130,6 +148,6 @@ internal class PlatformLocationProvider(
     }
 
     private class Answer(
-        val location: Location?,
+        val location: LocationResult.Located?,
     )
 }

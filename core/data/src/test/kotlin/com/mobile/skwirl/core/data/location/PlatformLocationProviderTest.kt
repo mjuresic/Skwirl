@@ -95,27 +95,32 @@ class PlatformLocationProviderTest {
         }
 
     @Test
-    fun theFusedProviderIsPreferredThenNetworkThenGps() =
+    fun everyEnabledProviderIsAskedAtOnce() =
         runTest {
             shadow.setProviderEnabled(LocationManager.FUSED_PROVIDER, true)
-            val fused = async { provider().currentLocation() }
+            shadow.setProviderEnabled(LocationManager.NETWORK_PROVIDER, false)
+            val result = async { provider().currentLocation() }
             runCurrent()
+
             assertEquals(1, pending(LocationManager.FUSED_PROVIDER))
             assertEquals(0, pending(LocationManager.NETWORK_PROVIDER))
-            fused.cancelAndJoin()
-
-            shadow.setProviderEnabled(LocationManager.FUSED_PROVIDER, false)
-            val network = async { provider().currentLocation() }
-            runCurrent()
-            assertEquals(1, pending(LocationManager.NETWORK_PROVIDER))
-            assertEquals(0, pending(LocationManager.GPS_PROVIDER))
-            network.cancelAndJoin()
-
-            shadow.setProviderEnabled(LocationManager.NETWORK_PROVIDER, false)
-            val gps = async { provider().currentLocation() }
-            runCurrent()
             assertEquals(1, pending(LocationManager.GPS_PROVIDER))
-            gps.cancelAndJoin()
+            result.cancelAndJoin()
+        }
+
+    @Test
+    fun theFirstUsableAnswerWinsAndStopsTheOtherRequests() =
+        runTest {
+            // With approximate permission the fused provider may never answer (no Wi-Fi or cell positioning) while GPS does.
+            shadow.setProviderEnabled(LocationManager.FUSED_PROVIDER, true)
+            val result = async { provider().currentLocation() }
+            runCurrent()
+            deliver(LocationManager.GPS_PROVIDER, fix(LocationManager.GPS_PROVIDER, latitude = SPLIT_LATITUDE, longitude = SPLIT_LONGITUDE))
+
+            assertEquals(LocationResult.Located(Coordinates.of(43.51, 16.44), clock.instant()), result.await())
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(0, pending(LocationManager.FUSED_PROVIDER))
+            assertEquals(0, pending(LocationManager.NETWORK_PROVIDER))
         }
 
     @Test
@@ -154,12 +159,14 @@ class PlatformLocationProviderTest {
             runCurrent()
             assertFalse("still waiting after 29 s", result.isCompleted)
             assertEquals(1, pending(LocationManager.NETWORK_PROVIDER))
+            assertEquals(1, pending(LocationManager.GPS_PROVIDER))
             advanceTimeBy(1.seconds)
             runCurrent()
             shadowOf(Looper.getMainLooper()).idle()
 
             assertEquals(LocationResult.Timeout, result.await())
             assertEquals(0, pending(LocationManager.NETWORK_PROVIDER))
+            assertEquals(0, pending(LocationManager.GPS_PROVIDER))
         }
 
     @Test
@@ -174,6 +181,7 @@ class PlatformLocationProviderTest {
 
             assertTrue(result.isCancelled)
             assertEquals(0, pending(LocationManager.NETWORK_PROVIDER))
+            assertEquals(0, pending(LocationManager.GPS_PROVIDER))
         }
 
     /** A provider whose idea of "now" on the boot clock is [later] than the fix about to be delivered. */
@@ -202,7 +210,19 @@ class PlatformLocationProviderTest {
     @Test
     fun anOldPositionIsNeverPresentedAsCurrent() =
         runTest {
-            assertEquals(LocationResult.Unavailable, locateWithFixOfAge(16.minutes))
+            val location = fix(LocationManager.NETWORK_PROVIDER)
+            val provider = providerReadingTheFix(location, later = 16.minutes)
+            val result = async { provider.currentLocation() }
+            runCurrent()
+            deliver(LocationManager.NETWORK_PROVIDER, location)
+            runCurrent()
+            // Not where you are, so the other providers are still waited for.
+            assertFalse("still waiting for another provider", result.isCompleted)
+            advanceTimeBy(DEFAULT_FIX_TIMEOUT)
+            runCurrent()
+            shadowOf(Looper.getMainLooper()).idle()
+
+            assertEquals(LocationResult.Timeout, result.await())
         }
 
     @Test
@@ -297,7 +317,7 @@ class PlatformLocationProviderTest {
     @Config(shadows = [ScriptedLocationManager::class])
     fun aPermissionRevokedAtTheLastMomentIsADenialNotACrash() =
         runTest {
-            ScriptedLocationManager.onRequest = { throw SecurityException("fixture") }
+            ScriptedLocationManager.onRequest = { _, _ -> throw SecurityException("fixture") }
 
             assertEquals(LocationResult.PermissionDenied, provider().currentLocation())
         }
@@ -306,11 +326,11 @@ class PlatformLocationProviderTest {
     @Config(shadows = [ScriptedLocationManager::class])
     fun noPositionFromThePlatformIsUnavailableOrDisabled() =
         runTest {
-            ScriptedLocationManager.onRequest = { answer -> answer.accept(null) }
+            ScriptedLocationManager.onRequest = { _, answer -> answer.accept(null) }
             assertEquals(LocationResult.Unavailable, provider().currentLocation())
 
             // Switched off while the request was running.
-            ScriptedLocationManager.onRequest = { answer ->
+            ScriptedLocationManager.onRequest = { _, answer ->
                 shadowOf(manager).setLocationEnabled(false)
                 answer.accept(null)
             }
@@ -319,9 +339,28 @@ class PlatformLocationProviderTest {
 
     @Test
     @Config(shadows = [ScriptedLocationManager::class])
+    fun aProviderThatGivesUpDoesNotEndTheSearch() =
+        runTest {
+            ScriptedLocationManager.onRequest = { provider, answer ->
+                answer.accept(
+                    if (provider ==
+                        LocationManager.GPS_PROVIDER
+                    ) {
+                        fix(provider, latitude = SPLIT_LATITUDE, longitude = SPLIT_LONGITUDE)
+                    } else {
+                        null
+                    },
+                )
+            }
+
+            assertEquals(LocationResult.Located(Coordinates.of(43.51, 16.44), clock.instant()), provider().currentLocation())
+        }
+
+    @Test
+    @Config(shadows = [ScriptedLocationManager::class])
     fun aPermissionRevokedBeforeTheLastKnownPositionIsReadIsADenial() =
         runTest {
-            ScriptedLocationManager.onRequest = { answer -> answer.accept(null) }
+            ScriptedLocationManager.onRequest = { _, answer -> answer.accept(null) }
             ScriptedLocationManager.onLastKnown = { throw SecurityException("fixture") }
 
             assertEquals(LocationResult.PermissionDenied, provider().currentLocation())
@@ -333,7 +372,7 @@ class PlatformLocationProviderTest {
         runTest {
             val known = fix(LocationManager.NETWORK_PROVIDER)
             shadowOf(manager).setLastKnownLocation(LocationManager.NETWORK_PROVIDER, known)
-            ScriptedLocationManager.onRequest = { answer -> answer.accept(null) }
+            ScriptedLocationManager.onRequest = { _, answer -> answer.accept(null) }
 
             assertEquals(
                 LocationResult.Located(Coordinates.of(45.81, 15.98), clock.instant().minusSeconds(240)),
@@ -342,7 +381,7 @@ class PlatformLocationProviderTest {
         }
 }
 
-/** Lets a test decide what `getCurrentLocation` does. */
+/** Lets a test decide what `getCurrentLocation` does, per provider. */
 @Implements(LocationManager::class)
 class ScriptedLocationManager : ShadowLocationManager() {
     @Implementation
@@ -351,13 +390,13 @@ class ScriptedLocationManager : ShadowLocationManager() {
         cancellationSignal: CancellationSignal?,
         executor: Executor,
         consumer: Consumer<Location?>,
-    ) = onRequest(consumer)
+    ) = onRequest(provider, consumer)
 
     @Implementation
     override fun getLastKnownLocation(provider: String): Location? = onLastKnown?.invoke() ?: super.getLastKnownLocation(provider)
 
     companion object {
-        var onRequest: (Consumer<Location?>) -> Unit = {}
+        var onRequest: (provider: String, Consumer<Location?>) -> Unit = { _, _ -> }
 
         /** When set, answers `getLastKnownLocation` instead of the fixture's stored positions. */
         var onLastKnown: (() -> Location?)? = null
