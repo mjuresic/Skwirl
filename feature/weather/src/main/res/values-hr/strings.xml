@@ -9,7 +9,7 @@
     <string name="weather_not_available">nije dostupno</string>
     <string name="weather_separator">"\u00A0· "</string>
     <string name="weather_local_time">%1$s · %2$s</string>
-    <string name="weather_feels_like">Osjećaj %1$s</string>
+    <string name="weather_feels_like">Osjeća se kao %1$s</string>
     <string name="weather_high">Najv. %1$s</string>
     <string name="weather_low">Najn. %1$s</string>
     <string name="weather_no_current_forecast">Trenutačna prognoza nije dostupna</string>
