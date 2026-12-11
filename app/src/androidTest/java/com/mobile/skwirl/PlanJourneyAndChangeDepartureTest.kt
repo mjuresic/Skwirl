@@ -16,7 +16,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -83,14 +83,13 @@ class PlanJourneyAndChangeDepartureTest {
         hilt.inject()
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.onNode(hasContentDescription(text(R.string.nav_journey)) or hasText(text(R.string.nav_journey))).performClick()
+            // The demo preset fills in Krk → Zagreb and plans it straight away.
             plannerItem(hasText(text(JourneyR.string.journey_demo_preset))).performClick()
-            plannerItem(hasText(text(JourneyR.string.journey_plan))).performClick()
 
-            // The route result has a stable position while its asynchronously loaded contents change.
-            compose.onNodeWithTag("journey-list").performScrollToKey("route-summary")
-            val demo = hasText(text(JourneyR.string.journey_route_demo_source))
-            compose.waitUntil(TIMEOUT_MS) { compose.onAllNodes(demo).fetchSemanticsNodes().isNotEmpty() }
-            plannerItem(demo).assertIsDisplayed()
+            // The hero offers "Edit route" once the plan is ready; the results then sit below the map.
+            val planned = hasText(text(JourneyR.string.journey_edit_route))
+            compose.waitUntil(TIMEOUT_MS) { compose.onAllNodes(planned).fetchSemanticsNodes().isNotEmpty() }
+            plannerItem(hasText(text(JourneyR.string.journey_route_demo_source))).assertIsDisplayed()
             compose
                 .onNodeWithTag("journey-route-schematic", useUnmergedTree = true)
                 .performScrollTo()
@@ -115,8 +114,15 @@ class PlanJourneyAndChangeDepartureTest {
 
     private fun changeDeparture() {
         val slider = hasContentDescription(text(JourneyR.string.journey_adjust_departure))
+        // A deliberate drag, as a person makes it: press on the thumb (the first slot), move in small steps, release.
         plannerItem(slider).performTouchInput {
-            swipe(start = Offset(left + 1f, centerY), end = Offset(centerX * 1.5f, centerY))
+            val thumb = Offset(left + THUMB_INSET.toPx(), centerY)
+            down(thumb)
+            repeat(DRAG_STEPS) { step ->
+                advanceEventTime(DRAG_STEP_MS)
+                moveTo(thumb + Offset((centerX * 1.5f - thumb.x) * (step + 1) / DRAG_STEPS, 0f))
+            }
+            up()
         }
         // The committed announcement waits for the offline evaluation, even if the drag is finished first.
         val announcement = text(JourneyR.string.journey_departure_selected_risk).substringBefore('%').trim()
@@ -159,5 +165,8 @@ class PlanJourneyAndChangeDepartureTest {
 
     private companion object {
         const val TIMEOUT_MS = 10_000L
+        const val DRAG_STEPS = 20
+        const val DRAG_STEP_MS = 25L
+        val THUMB_INSET = 12.dp
     }
 }

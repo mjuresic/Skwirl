@@ -35,6 +35,7 @@ import com.mobile.skwirl.core.data.di.NetworkModule
 import com.mobile.skwirl.core.data.di.OpenMeteoHttp
 import com.mobile.skwirl.core.data.di.TimeModule
 import com.mobile.skwirl.core.data.location.LocationModule
+import com.mobile.skwirl.core.domain.journey.SavedJourneyLibrary
 import com.mobile.skwirl.core.domain.location.LocationProvider
 import com.mobile.skwirl.core.domain.location.LocationResult
 import com.mobile.skwirl.core.domain.location.ReverseGeocoder
@@ -308,6 +309,13 @@ class WeatherJourneysTest {
             database: SkwirlWeatherDatabase,
             @IoDispatcher io: CoroutineDispatcher,
         ): PlaceLibrary = WeatherCacheModule.providePlaceLibrary(database, io)
+
+        @Provides
+        @Singleton
+        internal fun savedJourneys(
+            database: SkwirlWeatherDatabase,
+            @IoDispatcher io: CoroutineDispatcher,
+        ): SavedJourneyLibrary = WeatherCacheModule.provideSavedJourneyLibrary(database, io)
 
         @Provides
         @Singleton

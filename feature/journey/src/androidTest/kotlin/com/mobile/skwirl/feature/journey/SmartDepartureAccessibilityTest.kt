@@ -55,7 +55,8 @@ class SmartDepartureAccessibilityTest {
 
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val title = context.getString(R.string.journey_smart_title)
-        val applyPrefix = context.getString(R.string.journey_smart_apply, "").trim()
+        // The sample leaves at 23:55, so slot 2 (an hour later) is tomorrow's departure.
+        val applyPrefix = context.getString(R.string.journey_smart_apply_tomorrow, "").trim()
         rule.onNodeWithText(title).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         rule.onNode(hasText(applyPrefix, substring = true)).performScrollTo().performClick()
         rule.runOnIdle {
