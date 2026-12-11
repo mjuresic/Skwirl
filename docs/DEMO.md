@@ -1,8 +1,8 @@
-# Weather demo script
+# Demo script
 
-A walkthrough of about four minutes for a reviewer or an interview, using the debug build on an emulator or phone
-running Android 13 (API 33) or later. This script covers Weather; the Journey tab is
-summarised in the README. Captures of each step are in the [README](../README.md#screenshots).
+A walkthrough of about six minutes for a reviewer or an interview, using the debug build on an emulator or phone
+running Android 13 (API 33) or later: Weather first, then Journey. Captures are in the
+[README](../README.md#screenshots).
 
 ## Before you start
 
@@ -63,7 +63,24 @@ Point to make: the fix is rounded to 0.01° before it leaves the device, and it 
 2. Show **What providers receive** and the data-source attributions.
 3. Switch the system to dark theme to show the dark palette, then back.
 
-## 7. Accessibility (optional, 30 s)
+## 7. Journey (90 s)
+
+1. Open the **Journey** tab. Choose **From** *Krk* and **To** *Zagreb* (any two places work), keep the departure at
+   **Now** and tap **Plan route**.
+2. The sky and the big numeral show the arrival time; the mascot names the worst stretch ("Wind gusts around 23:55").
+   **Trip at a glance** gives the overall risk, the share of the drive in calm weather, distance and driving time.
+3. Scroll to **Along the way**: each checkpoint has its time, road and nearest town, and its hazards as icon, word and
+   colour. Tap one to see its forecast on the map and in detail.
+4. Tap **30 min later** a few times. The timeline is re-evaluated offline from forecasts already fetched, without a
+   new request.
+5. Open **Smart Departure**: the best departure in the next 24 hours, with **Show details** for the reasons and the
+   alternatives. Apply it, then **Save trip**.
+
+Points to make: routing and the map need no key (OSRM, MapLibre + OpenFreeMap); a Mapbox token switches routing to
+Mapbox with live traffic. The route logic is pure Kotlin in `:core:domain` and tested without Android. If the
+services cannot be reached, a labelled demo route (**Try demo · Krk → Zagreb**) keeps the flow usable.
+
+## 8. Accessibility (optional, 30 s)
 
 - Turn on TalkBack and swipe through the dashboard. The mascot artwork is decorative; its remark is read as text.
 - Set the largest font size. The layout reflows, and the mascot is hidden to keep room for the data.

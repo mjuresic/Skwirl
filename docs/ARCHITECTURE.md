@@ -2,30 +2,33 @@
 
 Pragmatic clean architecture with unidirectional data flow (SPEC §4). Module decisions: [ADR-0002](adr/0002-initial-module-structure.md).
 
-## Module graph (T-008)
+## Module graph
 
 ```mermaid
 graph TD
-    app[":app"] --> designsystem[":core:designsystem"]
+    app[":app"] --> weather[":feature:weather"]
+    app --> journey[":feature:journey"]
     app --> data[":core:data"]
-    app --> weather[":feature:weather"]
+    app --> designsystem[":core:designsystem"]
     weather --> designsystem
     weather --> domain[":core:domain"]
+    journey --> designsystem
+    journey --> domain
     data --> domain
     testing[":core:testing"] --> domain
+    benchmark[":benchmark"] -. instruments .-> app
 ```
 
 ```text
-:app                 Android application: composition root (Hilt, Navigation 3 shell; services later)
-:feature:weather     Android library + Compose: weather search and dashboard UI, state holders (placeholder Weather home until W-009)
-:core:designsystem   Android library + Compose: theme, tokens, reusable components (holds the template theme)
-:core:data           Android library: network, cache, repositories, provider adapters (only DI providers until W-xxx)
-:core:domain         Kotlin/JVM: models, contracts, algorithms (only a wiring marker until W-001)
-:core:testing        Kotlin/JVM: fakes, fixtures, test clock for domain contracts (testImplementation only)
+:app                 Composition root: Hilt graph, Navigation 3 shell, build variants, optional Firebase diagnostics
+:feature:weather     Search, dashboard, places, settings: screens and ViewModels
+:feature:journey     Journey planner, checkpoint timeline, Smart Departure, MapLibre route map, saved trips
+:core:designsystem   Theme, tokens, hazard badges, mascot and sky scenes, shared Compose components
+:core:data           Open-Meteo, OSRM / Mapbox / Valhalla adapters, Room cache, repositories, location
+:core:domain         Pure Kotlin: weather and journey models, contracts, route and hazard algorithms
+:core:testing        Fakes, fixtures and a test clock for the domain contracts (test source sets only)
+:benchmark           Macrobenchmarks and Baseline / Startup Profile generation against the release build
 ```
-
-`:app` depends on `:core:data` so Hilt can assemble its modules; it does not yet depend on `:core:domain` directly.
-`:feature:journey` (M2, J-008) and `:benchmark` (M6, Q-001) are added later.
 
 ## Rules
 

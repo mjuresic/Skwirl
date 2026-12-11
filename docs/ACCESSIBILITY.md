@@ -2,7 +2,7 @@
 
 Accessibility is a P0 product requirement (`SPEC.md` §2.5, §10 U1, §10.1 CUJ 6), applied on every UI PR rather than audited at the end.
 
-> **Scope & Status:** W-019 reviewed the P0 Weather screens in source. Section 5 records prior automated evidence and repairs. Section 6 lists the outstanding human device checks.
+> **Scope & Status:** W-019 reviewed the Weather screens in source and added automated checks; Journey shipped with its own semantics and ATF tests; Q-003 ran a 200 % text pass on device across both tabs. Section 5 records the findings and repairs. Section 6 lists the checks that still need a person.
 
 ## 1. Engineering Targets (No Conformance Claim)
 

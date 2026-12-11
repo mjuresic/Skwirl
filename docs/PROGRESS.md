@@ -19,7 +19,7 @@ detailed per-run notes (writer, reviewer, rounds) live in Git history: `git log 
 
 | Item | Status | Notes |
 |---|---|---|
-| Hands-on accessibility pass (TalkBack, 200 % font, D-pad) | Q-003 | Automated ATF checks and semantics tests pass; see [ACCESSIBILITY](ACCESSIBILITY.md). |
+| Assistive technology by a person (TalkBack, Switch Access, D-pad) | not run | ATF checks, semantics tests and a 200 % text pass on device are done (Q-003); see [ACCESSIBILITY](ACCESSIBILITY.md). |
 | API 33 run (minSdk) | not run | Only an API 37 emulator image is installed; no physical device. |
 | Live Mapbox routing | needs owner token | Keyless OSRM and the offline demo cover every clone (ADR-0013, ADR-0014). |
 | Firebase Performance traces, R8 mapping upload | owner project | Crashlytics delivery verified with the owner's project (Q-005). |
@@ -105,7 +105,7 @@ provider when needed. The protocol, its validation drills (S-001 – S-008) and 
 | W-017 | done (2026-12-09) | Manual performance traces with fixed names and allow-listed values; revoking consent drops traces. |
 | W-018 | done (2026-12-09) | Settings with opt-in diagnostics; trimmed in V-013. |
 | W-019 | done with limits (2026-12-09) | Static accessibility audit and fixes with tests; ATF checks on API 37. The hands-on pass is Q-003. |
-| W-020 | partial | README, TESTING and DEMO with app media; a fresh clone builds with only `sdk.dir`. Open: API 33, hands-on accessibility (Q-003), release validation (Q-004). |
+| W-020 | done with limits (2026-12-11) | README, TESTING and DEMO with app media, refreshed in Q-006; a fresh clone builds with only `sdk.dir`. API 33 is not run. |
 | W-021 | done (2026-12-08) | Bundled Fraunces + Inter (OFL), type roles, 16 sky atmospheres, reduced-motion aware. |
 | W-022 | done (2026-12-09) | English and Croatian with native per-app language; on API 37 both the in-app selector and Android Settings apply. |
 | W-023 | done (2026-12-09) | Defect batch: rate-limit message after clearing the cache, HTTP clients built off the main thread, redacted invariant messages. |
@@ -132,7 +132,7 @@ provider when needed. The protocol, its validation drills (S-001 – S-008) and 
 | V-015 | done (2026-12-10) | Fatal crashes reach Crashlytics without messages (class names and frames only). |
 | R-001 | done (2026-12-11) | Owner's APK review and testers' notes: the offline demo is only a fallback, trips survive process death, "New trip", saved trips always reachable, approximate location only, and smaller fixes. |
 | R-002 | done (2026-12-11) | Search results ranked on the device by name match, settlement size and distance; the reference point never leaves the device. |
-| R-003 | done (2026-12-11) | Independent principal-level code review. Findings 1–6 fixed in R-001 / R-002. Follow-ups fixed: atomic saved-trip toggle; a failed saved-trips read keeps the last list and retries; map line across the antimeridian; camera fitted once per route; benchmark locale pinned; unused placeholder removed. Item 9 (one persistence path for the Weather selection) deferred: the selection is covered by race tests, and a refactor this late risks more than it saves. `qualityCheck :benchmark:assemble :app:compileDebugAndroidTestKotlin` exit 0. |
+| R-003 | done (2026-12-11) | Independent principal-level code review. Findings 1–6 fixed in R-001 / R-002. Follow-ups fixed: atomic saved-trip toggle; a failed saved-trips read keeps the last list and retries; map line across the antimeridian; camera fitted once per route; benchmark locale pinned; unused placeholder removed; undo restores a deleted saved trip at its visible position (Codex follow-up review). Item 9 (one persistence path for the Weather selection) deferred: the selection is covered by race tests, and a refactor this late risks more than it saves. `qualityCheck :benchmark:assemble :app:compileDebugAndroidTestKotlin` exit 0. |
 
 ### Journey
 
@@ -156,10 +156,10 @@ provider when needed. The protocol, its validation drills (S-001 – S-008) and 
 | ID | Status | Evidence |
 |---|---|---|
 | Q-001 – Q-002 | done (2026-12-09) | `:benchmark` module; Baseline and Startup Profiles packaged in release; startup and frame-timing benchmarks. Emulator numbers only ([PERFORMANCE](PERFORMANCE.md)). |
-| Q-003 | todo | Hands-on accessibility pass. |
-| Q-004 | todo | Release validation: merged manifest, secrets scan, minified smoke, licences. |
+| Q-003 | done with limits (2026-12-11) | 200 % text pass on an API 37 emulator, light theme, across Weather and Journey: titles keep words whole (`WholeWordsAutoSize`), route tiles stack, checkpoint chips widen with the text, Smart Departure badges move under the times; covered by Robolectric layout tests. Not covered: a person using TalkBack / Switch Access, dark theme at 200 %, largest display size, API 33. |
+| Q-004 | done with limits (2026-12-11) | Merged manifest audited: MapLibre's fine-location and Wi-Fi-state permissions removed, so the release asks for coarse location, network state and internet only; lint debug + release exit 0; review build draws the map on API 37. Secrets scan of the whole history clean. Minified smoke `smoke=PASS`. The open-source licence screen is deferred: it needs a new dependency (owner approval); data and asset licences are covered in Settings and ASSET_LICENSES. |
 | Q-005 | in-progress | Crashlytics delivery verified with the owner's project; Performance traces and mapping upload pending. |
-| Q-006 | todo | Final docs and handoff. |
+| Q-006 | done (2026-12-11) | README, ARCHITECTURE module graph, TESTING, DEMO (Journey section), IMPLEMENTATION_STATUS and ACCESSIBILITY rewritten for a reviewer. Also fixed: the instrumented Weather journeys test graph lacked the saved-trips binding since V-010 (Hilt failed at test build time, which `compileDebugAndroidTestKotlin` does not run); the Journey hero's actions wrapped under the mascot; the planner set no text colour of its own, so outside the app scaffold its headings were black on the dark sheet. Instrumented tests repaired: the trip CUJ waits for the plan and drags the departure slider from its thumb; the Smart Departure test expects tomorrow's label for a late-evening sample. Connected run on API 37: 59/59 (app 14, weather 31, journey 10, design system 4) after one flaky ATF contrast result in the place picker that passed on three reruns. |
 | G-001 – G-007 | deferred (owner, 2026-12-09) | Live Trip Guard and replay: optional backlog. |
 | X-001 – X-006 | deferred (owner, 2026-12-09) | Optional integrations. |
 
@@ -201,7 +201,8 @@ Newest first. Decisions with alternatives worth recording are ADRs in [`docs/adr
 ## Handoff
 
 - Start here, then the task file in `docs/tasks/`, then only the SPEC sections it lists.
-- Local gate: `./gradlew qualityCheck` (add `-Pskwirl.disableFirebase=true` when a local Firebase config exists).
+- Local gate: `./gradlew qualityCheck :app:assembleDebugAndroidTest` (add `-Pskwirl.disableFirebase=true` when a local
+  Firebase config exists). Assembling the test APK runs Hilt's test graph, which compiling the test sources alone does not.
   Screenshots are verified on CI. To record goldens, push a `screenshots/<name>` branch and commit the images from the
   `quality-reports` artifact (`build/outputs/roborazzi/recorded`).
 - Debug builds have two launcher activities (LeakCanary): launch with `--activity .MainActivity`.
