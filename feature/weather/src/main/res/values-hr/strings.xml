@@ -280,7 +280,7 @@
     <string name="location_finding">Traženje tvoje lokacije…</string>
     <string name="location_cancel">Odustani</string>
     <string name="location_cancel_description">Odustani od traženja lokacije</string>
-    <string name="location_rationale">Skwirl upotrebljava tvoju lokaciju samo na tvoj zahtjev kako bi prikazao prognozu za to mjesto. Dovoljna je približna lokacija. Zaokružene koordinate šalju se servisu Open-Meteo za prognozu i usluzi na uređaju za određivanje naziva mjesta.</string>
+    <string name="location_rationale">Skwirl upotrebljava tvoju lokaciju samo na tvoj zahtjev kako bi prikazao prognozu za to mjesto, i traži samo približnu lokaciju. Zaokružene koordinate šalju se servisu Open-Meteo za prognozu i usluzi na uređaju za određivanje naziva mjesta.</string>
     <string name="location_continue">Nastavi</string>
     <string name="location_continue_description">Nastavi na zahtjev za dopuštenje pristupa lokaciji</string>
     <string name="location_not_now">Ne sada</string>

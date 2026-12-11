@@ -213,10 +213,13 @@ private fun AboutSection(
     // Reports are opt-in (ADR-0006). A build without a backend sends nothing and shows no switch; with one, the switch
     // stays so that a choice made earlier can always be withdrawn.
     if (state.diagnostics != DiagnosticsSetting.Unavailable) {
+        val enabled = (state.diagnostics as? DiagnosticsSetting.Choice)?.enabled == true
+        val detail = stringResource(R.string.settings_diagnostics_detail)
         SwitchRow(
             title = stringResource(R.string.settings_diagnostics),
-            detail = stringResource(R.string.settings_diagnostics_enabled_detail, stringResource(R.string.settings_diagnostics_detail)),
-            checked = (state.diagnostics as? DiagnosticsSetting.Choice)?.enabled == true,
+            // How turning it off takes effect only matters while it is on.
+            detail = if (enabled) stringResource(R.string.settings_diagnostics_enabled_detail, detail) else detail,
+            checked = enabled,
             enabled = state.diagnostics is DiagnosticsSetting.Choice,
             onChange = actions.setDiagnostics,
         )

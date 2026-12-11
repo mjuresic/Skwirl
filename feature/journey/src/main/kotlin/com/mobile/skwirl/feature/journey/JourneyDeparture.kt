@@ -37,18 +37,8 @@ internal fun DepartureField(
 ) {
     var selection by remember(zone) { mutableStateOf<ZonedDateTime?>(null) }
     var invalidTime by remember(zone) { mutableStateOf(false) }
-    val label =
-        if (departure != null && zone != null) {
-            val locale = journeyLocale()
-            DateTimeFormatter
-                .ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
-                .withLocale(locale)
-                .format(departure.atZone(zone))
-        } else {
-            stringResource(R.string.journey_leave_now)
-        }
     Column(verticalArrangement = Arrangement.spacedBy(SkwirlTheme.spacing.space2)) {
-        Text(stringResource(R.string.journey_departure, label), style = SkwirlTheme.typography.titleMedium)
+        Text(stringResource(R.string.journey_departure, departureLabel(departure, zone)), style = SkwirlTheme.typography.titleMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(SkwirlTheme.spacing.space2)) {
             OutlinedButton(
                 onClick = {
@@ -73,6 +63,13 @@ internal fun DepartureField(
                 }
             }
         }
+        if (zone == null) {
+            Text(
+                stringResource(R.string.journey_departure_needs_origin),
+                style = SkwirlTheme.typography.bodyMedium,
+                color = SkwirlTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         if (invalidTime) FieldError(stringResource(R.string.journey_departure_gap))
     }
     selection?.let { initial ->
@@ -87,6 +84,20 @@ internal fun DepartureField(
         )
     }
 }
+
+@Composable
+private fun departureLabel(
+    departure: Instant?,
+    zone: ZoneId?,
+): String =
+    if (departure != null && zone != null) {
+        DateTimeFormatter
+            .ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+            .withLocale(journeyLocale())
+            .format(departure.atZone(zone))
+    } else {
+        stringResource(R.string.journey_leave_now)
+    }
 
 @Composable
 internal fun DepartureDialogs(

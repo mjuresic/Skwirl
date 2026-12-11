@@ -56,6 +56,17 @@ class JourneySavedStateTest {
             assertNull(JourneySavedState.decode(Bundle(valid).apply(corrupt)))
         }
     }
+
+    @Test
+    fun tripRecordKeepsOnlyAStartedTripsDeparture() {
+        listOf(JourneySavedState.Trip(null), JourneySavedState.Trip(testDeparture)).forEach { trip ->
+            assertEquals(trip, JourneySavedState.decodeTrip(parcelRoundTrip(JourneySavedState.encodeTrip(trip))))
+        }
+        val started = JourneySavedState.encodeTrip(JourneySavedState.Trip(testDeparture))
+        assertNull(JourneySavedState.decodeTrip(Bundle(started).apply { putInt("version", 99) }))
+        assertNull(JourneySavedState.decodeTrip(Bundle(started).apply { remove("departure_nanos") }))
+        assertNull(JourneySavedState.decodeTrip(null))
+    }
 }
 
 internal fun parcelRoundTrip(bundle: Bundle): Bundle {

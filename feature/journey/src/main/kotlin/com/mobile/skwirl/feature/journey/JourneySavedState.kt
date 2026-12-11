@@ -11,9 +11,14 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 
-/** Versioned, flat saved-state payload for input fields only. An invalid payload falls back to an empty form. */
+/**
+ * Versioned, flat saved-state payloads: the input fields, and whether a trip was planned or started from them. An invalid
+ * payload falls back to an empty form or an unplanned one. Both live here so the format is in one place.
+ */
+@Suppress("TooManyFunctions")
 internal object JourneySavedState {
     const val KEY = "journey.inputs"
+    const val TRIP_KEY = "journey.trip"
     private const val VERSION = 1
     private const val NANOS_PER_SECOND = 1_000_000_000
     private const val MAX_PLACE_TEXT = 512
@@ -36,6 +41,35 @@ internal object JourneySavedState {
                 putPlace("stop_$index", stop.place)
                 putString("stop_$index.minutes", stop.minutes)
             }
+        }
+
+    /**
+     * The planned trip on screen. A trip that was not started is planned again from its form, so "leave now" means the
+     * time of the restore; a started one keeps the departure it is being driven with.
+     */
+    data class Trip(
+        val startedDeparture: Instant?,
+    )
+
+    fun encodeTrip(trip: Trip): Bundle =
+        Bundle().apply {
+            putInt("version", VERSION)
+            trip.startedDeparture?.let {
+                putLong("departure_seconds", it.epochSecond)
+                putInt("departure_nanos", it.nano)
+            }
+        }
+
+    fun decodeTrip(bundle: Bundle?): Trip? =
+        try {
+            bundle?.run {
+                checkPayload(required<Int>("version") == VERSION)
+                Trip(readDeparture())
+            }
+        } catch (_: InvalidPayload) {
+            null
+        } catch (_: BadParcelableException) {
+            null
         }
 
     fun decode(bundle: Bundle?): JourneyDraft? =

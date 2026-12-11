@@ -6,16 +6,16 @@
     <string name="journey_stop">Postaja %1$d</string>
     <string name="journey_choose_place">Odaberi mjesto</string>
     <string name="journey_place_field">%1$s · %2$s</string>
-    <string name="journey_add_stop">Dodaj postaju</string>
+    <string name="journey_add_stop">Dodaj stajalište</string>
     <plurals name="journey_stop_limit">
-        <item quantity="one">Možeš dodati najviše %1$d postaju.</item>
-        <item quantity="few">Možeš dodati najviše %1$d postaje.</item>
-        <item quantity="other">Možeš dodati najviše %1$d postaja.</item>
+        <item quantity="one">Možeš dodati najviše %1$d stajalište.</item>
+        <item quantity="few">Možeš dodati najviše %1$d stajališta.</item>
+        <item quantity="other">Možeš dodati najviše %1$d stajališta.</item>
     </plurals>
-    <string name="journey_stop_duration">Trajanje zadržavanja na postaji %1$d (min)</string>
-    <string name="journey_move_up">Pomakni postaju %1$d gore</string>
-    <string name="journey_move_down">Pomakni dolje (postaja %1$d)</string>
-    <string name="journey_remove_stop">Ukloni postaju %1$d</string>
+    <string name="journey_stop_duration">Trajanje zadržavanja na stajalištu %1$d (min)</string>
+    <string name="journey_move_up">Pomakni stajalište %1$d gore</string>
+    <string name="journey_move_down">Pomakni dolje (stajalište %1$d)</string>
+    <string name="journey_remove_stop">Ukloni stajalište %1$d</string>
     <string name="journey_departure">Polazak · %1$s</string>
     <string name="journey_leave_now">Sada</string>
     <string name="journey_set_departure">Postavi datum i vrijeme</string>
@@ -28,10 +28,10 @@
     <string name="journey_invalid_duration">Unesi cijeli broj minuta između 0 i %1$d.</string>
     <string name="journey_same_endpoints">Odaberi odredište koje se razlikuje od polazišta.</string>
     <string name="journey_adjacent_places">Odaberi mjesto koje se razlikuje od prethodnog.</string>
-    <string name="journey_invalid_waypoints">Provjeri polazište, postaje i odredište pa pokušaj ponovno.</string>
-    <string name="journey_route_duration_error">Provjeri trajanje zadržavanja na postajama i pokušaj ponovno.</string>
+    <string name="journey_invalid_waypoints">Provjeri polazište, stajališta i odredište pa pokušaj ponovno.</string>
+    <string name="journey_route_duration_error">Provjeri trajanje zadržavanja na stajalištima i pokušaj ponovno.</string>
     <string name="journey_forecast_error">Nije moguće pripremiti prognozu za rutu. Pokušaj ponovno.</string>
-    <string name="journey_route_too_long">Ova ruta ima previše kontrolnih točaka. Odaberi kraću rutu ili manje postaja.</string>
+    <string name="journey_route_too_long">Ova ruta ima previše kontrolnih točaka. Odaberi kraću rutu ili manje stajališta.</string>
     <string name="journey_departure_range">Odaberi drugo vrijeme polaska.</string>
     <string name="journey_no_route">Nije pronađena ruta za vožnju. Pokušaj s drugim mjestima.</string>
     <string name="journey_routing_unavailable">Izračun rute za ova mjesta nije dostupan. Isprobaj primjer od Krka do Zagreba.</string>
@@ -113,4 +113,7 @@
     <string name="journey_departure_selected_risk">Odabrani polazak · %1$s. %2$s</string>
     <!-- V-011: between places, "A6 · near Delnice". -->
     <string name="journey_near_town">blizu mjesta %1$s</string>
+    <string name="journey_new_trip">Novo putovanje</string>
+    <string name="journey_departure_needs_origin">Prvo odaberi polazište: vrijeme se postavlja u njegovoj vremenskoj zoni.</string>
+    <string name="journey_map_basemap_unavailable">Podloga karte nije dostupna: prikazana je samo ruta</string>
 </resources>

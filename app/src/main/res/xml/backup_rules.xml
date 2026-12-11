@@ -3,4 +3,9 @@
     <exclude domain="database" path="." />
     <!-- Telemetry consent belongs to this installation (W-018). -->
     <exclude domain="sharedpref" path="skwirl_privacy.xml" />
+    <!-- Crash and performance telemetry state belongs to this installation too. -->
+    <exclude domain="sharedpref" path="com.google.firebase.crashlytics.xml" />
+    <exclude domain="sharedpref" path="FirebasePerfSharedPrefs.xml" />
+    <exclude domain="file" path=".com.google.firebase.crashlytics.files.v1" />
+    <exclude domain="file" path=".com.google.firebase.crashlytics.files.v2" />
 </full-backup-content>

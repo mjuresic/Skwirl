@@ -99,8 +99,8 @@ class JourneySavedTripsTest {
             assertEquals(listOf(testStop), draft.stops.map { it.place })
             assertEquals(listOf("20"), draft.stops.map { it.minutes })
             assertEquals(testDestination, draft.destination)
-            // Planned at once, from the clock; the fake planner fails, which is enough to see that it ran.
-            assertEquals(testDeparture, draft.departure)
+            // Planned at once, leaving now; the fake planner fails, which is enough to see that it ran.
+            assertNull(draft.departure)
             assertEquals(PlanningState.Failed(JourneyPlanError.InvalidWaypoints), model.state.value.planning)
         }
 

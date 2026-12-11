@@ -1,5 +1,6 @@
 package com.mobile.skwirl.feature.journey
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -30,6 +31,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,6 +39,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.Clock
 import java.time.ZoneOffset
+import java.time.ZonedDateTime
 
 /** Road status next to the weather (V-012): what was checked, what was found, and honesty when nothing was. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -104,6 +107,17 @@ class JourneyRoadStatusTest {
         compose.setContent { SkwirlTheme { RoadStatusSection(status, RoadsideNames.None) } }
         compose.onNodeWithText("No live traffic data: closures unknown").assertIsDisplayed()
         compose.onNodeWithText("Checking bridges and tunnels…").assertIsDisplayed()
+    }
+
+    @Test
+    fun liveTrafficSaysWhenItWasChecked() {
+        val checkedAt = ZonedDateTime.of(2026, 1, 2, 9, 30, 0, 0, ZoneOffset.UTC)
+        val clear = RoadStatus(StructureLookup.Pending, live = true, emptyList(), checkedAt)
+        compose.setContent { SkwirlTheme { RoadStatusSection(clear, RoadsideNames.None) } }
+        val line = compose.onNodeWithText("No closures or roadworks reported at", substring = true)
+        line.assertIsDisplayed()
+        val text = line.fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
+        assertTrue(text, text.contains("9:30") && text.endsWith("(Mapbox traffic)"))
     }
 
     private suspend fun TestScope.planWith(source: RoadStructureSource): PlanningState.Ready {

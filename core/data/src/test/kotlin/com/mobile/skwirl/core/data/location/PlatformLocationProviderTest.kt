@@ -115,7 +115,7 @@ class PlatformLocationProviderTest {
     @Test
     fun noPermissionAsksTheSystemForNothing() =
         runTest {
-            shadowOf(app).denyPermissions(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
+            shadowOf(app).denyPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
 
             assertEquals(LocationResult.PermissionDenied, provider().currentLocation())
             assertEquals(0, pending(LocationManager.NETWORK_PROVIDER))

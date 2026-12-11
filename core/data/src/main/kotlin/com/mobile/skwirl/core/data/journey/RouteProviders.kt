@@ -39,8 +39,8 @@ enum class DemoRoute(
 
 object RouteProviders {
     /**
-     * A Mapbox token selects Mapbox Directions. Without one, routes come from the keyless OSRM demo server, with the
-     * bundled presets as an offline fallback (ADR-0014).
+     * A Mapbox token selects Mapbox Directions. Without one, routes come from the keyless OSRM demo server. Either way the
+     * bundled presets answer when the network is down, so the demo trip always plans offline (ADR-0014).
      */
     fun create(
         accessToken: String,
@@ -68,12 +68,10 @@ object RouteProviders {
         readFixture: (String) -> String,
         mapbox: (String) -> RouteProvider,
         keyless: () -> RouteProvider,
-    ): RouteProvider =
-        if (accessToken.isBlank()) {
-            OfflineFallbackRouteProvider(keyless(), DemoRouteProvider(readFixture, ioDispatcher))
-        } else {
-            mapbox(accessToken.trim())
-        }
+    ): RouteProvider {
+        val live = if (accessToken.isBlank()) keyless() else mapbox(accessToken.trim())
+        return OfflineFallbackRouteProvider(live, DemoRouteProvider(readFixture, ioDispatcher))
+    }
 
     private fun AssetManager.fixtureReader(): (String) -> String = { name -> open("journey/$name").bufferedReader().use { it.readText() } }
 }

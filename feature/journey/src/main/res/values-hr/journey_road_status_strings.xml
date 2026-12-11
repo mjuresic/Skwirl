@@ -7,7 +7,8 @@
         <item quantity="other">+ još %d</item>
     </plurals>
     <string name="journey_road_no_live">Nema prometnih podataka uživo: zatvaranja nisu poznata</string>
-    <string name="journey_road_live_clear">Nema prijavljenih zatvaranja ni radova (Mapbox promet)</string>
+    <string name="journey_road_live_clear">Nema prijavljenih zatvaranja ni radova u %1$s (Mapbox promet)</string>
+    <string name="journey_road_live_checked">Promet uživo provjeren u %1$s (Mapbox promet)</string>
     <string name="journey_road_structures_pending">Provjeravam mostove i tunele…</string>
     <string name="journey_road_structures_unavailable">Mostove i tunele nije bilo moguće provjeriti</string>
     <string name="journey_road_structures_checked">Uz prognozu provjereno: %1$s i %2$s</string>

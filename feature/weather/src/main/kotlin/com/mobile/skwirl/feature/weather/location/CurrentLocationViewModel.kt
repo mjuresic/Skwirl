@@ -79,7 +79,7 @@ class CurrentLocationViewModel
         /**
          * The user asked for their location.
          *
-         * @param granted approximate or precise location is already allowed.
+         * @param granted approximate location is already allowed.
          * @param showRationale the system says the reason should be explained first.
          * @return true when the screen should now show the system permission dialog.
          */

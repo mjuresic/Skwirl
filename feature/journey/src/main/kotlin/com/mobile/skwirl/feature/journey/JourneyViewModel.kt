@@ -17,6 +17,7 @@ import com.mobile.skwirl.core.domain.journey.SavedJourneyLibrary
 import com.mobile.skwirl.core.domain.journey.departureSlotIndices
 import com.mobile.skwirl.core.domain.journey.evaluateDepartureSlot
 import com.mobile.skwirl.core.domain.place.Place
+import com.mobile.skwirl.core.domain.place.PlaceLibrary
 import com.mobile.skwirl.core.domain.place.PlaceSearchRepository
 import com.mobile.skwirl.core.domain.place.PlaceWriteFailure
 import com.mobile.skwirl.core.domain.result.DomainResult
@@ -94,8 +95,11 @@ internal sealed interface PlanningState {
         val roadside: RoadsideNames get() = RoadsideNames(plan.providedRoute, towns)
 
         /** Live incidents and exposed bridges for the selected departure: the weather moves with it, so must this. */
-        val road: RoadStatus get() = RoadStatus.of(structures, plan.providedRoute.incidents, evaluation)
+        val road: RoadStatus get() = RoadStatus.of(structures, plan, evaluation)
         val canStart: Boolean get() = !refreshing && !isDeparturePending
+
+        /** When a started trip left: the departure it is being driven with. */
+        val startedDeparture: Instant? get() = evaluation.departure.takeIf { started }
     }
 }
 
@@ -112,6 +116,8 @@ internal class JourneyViewModel(
     private val mapTiming: JourneyMapTiming = JourneyMapTiming { awaitDraw -> awaitDraw() },
     private val routeTowns: RouteTowns = RouteTowns(geocoder = { null }),
     private val roadStructures: RoadStructureSource = RoadStructureSource { null },
+    /** Where a new trip starts by default: the place last chosen on Weather, often the user's own location. */
+    private val defaultOrigin: suspend () -> Place? = { null },
 ) : ViewModel() {
     // Hilt's entry point: one parameter per injected collaborator.
     @Suppress("LongParameterList")
@@ -125,6 +131,7 @@ internal class JourneyViewModel(
         mapTiming: JourneyMapTiming,
         routeTowns: RouteTowns,
         roadStructures: RoadStructureSource,
+        places: PlaceLibrary,
     ) : this(
         savedState,
         searchRepository,
@@ -135,6 +142,7 @@ internal class JourneyViewModel(
         mapTiming,
         routeTowns,
         roadStructures,
+        { places.selected.first() },
     )
 
     private val restored = JourneySavedState.decode(savedState.get<Any>(JourneySavedState.KEY) as? Bundle)
@@ -164,6 +172,14 @@ internal class JourneyViewModel(
 
     /** One-off messages about saved-trip writes, each shown once. */
     val notices: Flow<TripNotice> = tripNotices.receiveAsFlow()
+
+    init {
+        val trip = JourneySavedState.decodeTrip(savedState.get<Any>(JourneySavedState.TRIP_KEY) as? Bundle)
+        when {
+            restored == null -> prefillOrigin()
+            trip != null -> resume(trip)
+        }
+    }
 
     /** Saves the drafted trip, or removes it when exactly this trip is already saved. */
     fun toggleSavedTrip() {
@@ -266,10 +282,12 @@ internal class JourneyViewModel(
 
     fun setStarted(started: Boolean) {
         mutableState.value = state.value.setStarted(started)
+        rememberTrip()
     }
 
     fun now(): Instant = clock.instant()
 
+    /** Fills in the demo trip and plans it, leaving now. Its route is bundled, so it plans offline too. */
     fun usePreset(preset: (Instant) -> JourneyInputs) {
         val inputs = preset(clock.instant())
         search.close()
@@ -277,9 +295,24 @@ internal class JourneyViewModel(
             JourneyDraft(
                 origin = Place("Krk", inputs.displayZone, inputs.origin),
                 destination = Place("Zagreb", inputs.displayZone, inputs.destination),
-                departure = inputs.departure,
             ),
         )
+        plan()
+    }
+
+    /** Clears the trip for a new one, starting from the default place. Saved trips are kept. */
+    fun newJourney() {
+        search.close()
+        edit(JourneyDraft())
+        prefillOrigin()
+    }
+
+    private fun prefillOrigin() {
+        viewModelScope.launch {
+            val origin = defaultOrigin() ?: return@launch
+            // Only an untouched form takes it: the user may have chosen a place while the library was read.
+            if (state.value.draft == JourneyDraft()) edit(JourneyDraft(origin = origin))
+        }
     }
 
     fun plan() {
@@ -290,23 +323,49 @@ internal class JourneyViewModel(
                 mutableState.value = current.copy(validation = ValidationFeedback(input.error, ++validationAttempt))
             }
 
+            // The draft keeps its departure mode: "leave now" stays now for the next attempt, only the plan holds the instant.
             is DomainResult.Success -> {
-                val draft = state.value.draft.copy(departure = input.value.departure)
-                edit(draft, PlanningState.Loading)
-                request =
-                    viewModelScope.launch {
-                        val result = routeRepository.plan(input.value)
-                        ensureActive()
-                        val status =
-                            when (result) {
-                                is DomainResult.Success -> PlanningState.Ready(result.value)
-                                is DomainResult.Failure -> PlanningState.Failed(result.error)
-                            }
-                        mutableState.value = JourneyUiState(draft, status)
-                        if (status is PlanningState.Ready) onPlanReady(status.plan)
-                    }
+                edit(current.draft, PlanningState.Loading)
+                startPlan(input.value)
             }
         }
+    }
+
+    /** Plans the trip that was on screen before the process died: a started trip keeps its departure and its state. */
+    private fun resume(trip: JourneySavedState.Trip) {
+        val departure = trip.startedDeparture ?: return plan()
+        val draft = state.value.draft
+        val inputs = (draft.toInputs(departure) as? DomainResult.Success)?.value ?: return
+        mutableState.value = JourneyUiState(draft, PlanningState.Loading)
+        startPlan(JourneyInputs(inputs.origin, inputs.destination, inputs.stops, departure, inputs.displayZone), started = true)
+    }
+
+    private fun startPlan(
+        inputs: JourneyInputs,
+        started: Boolean = false,
+    ) {
+        request =
+            viewModelScope.launch {
+                val result = routeRepository.plan(inputs)
+                ensureActive()
+                val status =
+                    when (result) {
+                        is DomainResult.Success -> PlanningState.Ready(result.value, started = started)
+                        is DomainResult.Failure -> PlanningState.Failed(result.error)
+                    }
+                mutableState.value = state.value.copy(planning = status, validation = null)
+                if (status is PlanningState.Ready) {
+                    rememberTrip()
+                    onPlanReady(status.plan)
+                }
+            }
+    }
+
+    /** Keeps the shown trip in saved state so it comes back after process death; editing the form forgets it. */
+    private fun rememberTrip() {
+        val ready = state.value.planning as? PlanningState.Ready
+        savedState[JourneySavedState.TRIP_KEY] =
+            ready?.let { JourneySavedState.encodeTrip(JourneySavedState.Trip(startedDeparture = it.startedDeparture)) }
     }
 
     fun selectDepartureSlot(
@@ -381,21 +440,25 @@ internal class JourneyViewModel(
                 val current = state.value.planning as? PlanningState.Ready ?: return@launch
                 when (result) {
                     is DomainResult.Success -> {
-                        val draft = state.value.draft.copy(departure = result.value.inputs.departure)
+                        // Refreshing re-anchors the trip at now, so the form's departure becomes "now" too.
+                        val draft = state.value.draft.copy(departure = null)
                         savedState[JourneySavedState.KEY] = JourneySavedState.encode(draft)
                         val initial = result.value.initialEvaluation
                         val selection = JourneyDepartureSelection(initial, announcement = initial)
                         val smart = SmartDeparture(deadline = current.smartDeparture.deadline)
+                        // Bridges and tunnels found for the old geometry only carry over when the road is the same.
+                        val sameRoad = result.value.providedRoute.route.vertices == current.plan.providedRoute.route.vertices
                         val ready =
                             PlanningState.Ready(
                                 result.value,
                                 departure = selection,
                                 smartDeparture = smart,
                                 towns = current.towns,
-                                structures = current.structures,
+                                structures = if (sameRoad) current.structures else StructureLookup.Pending,
                             )
                         val updated = JourneyUiState(draft, ready)
                         mutableState.value = current.selectedCheckpointId?.let(updated::selectCheckpoint) ?: updated
+                        rememberTrip()
                         onPlanReady(result.value)
                     }
 
@@ -486,6 +549,7 @@ internal class JourneyViewModel(
     ) {
         cancelPlanWork()
         savedState[JourneySavedState.KEY] = JourneySavedState.encode(draft)
+        savedState[JourneySavedState.TRIP_KEY] = null
         mutableState.value = JourneyUiState(draft, planning)
     }
 }

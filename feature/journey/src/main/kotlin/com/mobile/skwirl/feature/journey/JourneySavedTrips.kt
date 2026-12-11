@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -29,8 +31,6 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,8 +57,8 @@ internal fun JourneyDraft.savedTrip(): SavedJourney? {
 }
 
 /**
- * The hero's save toggle, next to "Edit route". Its label shows the state; TalkBack hears one checkbox, "Save trip",
- * checked or not. Pressing it on a saved trip removes it, with Undo.
+ * The hero's save toggle, next to "Edit route". Its label shows the state and is also its accessible name, so TalkBack
+ * hears the words on screen as a checkbox. Pressing it on a saved trip removes it, with Undo.
  */
 @Composable
 internal fun SaveTripPill(
@@ -67,7 +67,6 @@ internal fun SaveTripPill(
     modifier: Modifier = Modifier,
 ) {
     val colors = SkwirlTheme.colors
-    val description = stringResource(R.string.journey_save_trip)
     Row(
         modifier =
             modifier
@@ -76,7 +75,6 @@ internal fun SaveTripPill(
                 .background(colors.heroOn.copy(alpha = PILL_ALPHA))
                 .toggleable(value = saved, role = Role.Checkbox, onValueChange = { toggle() })
                 .skwirlFocusRing(SkwirlTheme.colorScheme.primary)
-                .semantics { contentDescription = description }
                 .padding(horizontal = SkwirlTheme.spacing.space3),
         horizontalArrangement = Arrangement.spacedBy(SkwirlTheme.spacing.space1),
         verticalAlignment = Alignment.CenterVertically,
@@ -91,7 +89,6 @@ internal fun SaveTripPill(
             text = stringResource(if (saved) R.string.journey_trip_saved else R.string.journey_save_trip),
             style = SkwirlTheme.typography.labelLarge,
             color = colors.heroOn,
-            modifier = Modifier.clearAndSetSemantics {},
         )
     }
 }
@@ -113,6 +110,27 @@ internal fun SavedTripsCard(
         Column {
             trips.forEach { trip -> key(trip.key) { SavedTripRow(trip, open, remove) } }
         }
+    }
+}
+
+/** Saved trips from the hero's bookmark, so they stay one tap away after a trip is planned. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SavedTripsSheet(
+    trips: List<SavedJourney>,
+    actions: SavedTripActions,
+    dismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = dismiss, containerColor = SkwirlTheme.colors.sheet) {
+        SavedTripsCard(
+            trips = trips,
+            open = {
+                dismiss()
+                actions.open(it)
+            },
+            remove = actions.remove,
+            modifier = Modifier.padding(horizontal = SkwirlTheme.spacing.space4).padding(bottom = SkwirlTheme.spacing.space4),
+        )
     }
 }
 

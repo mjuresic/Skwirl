@@ -59,7 +59,7 @@ import java.time.ZoneOffset
 @Config(sdk = [35])
 class JourneyViewModelTest {
     @Test
-    fun restoresInputsThroughNewActivityAndViewModelWithoutReplayingPlan() =
+    fun restoresInputsAndReplansTheTripThroughNewActivityAndViewModel() =
         runTest {
             val dispatcher = StandardTestDispatcher(testScheduler)
             Dispatchers.setMain(dispatcher)
@@ -106,7 +106,12 @@ class JourneyViewModelTest {
                     advanceUntilIdle()
                     assertNotSame(model, restored)
                     assertRestored(model.state.value.draft, restored, plan.inputs.departure)
-                    assertEquals(1, calls)
+                    // The planned trip comes back by planning the restored form again; it was not started.
+                    val replanned = restored.ready()
+                    assertEquals(plan.inputs.stops, replanned.plan.inputs.stops)
+                    assertEquals(plan.inputs.departure, replanned.plan.inputs.departure)
+                    assertFalse(replanned.started)
+                    assertEquals(2, calls)
                 } finally {
                     second.pause().stop().destroy()
                 }
@@ -200,7 +205,8 @@ class JourneyViewModelTest {
                 advanceUntilIdle()
                 assertEquals(0, model.ready().departure.slot)
                 assertEquals(clock.time, model.ready().evaluation.departure)
-                assertEquals(clock.time, model.state.value.draft.departure)
+                // Refreshing re-anchors at now, so the form is back to "leave now".
+                assertNull(model.state.value.draft.departure)
                 assertEquals(model.ready().evaluation, model.ready().departure.announcement)
                 assertEquals(2, routeCalls)
                 assertEquals(2, forecastCalls)
@@ -363,6 +369,108 @@ class JourneyViewModelTest {
         }
 
     @Test
+    fun leaveNowRetriesFromTheCurrentTimeAfterAFailure() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            Dispatchers.setMain(dispatcher)
+            val host = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+            try {
+                val error = JourneyPlanError.Routing(RouteProviderError.Connection)
+                var fail = true
+                val planner = fixturePlanner(dispatcher)
+                val clock = MutableJourneyClock(testDeparture)
+                val model =
+                    viewModel(
+                        host.get(),
+                        RouteRepository { if (fail) DomainResult.Failure(error) else planner.plan(it) },
+                        clock,
+                        dispatcher,
+                    )
+                model.usePreset(::preset)
+                advanceUntilIdle()
+                assertEquals(PlanningState.Failed(error), model.state.value.planning)
+                assertNull(model.state.value.draft.departure)
+
+                fail = false
+                clock.time = testDeparture.plus(Duration.ofMinutes(10))
+                model.plan()
+                advanceUntilIdle()
+                assertEquals(
+                    clock.time,
+                    model
+                        .ready()
+                        .plan.inputs.departure,
+                )
+                assertNull(model.state.value.draft.departure)
+            } finally {
+                host.pause().stop().destroy()
+                Dispatchers.resetMain()
+            }
+        }
+
+    @Test
+    fun startedTripComesBackStartedWithItsDepartureAfterProcessDeath() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            Dispatchers.setMain(dispatcher)
+            val error = JourneyPlanError.Routing(RouteProviderError.RoutingUnavailable)
+            var fail = false
+            val planner = fixturePlanner(dispatcher)
+            val repository = RouteRepository { if (fail) DomainResult.Failure(error) else planner.plan(it) }
+            val clock = MutableJourneyClock(testDeparture)
+            val first = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+            try {
+                val model = viewModel(first.get(), repository, clock, dispatcher)
+                model.usePreset(::preset)
+                advanceUntilIdle()
+                model.setStarted(true)
+                assertTrue(model.ready().started)
+
+                val saved = Bundle()
+                first
+                    .pause()
+                    .saveInstanceState(saved)
+                    .stop()
+                    .destroy()
+                clock.time = testDeparture.plus(Duration.ofMinutes(40))
+                val restored = recreate(saved) { viewModel(it, repository, clock, dispatcher) }
+                assertTrue(restored.ready().started)
+                assertEquals(testDeparture, restored.ready().evaluation.departure)
+
+                // Without routing the trip cannot be rebuilt: the failure shows instead of an empty planner.
+                fail = true
+                val offline = recreate(saved) { viewModel(it, repository, clock, dispatcher) }
+                assertEquals(PlanningState.Failed(error), offline.state.value.planning)
+            } finally {
+                Dispatchers.resetMain()
+            }
+        }
+
+    @Test
+    fun newTripsStartFromTheDefaultPlaceAndKeepWhatTheUserChose() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            Dispatchers.setMain(dispatcher)
+            val host = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+            try {
+                val model =
+                    viewModel(host.get(), fixturePlanner(dispatcher), dispatcher = dispatcher, defaultOrigin = { testDestination })
+                advanceUntilIdle()
+                assertEquals(JourneyDraft(origin = testDestination), model.state.value.draft)
+
+                model.usePreset(::preset)
+                advanceUntilIdle()
+                assertTrue(model.state.value.planning is PlanningState.Ready)
+                model.newJourney()
+                advanceUntilIdle()
+                assertEquals(JourneyUiState(JourneyDraft(origin = testDestination)), model.state.value)
+            } finally {
+                host.pause().stop().destroy()
+                Dispatchers.resetMain()
+            }
+        }
+
+    @Test
     fun slotOutsideTheDisplayZoneRangeHasNoLocalTime() {
         val latestSaved = LocalDateTime.MAX.toInstant(ZoneOffset.MAX).atZone(ZoneOffset.UTC)
         assertEquals(latestSaved.plusHours(18), departureSlotLocalTime(latestSaved, 36))
@@ -403,8 +511,19 @@ class JourneyViewModelTest {
         assertEquals(listOf(SecondStop, testStop), draft.stops.map { it.place })
         assertEquals(listOf("15", "0"), draft.stops.map { it.minutes })
         assertEquals(departure, draft.departure)
-        assertEquals(PlanningState.Idle, restored.state.value.planning)
         assertNull(restored.search.state.value)
+    }
+
+    /** A new activity restored from [saved], as after process death; the model it builds has settled. */
+    private fun TestScope.recreate(
+        saved: Bundle,
+        build: (ComponentActivity) -> JourneyViewModel,
+    ): JourneyViewModel {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup(parcelRoundTrip(saved))
+        val model = build(activity.get())
+        advanceUntilIdle()
+        activity.pause().stop().destroy()
+        return model
     }
 
     private fun TestScope.selectStop(
@@ -424,6 +543,7 @@ class JourneyViewModelTest {
         clock: Clock = TestClock,
         dispatcher: CoroutineDispatcher = Dispatchers.Default,
         mapTiming: JourneyMapTiming = JourneyMapTiming { awaitDraw -> awaitDraw() },
+        defaultOrigin: suspend () -> Place? = { null },
     ): JourneyViewModel {
         val factory =
             viewModelFactory {
@@ -436,6 +556,7 @@ class JourneyViewModelTest {
                         clock,
                         dispatcher,
                         mapTiming,
+                        defaultOrigin = defaultOrigin,
                     )
                 }
             }

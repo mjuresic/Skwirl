@@ -7,7 +7,8 @@
         <item quantity="other">+%d more</item>
     </plurals>
     <string name="journey_road_no_live">No live traffic data: closures unknown</string>
-    <string name="journey_road_live_clear">No closures or roadworks reported (Mapbox traffic)</string>
+    <string name="journey_road_live_clear">No closures or roadworks reported at %1$s (Mapbox traffic)</string>
+    <string name="journey_road_live_checked">Live traffic checked at %1$s (Mapbox traffic)</string>
     <string name="journey_road_structures_pending">Checking bridges and tunnels…</string>
     <string name="journey_road_structures_unavailable">Bridges and tunnels couldn\'t be checked</string>
     <string name="journey_road_structures_checked">Checked %1$s and %2$s against the forecast</string>

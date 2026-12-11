@@ -291,7 +291,7 @@
     <string name="location_finding">Finding your location…</string>
     <string name="location_cancel">Cancel</string>
     <string name="location_cancel_description">Cancel finding your location</string>
-    <string name="location_rationale">Skwirl uses your location only when you ask, to show the forecast there. Approximate is enough. A rounded position goes to Open-Meteo for the forecast and to your device’s place name service.</string>
+    <string name="location_rationale">Skwirl uses your location only when you ask, to show the forecast there, and only ever asks for your approximate location. A rounded position goes to Open-Meteo for the forecast and to your device’s place name service.</string>
     <string name="location_continue">Continue</string>
     <string name="location_continue_description">Continue to the location permission</string>
     <string name="location_not_now">Not now</string>

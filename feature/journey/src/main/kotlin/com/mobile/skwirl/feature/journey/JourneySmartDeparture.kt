@@ -142,7 +142,7 @@ private fun DeadlineControls(
     }
 }
 
-/** The best departure up front with one Apply; the reasons, ranking rule and alternatives sit behind "More options". */
+/** The best departure up front with one Apply; the reasons, ranking rule and alternatives sit behind "Show details". */
 @Composable
 private fun SmartDepartureOptions(
     ready: PlanningState.Ready,
@@ -163,8 +163,8 @@ private fun SmartDepartureOptions(
         JourneyExpander(
             expanded = expanded,
             toggle = { expanded = !expanded },
-            collapsedLabel = stringResource(R.string.journey_more_options),
-            expandedLabel = stringResource(R.string.journey_fewer_options),
+            collapsedLabel = stringResource(R.string.journey_show_details),
+            expandedLabel = stringResource(R.string.journey_hide_details),
         )
         if (expanded) {
             Text(

@@ -8,12 +8,12 @@
     <string name="journey_hero_leave_tomorrow">Leave tomorrow at %1$s · %2$s on the road</string>
     <string name="journey_edit_route">Edit route</string>
     <string name="journey_edit_done">Done</string>
-    <string name="journey_remark_idle">Where are we off to? I\'ll watch the sky along the way.</string>
+    <string name="journey_remark_idle">Where are we off to? I\'ll check the sky along the way.</string>
     <string name="journey_remark_clear">Clear road ahead. Enjoy the drive!</string>
     <string name="journey_remark_unknown">Part of the route has no forecast yet. I\'ll keep an eye on it.</string>
     <string name="journey_remark_caution">%1$s around %2$s. Nothing dramatic, just stay sharp.</string>
     <string name="journey_remark_high">%1$s around %2$s. That\'s a rough stretch, check the departure tips below.</string>
-    <string name="journey_remark_started">We\'re rolling! I\'ll keep watching the sky.</string>
+    <string name="journey_remark_started">We\'re rolling! This is the forecast from when we set off.</string>
     <string name="journey_map_attribution">Map © OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors</string>
     <string name="journey_stat_distance">Distance</string>
     <string name="journey_unit_km" translatable="false">km</string>
@@ -22,8 +22,8 @@
     <string name="journey_stat_stops">+ %1$s at stops</string>
     <string name="journey_calm_share">%1$d%% of the drive in calm weather</string>
     <string name="journey_leave_arrive">Leave %1$s · arrive %2$s</string>
-    <string name="journey_more_options">More options</string>
-    <string name="journey_fewer_options">Fewer options</string>
+    <string name="journey_show_details">Show details</string>
+    <string name="journey_hide_details">Hide details</string>
     <string name="journey_forecast_about">About this forecast</string>
     <string name="journey_day_tomorrow">Tomorrow</string>
 </resources>

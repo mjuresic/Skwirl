@@ -112,4 +112,7 @@
     <string name="journey_departure_selected_risk">Departure selected · %1$s. %2$s</string>
     <!-- V-011: between places, "A6 · near Delnice". -->
     <string name="journey_near_town">near %1$s</string>
+    <string name="journey_new_trip">New trip</string>
+    <string name="journey_departure_needs_origin">Choose a starting place first: the time is set in its time zone.</string>
+    <string name="journey_map_basemap_unavailable">Basemap unavailable: route only</string>
 </resources>

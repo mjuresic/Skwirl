@@ -69,4 +69,35 @@ class DemoRouteProviderTest {
 
             assertEquals(RouteProviderError.NoRoute, provider.route(DemoRoute.KRK_ZAGREB.points).errorOrNull())
         }
+
+    @Test
+    fun `offline demo trip plans from the bundled route even when Mapbox is configured`() =
+        runBlocking {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            var mapboxCalls = 0
+            val offlineMapbox =
+                RouteProvider {
+                    mapboxCalls++
+                    DomainResult.Failure(RouteProviderError.Connection)
+                }
+            val provider =
+                RouteProviders.select(
+                    "pk.synthetic-test",
+                    Dispatchers.IO,
+                    readFixture = { name ->
+                        context.assets
+                            .open("journey/$name")
+                            .bufferedReader()
+                            .use { it.readText() }
+                    },
+                    mapbox = { offlineMapbox },
+                    keyless = { error("A token must never select keyless routing") },
+                )
+
+            val krk = requireNotNull(provider.route(DemoRoute.KRK_ZAGREB.points).getOrNull())
+            assertEquals(RouteSource.DEMO_FIXTURE, krk.source)
+            assertEquals(1, mapboxCalls)
+            // Other trips still report the connection problem rather than a misleading preset.
+            assertEquals(RouteProviderError.Connection, provider.route(DemoRoute.KRK_ZAGREB.points.reversed()).errorOrNull())
+        }
 }

@@ -32,11 +32,11 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -83,6 +83,7 @@ private fun JourneyScreenContent(
                 departure = model::changeDeparture,
                 now = model::now,
                 usePreset = { model.usePreset(krkToZagreb) },
+                newTrip = model::newJourney,
                 plan = model::plan,
                 selectCheckpoint = model::selectCheckpoint,
                 setStarted = model::setStarted,
@@ -146,6 +147,8 @@ internal data class JourneyActions(
     val departure: (Instant?) -> Unit = {},
     val now: () -> Instant = { Instant.EPOCH },
     val usePreset: () -> Unit = {},
+    /** Clears the trip and the form, keeping the default origin. */
+    val newTrip: () -> Unit = {},
     val plan: () -> Unit = {},
     val selectCheckpoint: (Long) -> Unit = {},
     val setStarted: (Boolean) -> Unit = {},
@@ -183,20 +186,17 @@ internal fun JourneyPlanner(
     val spacing = SkwirlTheme.spacing
     val ready = state.planning as? PlanningState.Ready
     var editing by remember(ready?.plan) { mutableStateOf(false) }
+    var savedTripsOpen by rememberSaveable { mutableStateOf(false) }
+    val canOpenSavedTrips = savedTrips.isNotEmpty() && ready?.started != true
+    val startedForm = state.draft.destination != null || state.draft.stops.isNotEmpty()
     val draftTrip = remember(state.draft) { state.draft.savedTrip() }
     BoxWithConstraints(modifier.fillMaxSize().background(SkwirlTheme.colors.sheet)) {
         val showMascot = hasSkwirlMascotRoom(maxHeight)
         val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val listState = rememberLazyListState()
-        val density = LocalDensity.current
-        val statusBarPx = WindowInsets.statusBars.getTop(density)
-        val cornerPx = with(density) { JourneySheetCorner.roundToPx() }
-        // The scrim appears once the sheet's top edge (the hero ends with the sheet's rounded corner) reaches the status bar.
-        val heroGone by remember(statusBarPx, cornerPx) {
-            derivedStateOf {
-                val hero = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "hero" }
-                hero == null || hero.offset + hero.size - cornerPx <= statusBarPx
-            }
+        // As soon as the list moves, the status bar gets an opaque sheet band so scrolled text never runs under its icons.
+        val scrolled by remember {
+            derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
         }
         LazyColumn(
             state = listState,
@@ -220,6 +220,8 @@ internal fun JourneyPlanner(
                     tripSaved = draftTrip?.let { it in savedTrips },
                     toggleSaved = actions.trips.toggle,
                     onSettings = actions.settings,
+                    openSavedTrips = { savedTripsOpen = true }.takeIf { canOpenSavedTrips },
+                    newTrip = actions.newTrip.takeIf { ready != null || startedForm },
                 )
             }
             if (ready == null && savedTrips.isNotEmpty()) {
@@ -236,17 +238,17 @@ internal fun JourneyPlanner(
                 journeyResults(ready, state.draft, actions, routeMap)
             }
         }
-        PlannerOverlays(heroGone, snackbars)
+        PlannerOverlays(scrolled, snackbars)
     }
+    if (savedTripsOpen && canOpenSavedTrips) SavedTripsSheet(savedTrips, actions.trips) { savedTripsOpen = false }
 }
 
 @Composable
 private fun BoxScope.PlannerOverlays(
-    heroGone: Boolean,
+    scrolled: Boolean,
     snackbars: SnackbarHostState,
 ) {
-    // Once the sky has scrolled away, the sheet continues under the status bar so content never runs under its icons.
-    if (heroGone) {
+    if (scrolled) {
         Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(SkwirlTheme.colors.sheet))
     }
     SnackbarHost(

@@ -7,11 +7,10 @@
 
     <!--
         Optional "Use my location": asked for only after the user taps it, in the foreground only (no background
-        location). Approximate is enough; precise is requested with it, as Android requires. The app works without
-        either, and on devices without location hardware.
+        location). Approximate only: a weather place is a town, never a street. The app works without it, and on
+        devices without location hardware.
     -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
     <uses-feature
         android:name="android.hardware.location"

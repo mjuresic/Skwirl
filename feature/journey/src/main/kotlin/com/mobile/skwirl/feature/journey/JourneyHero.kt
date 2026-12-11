@@ -1,10 +1,13 @@
 package com.mobile.skwirl.feature.journey
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -66,6 +69,8 @@ internal fun JourneyHero(
     tripSaved: Boolean? = null,
     toggleSaved: () -> Unit = {},
     onSettings: (() -> Unit)? = null,
+    openSavedTrips: (() -> Unit)? = null,
+    newTrip: (() -> Unit)? = null,
 ) {
     val ready = state.planning as? PlanningState.Ready
     val mood = remember(ready?.evaluation) { ready?.evaluation?.mood() }
@@ -88,7 +93,7 @@ internal fun JourneyHero(
                     .padding(bottom = JourneySheetCorner + spacing.space4),
             verticalArrangement = Arrangement.spacedBy(spacing.space2),
         ) {
-            HeroTitle(onSettings)
+            HeroTitle(openSavedTrips, onSettings)
             if (ready == null) {
                 Text(
                     text = stringResource(R.string.journey_hero_idle_title),
@@ -96,10 +101,11 @@ internal fun JourneyHero(
                     color = SkwirlTheme.colors.heroOn,
                 )
                 MascotRemark(stringResource(R.string.journey_remark_idle), Modifier.padding(end = endInset))
+                if (newTrip != null) HeroPill(stringResource(R.string.journey_new_trip), newTrip)
             } else {
                 ReadyHeroText(state, ready, now)
                 if (mood != null) MascotRemark(remarkText(ready, mood), Modifier.padding(end = endInset))
-                if (!ready.started) HeroPills(editing, toggleEditing, tripSaved, toggleSaved)
+                if (!ready.started) HeroPills(editing, toggleEditing, tripSaved, toggleSaved, newTrip)
             }
         }
         SheetEdge(Modifier.align(Alignment.BottomCenter))
@@ -119,11 +125,14 @@ internal fun JourneyHero(
 }
 
 /**
- * "Journey" and, when [onSettings] is given, the Settings action (V-013), so the language can change without going back
- * to Weather. The button overlaps the label's line instead of growing the header.
+ * "Journey" with its actions: saved trips (when there are any) and Settings (V-013), so the language can change without
+ * going back to Weather. The buttons overlap the label's line instead of growing the header.
  */
 @Composable
-private fun HeroTitle(onSettings: (() -> Unit)?) {
+private fun HeroTitle(
+    openSavedTrips: (() -> Unit)?,
+    onSettings: (() -> Unit)?,
+) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
         Text(
             text = stringResource(R.string.journey_title),
@@ -131,23 +140,34 @@ private fun HeroTitle(onSettings: (() -> Unit)?) {
             color = SkwirlTheme.colors.heroOnVariant,
             modifier = Modifier.semantics { heading() },
         )
-        if (onSettings != null) {
-            IconButton(
-                onClick = onSettings,
-                colors = IconButtonDefaults.iconButtonColors(contentColor = SkwirlTheme.colors.heroOn),
-                modifier =
-                    Modifier
-                        .align(Alignment.CenterEnd)
-                        .offset(x = SkwirlTheme.spacing.space3)
-                        .layout { measurable, constraints ->
-                            // Keeps the 48 dp target without pushing the hero down: the row is as tall as the label.
-                            val placeable = measurable.measure(constraints)
-                            layout(placeable.width, 0) { placeable.place(0, -placeable.height / 2) }
-                        }.skwirlFocusRing(SkwirlTheme.colors.heroAccent),
-            ) {
-                Icon(painterResource(R.drawable.journey_ic_settings), contentDescription = stringResource(R.string.journey_settings))
-            }
+        Row(
+            Modifier
+                .align(Alignment.CenterEnd)
+                .offset(x = SkwirlTheme.spacing.space3)
+                .layout { measurable, constraints ->
+                    // Keeps the 48 dp targets without pushing the hero down: the row is as tall as the label.
+                    val placeable = measurable.measure(constraints)
+                    layout(placeable.width, 0) { placeable.place(0, -placeable.height / 2) }
+                },
+        ) {
+            if (openSavedTrips != null) HeroIconButton(R.drawable.journey_ic_bookmark, R.string.journey_saved_trips, openSavedTrips)
+            if (onSettings != null) HeroIconButton(R.drawable.journey_ic_settings, R.string.journey_settings, onSettings)
         }
+    }
+}
+
+@Composable
+private fun HeroIconButton(
+    @DrawableRes icon: Int,
+    @StringRes label: Int,
+    onClick: () -> Unit,
+) {
+    IconButton(
+        onClick = onClick,
+        colors = IconButtonDefaults.iconButtonColors(contentColor = SkwirlTheme.colors.heroOn),
+        modifier = Modifier.skwirlFocusRing(SkwirlTheme.colors.heroAccent),
+    ) {
+        Icon(painterResource(icon), contentDescription = stringResource(label))
     }
 }
 
@@ -162,31 +182,33 @@ private fun SheetEdge(modifier: Modifier = Modifier) {
     )
 }
 
-/** "Edit route" and, once the draft is a whole trip ([tripSaved] not null), "Save trip" (V-010). */
+/** "Edit route", once the draft is a whole trip ([tripSaved] not null) "Save trip" (V-010), and "New trip". */
 @Composable
 private fun HeroPills(
     editing: Boolean,
     toggleEditing: () -> Unit,
     tripSaved: Boolean?,
     toggleSaved: () -> Unit,
+    newTrip: (() -> Unit)?,
 ) {
     val spacing = SkwirlTheme.spacing
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(spacing.space2),
         verticalArrangement = Arrangement.spacedBy(spacing.space2),
     ) {
-        EditRoutePill(editing, toggleEditing)
+        HeroPill(stringResource(if (editing) R.string.journey_edit_done else R.string.journey_edit_route), toggleEditing)
         if (tripSaved != null) SaveTripPill(tripSaved, toggleSaved)
+        if (newTrip != null) HeroPill(stringResource(R.string.journey_new_trip), newTrip)
     }
 }
 
 @Composable
-private fun EditRoutePill(
-    editing: Boolean,
-    toggle: () -> Unit,
+private fun HeroPill(
+    text: String,
+    onClick: () -> Unit,
 ) {
     TextButton(
-        onClick = toggle,
+        onClick = onClick,
         modifier = Modifier.journeyButton(),
         colors =
             ButtonDefaults.textButtonColors(
@@ -194,7 +216,7 @@ private fun EditRoutePill(
                 contentColor = SkwirlTheme.colors.heroOn,
             ),
     ) {
-        Text(stringResource(if (editing) R.string.journey_edit_done else R.string.journey_edit_route))
+        Text(text)
     }
 }
 

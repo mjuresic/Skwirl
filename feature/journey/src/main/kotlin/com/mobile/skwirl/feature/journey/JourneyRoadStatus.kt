@@ -22,12 +22,13 @@ import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.core.domain.hazard.HazardKind
 import com.mobile.skwirl.core.domain.hazard.Severity
 import com.mobile.skwirl.core.domain.journey.JourneyEvaluation
-import com.mobile.skwirl.core.domain.journey.RoadIncident
+import com.mobile.skwirl.core.domain.journey.JourneyPlan
 import com.mobile.skwirl.core.domain.journey.RoadIncidentKind
 import com.mobile.skwirl.core.domain.journey.RoadNotice
 import com.mobile.skwirl.core.domain.journey.RoadStructure
 import com.mobile.skwirl.core.domain.journey.RoadStructureKind
 import com.mobile.skwirl.core.domain.journey.roadNotices
+import java.time.ZonedDateTime
 import com.mobile.skwirl.core.designsystem.R as DesignR
 
 private const val SUMMARY_NOTICES = 3
@@ -51,6 +52,8 @@ internal data class RoadStatus(
     /** False when the route came without live traffic: closures are unknown, never "none". */
     val live: Boolean,
     val notices: List<RoadNotice>,
+    /** When live traffic was read, in the trip's time zone: the route request of the plan on screen. */
+    val checkedAt: ZonedDateTime? = null,
 ) {
     /** The most serious first (closures, then high-risk bridges), each group in route order. */
     val bySeriousness: List<RoadNotice> get() = notices.sortedBy { it.seriousness() }
@@ -58,11 +61,18 @@ internal data class RoadStatus(
     companion object {
         fun of(
             structures: StructureLookup,
-            incidents: List<RoadIncident>?,
+            plan: JourneyPlan,
             evaluation: JourneyEvaluation,
         ): RoadStatus {
             val found = (structures as? StructureLookup.Found)?.structures.orEmpty()
-            return RoadStatus(structures, incidents != null, roadNotices(found, incidents, evaluation.checkpoints.map { it.assessed }))
+            val incidents = plan.providedRoute.incidents
+            return RoadStatus(
+                structures = structures,
+                live = incidents != null,
+                notices = roadNotices(found, incidents, evaluation.checkpoints.map { it.assessed }),
+                // The route and its traffic arrive together, just before the plan is first evaluated.
+                checkedAt = incidents?.let { plan.initialEvaluation.evaluatedAt.atZone(plan.inputs.displayZone) },
+            )
         }
     }
 }
@@ -107,10 +117,23 @@ internal fun RoadStatusSection(
         if (more > 0) {
             Text(pluralStringResource(R.plurals.journey_road_more, more, more), style = SkwirlTheme.typography.bodyMedium)
         }
-        if (!status.live) {
-            JourneyIconLine(SkwirlIcons.Offline, stringResource(R.string.journey_road_no_live), tint = muted)
-        } else if (status.notices.none { it is RoadNotice.Live }) {
-            JourneyIconLine(SkwirlIcons.Clock, stringResource(R.string.journey_road_live_clear), tint = muted)
+        val checkedAt = status.checkedAt?.let(format::clock)
+        when {
+            !status.live -> {
+                JourneyIconLine(SkwirlIcons.Offline, stringResource(R.string.journey_road_no_live), tint = muted)
+            }
+
+            checkedAt == null -> {
+                Unit
+            }
+
+            status.notices.none { it is RoadNotice.Live } -> {
+                JourneyIconLine(SkwirlIcons.Clock, stringResource(R.string.journey_road_live_clear, checkedAt), tint = muted)
+            }
+
+            else -> {
+                JourneyIconLine(SkwirlIcons.Clock, stringResource(R.string.journey_road_live_checked, checkedAt), tint = muted)
+            }
         }
         StructureLine(status.structures, muted)
     }

@@ -73,7 +73,7 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowLocationManager
 
-private val Permissions = listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
+private val Permissions = listOf(Manifest.permission.ACCESS_COARSE_LOCATION)
 
 /** Counts how often the screen asks whether location is on. */
 @Implements(LocationManager::class)
@@ -123,10 +123,10 @@ class CurrentLocationUiTest {
         shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
     }
 
-    /** What the system dialog answers when the user picks "Approximate". */
+    /** What the system dialog answers when the user allows location. */
     private fun answerApproximate() {
         grantApproximate()
-        dialog.answer(mapOf(Permissions[0] to true, Permissions[1] to false))
+        dialog.answer(mapOf(Permissions[0] to true))
         rule.settle(presentation)
     }
 
@@ -182,7 +182,7 @@ class CurrentLocationUiTest {
     private fun action(description: String) = rule.onNode(hasContentDescription(description) and hasClickAction())
 
     @Test
-    fun nothingIsAskedBeforeTheTapAndTheTapAsksForApproximateAndPrecise() {
+    fun nothingIsAskedBeforeTheTapAndTheTapAsksForApproximateOnly() {
         showSearch()
         entry().assertMinTouchTarget()
         assertEquals(0, dialog.requests)
@@ -238,7 +238,7 @@ class CurrentLocationUiTest {
 
         tapEntry()
         status().assert(isPoliteLiveRegion)
-        status().assert(hasContentDescription("Approximate is enough", substring = true))
+        status().assert(hasContentDescription("approximate location", substring = true))
         assertEquals(0, dialog.requests)
 
         action("Continue to the location permission").assertMinTouchTarget().performClick()

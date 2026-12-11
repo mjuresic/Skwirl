@@ -3,18 +3,27 @@ package com.mobile.skwirl.feature.journey
 import android.content.Context
 import android.graphics.RectF
 import android.os.Bundle
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -92,7 +101,22 @@ internal fun JourneyRouteMap(
     LaunchedEffect(holder, palette) { holder.loadStyle(palette) }
     LaunchedEffect(holder, model, padding) { holder.show(model, padding) }
 
-    AndroidView(factory = { holder.view }, modifier = modifier)
+    Box(modifier) {
+        AndroidView(factory = { holder.view }, modifier = Modifier.matchParentSize())
+        if (holder.basemapMissing) {
+            Text(
+                text = stringResource(R.string.journey_map_basemap_unavailable),
+                style = SkwirlTheme.typography.labelMedium,
+                color = SkwirlTheme.colorScheme.onSurfaceVariant,
+                modifier =
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .padding(SkwirlTheme.spacing.space2)
+                        .background(SkwirlTheme.colors.sheet, RoundedCornerShape(SkwirlTheme.spacing.space2))
+                        .padding(horizontal = SkwirlTheme.spacing.space2, vertical = SkwirlTheme.spacing.space1),
+            )
+        }
+    }
 }
 
 private fun createMapView(context: Context): MapView {
@@ -111,8 +135,11 @@ private fun createMapView(context: Context): MapView {
             .tiltGesturesEnabled(false)
     return MapView(context, options).apply {
         onCreate(Bundle())
-        // The caption under the map and the checkpoint strip carry everything the map shows.
+        // The caption under the map and the checkpoint strip carry everything the map shows. MapLibre's own English
+        // description talks about gestures that are off here, so it goes too.
         importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        contentDescription = null
+        isFocusable = false
     }
 }
 
@@ -161,11 +188,16 @@ private class RouteMapHolder(
     private var fitted: RouteMapBounds? = null
     private var failedOver = false
 
+    /** The tiles' style could not load, so the route is drawn on a plain background; the map says so. */
+    var basemapMissing by mutableStateOf(false)
+        private set
+
     init {
         view.addOnDidFailLoadingMapListener { _ ->
             val palette = palette ?: return@addOnDidFailLoadingMapListener
             if (!failedOver) {
                 failedOver = true
+                basemapMissing = true
                 apply(Style.Builder().fromJson(blankStyle(palette.background)), palette)
             }
         }
@@ -176,6 +208,7 @@ private class RouteMapHolder(
     fun loadStyle(palette: MapPalette) {
         this.palette = palette
         failedOver = false
+        basemapMissing = false
         apply(Style.Builder().fromUri(palette.styleUrl), palette)
     }
 

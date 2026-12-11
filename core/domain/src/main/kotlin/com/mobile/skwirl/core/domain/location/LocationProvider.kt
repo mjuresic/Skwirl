@@ -29,7 +29,7 @@ sealed interface LocationResult {
         override fun toString(): String = "Located(redacted)"
     }
 
-    /** Neither approximate nor precise location is allowed, including a permission revoked while the app runs. */
+    /** Location is not allowed, including a permission revoked while the app runs. */
     data object PermissionDenied : LocationResult
 
     /** The user has to allow location in the system settings; the app cannot ask again. */

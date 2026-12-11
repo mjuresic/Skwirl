@@ -29,8 +29,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.mobile.skwirl.core.domain.place.Place
 
-private val LOCATION_PERMISSIONS =
-    arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
+// A weather place needs a town, not a street: approximate location only.
+private val LOCATION_PERMISSIONS = arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION)
 
 /** The state of "Use my location" and what its controls do. */
 @Immutable
@@ -48,7 +48,7 @@ internal data class CurrentLocationControls(
 )
 
 /**
- * Connects [viewModel] to the system: the permission dialog (approximate and precise together; either is enough), the
+ * Connects [viewModel] to the system: the permission dialog (approximate location only), the
  * settings screens, and the screen's lifetime. Leaving the screen stops a running request; a configuration change does
  * not.
  *

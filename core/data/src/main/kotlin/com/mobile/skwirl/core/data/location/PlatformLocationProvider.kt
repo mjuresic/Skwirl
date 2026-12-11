@@ -58,8 +58,7 @@ internal class PlatformLocationProvider(
         }
 
     private fun hasPermission(): Boolean =
-        listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
-            .any { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+        context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     private suspend fun locate(manager: LocationManager): LocationResult {
         val provider =
