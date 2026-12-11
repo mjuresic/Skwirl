@@ -42,8 +42,16 @@ class SettingsFlowTest {
     @Inject
     lateinit var consent: TelemetryConsent
 
+    // A locale change recreates the activity on its own schedule. While the old activity is gone and the new one has not
+    // called setContent yet, Compose reports "No compose hierarchies found" instead of an empty result: keep waiting.
     private fun waitFor(matcher: androidx.compose.ui.test.SemanticsMatcher) =
-        compose.waitUntil(TIMEOUT_MS) { compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(TIMEOUT_MS) {
+            try {
+                compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
+            } catch (_: IllegalStateException) {
+                false
+            }
+        }
 
     @Test
     fun languageChangeRestoresSettingsAndPersistsUntilSystemDefaultIsSelected() {
