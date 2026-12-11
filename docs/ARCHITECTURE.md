@@ -1,6 +1,158 @@
 # Architecture
 
 Pragmatic clean architecture with unidirectional data flow (SPEC §4). Module decisions: [ADR-0002](adr/0002-initial-module-structure.md).
+The first half of this page explains how the main features work; the second half is the reference: modules, packages,
+rules, navigation, DI and build logic. Why it is shaped this way: [Decisions](DECISIONS.md#architecture).
+
+## Layers
+
+```mermaid
+flowchart TB
+    subgraph UI["UI: :feature:weather, :feature:journey, :core:designsystem"]
+        screen["Composable screen"] -- events --> vm["ViewModel"]
+        vm -- "immutable UiState<br/>(collectAsStateWithLifecycle)" --> screen
+    end
+    subgraph Domain[":core:domain, pure Kotlin"]
+        contracts["Contracts<br/>WeatherRepository, RouteProvider, …"]
+        algorithms["Algorithms<br/>route index, checkpoints, hazards, ranking"]
+        models["Models, typed errors, Instant + ZoneId"]
+    end
+    subgraph Data[":core:data"]
+        repos["Repositories (main-safe)"]
+        remote["Open-Meteo, OSRM, Mapbox, Valhalla<br/>Retrofit + kotlinx.serialization"]
+        local["Room: forecast cache,<br/>saved places and trips"]
+    end
+    vm --> contracts
+    vm --> algorithms
+    repos -. implements .-> contracts
+    repos --> remote
+    repos --> local
+    app[":app: Hilt wiring, navigation"] -.-> UI
+    app -.-> Data
+```
+
+State flows down as one immutable object per screen; events flow up as function calls. The ViewModel is the only
+place that combines them. Errors cross layers as typed results, never as exceptions, and coroutine cancellation is
+always rethrown.
+
+## Weather: offline first
+
+The Room cache is the only source of truth. The screen never waits for the network to show something it already has.
+
+```mermaid
+sequenceDiagram
+    participant UI as Dashboard
+    participant VM as DashboardViewModel
+    participant Repo as OfflineFirstWeatherRepository
+    participant DB as Room cache
+    participant RC as RefreshCoordinator
+    participant API as Open-Meteo
+    UI->>VM: collect state
+    VM->>Repo: observeForecast(place)
+    Repo->>DB: read forecast
+    DB-->>Repo: cached forecast (or none)
+    Repo-->>VM: ForecastSnapshot(cached forecast, freshness)
+    VM-->>UI: content with its age
+    alt missing, stale or does not cover the needed hours
+        Repo-->>VM: ForecastSnapshot(isRefreshing = true)
+        Repo->>RC: refresh(place)
+        Note over RC: one refresh per place at a time,<br/>runs in the application scope,<br/>honours a 429 hold
+        RC->>API: GET forecast (retries 0.5 s, 1 s; Retry-After up to 10 s)
+        API-->>RC: forecast
+        RC->>DB: write normalised rows
+        DB-->>Repo: new forecast
+        Repo-->>VM: ForecastSnapshot(new forecast)
+        VM-->>UI: content
+    end
+```
+
+- **Freshness** (`FreshnessPolicy`): current conditions are fresh for 15 minutes, hourly and daily data for 60. A stale
+  forecast is still shown, with its age; it is never replaced by an error.
+- **Partial data** (`PartialForecastPolicy`): a response missing some fields is kept and the missing parts are shown
+  as unknown, not as zero.
+- **Refresh** happens once when the data is missing, stale or out of range, when the network returns and when the user
+  pulls to refresh. There is no polling timer. A failed refresh keeps the cached forecast on screen and reports the
+  typed error next to it (`ForecastSnapshot.lastError`).
+- **Retention:** 20 places and 7 days, four normalised tables, explicit migrations ([ADR-0011](adr/0011-data-caching.md)).
+- **Search** calls the Open-Meteo geocoding API and ranks the results on the device (`PlaceRanking`) by distance,
+  settlement size and name match, so the user's position never leaves the phone.
+- **Location** is optional and approximate: `ACCESS_COARSE_LOCATION`, rounded to 0.01° (about 1 km) before use, and
+  turned into a town name by the platform geocoder.
+
+## Journey: weather along the route
+
+```mermaid
+flowchart LR
+    input["From, To,<br/>departure"] --> plan["PlanningRouteRepository"]
+    plan --> provider{"RouteProvider"}
+    provider -- "token set" --> mapbox["Mapbox Directions"]
+    provider -- "default" --> osrm["OSRM"]
+    provider -- "network failure,<br/>near a preset" --> demo["Labelled demo route"]
+    mapbox --> index
+    osrm --> index
+    demo --> index
+    index["RouteIndex<br/>O(log n) position lookup"] --> sampler["CheckpointSampler<br/>every 25 km or 15 min,<br/>max 100"]
+    sampler --> forecast["Route forecast<br/>Open-Meteo, batched"]
+    forecast --> hazards["HazardEvaluator<br/>RiskProfile v1"]
+    hazards --> zones["Hazard zones<br/>merged stretches"]
+    zones --> ui["Timeline, map,<br/>trip at a glance"]
+```
+
+1. **Route.** `PlanningRouteRepository` validates the input and asks the `RouteProvider` for a driving route. OSRM is the
+   keyless default, Mapbox is used when a token is configured, and a labelled demo route is returned only when the live
+   service cannot be reached and both ends are within 25 km of a bundled preset ([ADR-0014](adr/0014-keyless-routing-and-map.md)).
+   A straight line is never used as a route.
+2. **Index.** `RouteIndexBuilder` turns the geometry into cumulative distances and drive times, so "where is the car
+   after 37 minutes" is a binary search.
+3. **Checkpoints.** `CheckpointSampler` places a checkpoint every 25 km or every 15 minutes of driving, whichever comes
+   first, at most 100 per trip, and gives each one the time the car will pass it.
+4. **Forecasts.** The forecast for every checkpoint is fetched in batches, and the hour that matches the checkpoint's
+   arrival time is selected.
+5. **Hazards.** `HazardEvaluator` applies [RiskProfile v1](adr/0012-risk-profile-v1.md) to that hour: wind gusts, rain,
+   snowfall, visibility and freezing temperature each give LOW, CAUTION or HIGH, and missing data gives UNKNOWN.
+   Adjacent checkpoints with the same rating merge into hazard zones.
+6. **Context.** After the plan is shown, the road name and the nearest town are added to each checkpoint
+   ([ADR-0015](adr/0015-roadside-names.md)), and bridges, tunnels and, with Mapbox, live incidents are added as road
+   status ([ADR-0016](adr/0016-road-status.md)). These are best effort and never block the plan.
+
+The UI shows the same result three ways: a trip summary with the share of the drive in calm weather, a checkpoint
+timeline that works with a screen reader, and a MapLibre map with the route coloured by risk. Risk is always an icon
+shape, a word and a colour, never colour alone.
+
+| Trip and map | Along the way |
+|---|---|
+| ![Planned trip from Split to Zagreb with the route on a map and a temperature at each checkpoint](media/journey-trip.png) | ![Checkpoint strip with the time, weather and risk at each town along the route](media/journey-along-the-way.png) |
+
+## Smart Departure: replaying the next 24 hours
+
+Once the forecasts are fetched, changing the departure time needs no network. `JourneyPlan.evaluate(departure)` shifts
+every checkpoint's arrival time and picks the matching forecast hour again.
+
+```mermaid
+flowchart LR
+    plan["JourneyPlan<br/>(route + forecasts)"] --> slots["49 departure slots<br/>now … +24 h, every 30 min"]
+    slots --> eval["evaluate(departure)<br/>for each slot, offline"]
+    eval --> rank["rankDepartureSlots"]
+    rank --> deadline{"Arrival<br/>deadline?"}
+    deadline --> rec["recommendDeparture"]
+    rec --> available["Available:<br/>best slots"]
+    rec --> nofeasible["NoFeasibleOption"]
+    rec --> insufficient["InsufficientForecast"]
+    rec --> unavailable["Unavailable"]
+```
+
+Slots are ranked by fixed rules, compared in order until one differs:
+
+1. more checkpoints with a known forecast;
+2. a lower worst hazard;
+3. less time driven in caution or high risk;
+4. fewer kilometres driven in caution or high risk;
+5. the earlier departure.
+
+There are no weights to tune, and the app can say in one sentence why it suggests a slot. If the best feasible slot is
+still UNKNOWN, the answer is "not enough forecast", not a recommendation.
+
+![Smart Departure suggesting a calmer departure tomorrow, below the controls for moving the departure by 30 minutes](media/journey-departure.png)
 
 ## Module graph
 

@@ -29,6 +29,12 @@ Captured from the debug build on an API 37 emulator (Pixel 7 Pro). The forecast 
 |---|---|
 | ![Animated capture: after the squirrel splash scene, the squirrel hops across the sky, its paw prints become the SKWIRL wordmark, and the intro fades into the welcome screen](docs/media/splash-welcome.gif) | ![Animated capture: tapping the mascot changes its remark](docs/media/chatter.gif) |
 
+Journey, with a live route from Split to Zagreb (keyless OSRM routing, MapLibre map, Open-Meteo forecasts per checkpoint):
+
+| Plan | Trip and map | Smart Departure | Along the way |
+|---|---|---|---|
+| ![Journey planner with Split as the origin and Zagreb as the destination](docs/media/journey-planner.png) | ![Planned trip: arrival time, a rain remark from the mascot, and the route on a map with a temperature at each checkpoint](docs/media/journey-trip.png) | ![Departure controls and the Smart Departure card recommending a calmer departure tomorrow](docs/media/journey-departure.png) | ![Checkpoint strip with the time, weather and risk at each town along the route](docs/media/journey-along-the-way.png) |
+
 A six-minute [demo script](docs/DEMO.md) walks through both tabs.
 
 ## Build and run
@@ -41,16 +47,24 @@ the project toolchain. Then, with an emulator or device on Android 13 (API 33) o
 adb shell am start -n com.mobile.skwirl/.MainActivity   # debug has a second launcher activity (LeakCanary)
 ```
 
-The default build needs no secrets, tokens or Firebase project. Optional owner configuration, all in
-`local.properties` or untracked files and never in Git:
+The default build needs no secrets, tokens or Firebase project. A Mapbox token (live traffic), a Firebase config and
+the Weather-only build are optional; see [Build](docs/BUILD.md#optional-configuration). Release, review and minified
+variants are described there too.
 
-| Option | Effect |
-|---|---|
-| `MAPBOX_PUBLIC_TOKEN=pk.…` | Mapbox Directions with live traffic and closures instead of OSRM ([ADR-0013](docs/adr/0013-journey-routing-provider.md)) |
-| `app/google-services.json` | Crashlytics and Performance, off until the user opts in ([Observability](docs/OBSERVABILITY.md)) |
-| `-Pskwirl.journey=false` | The Weather-only app |
+## Documentation
 
-## Architecture
+Read in this order; each page stands on its own.
+
+1. [How it was built](docs/HOW_WE_BUILT_IT.md): the five days, the order of the work and what the history shows.
+2. [Decisions](docs/DECISIONS.md): the choices that shaped the app, what they cost, and where it deviates from the SPEC.
+3. [Tech stack](docs/TECH_STACK.md): libraries, services and tools, with versions and reasons.
+4. [Architecture](docs/ARCHITECTURE.md): how weather, Journey and Smart Departure work, with diagrams; modules and rules.
+5. [AI workflow](docs/AI_WORKFLOW.md): how AI coding agents were used as a reviewed team, with numbers and trade-offs.
+
+Everything else, including which files are process records kept for the agents, is listed in the
+[documentation map](docs/README.md).
+
+## Architecture at a glance
 
 Pragmatic clean architecture with unidirectional data flow. The domain is plain Kotlin; data implements its contracts;
 features depend only on the domain and the design system; `:app` wires everything with Hilt.
@@ -70,15 +84,11 @@ flowchart TD
 - **Route intelligence is pure Kotlin** in `:core:domain`: a route geometry index, checkpoints timed along the
   route's drive time, hazard rules ([RiskProfile v1](docs/adr/0012-risk-profile-v1.md)), zone merging and
   departure ranking. It runs and is tested without Android, and replays a departure offline from forecasts already fetched.
-- **One source of truth per screen.** ViewModels expose immutable state collected with `collectAsStateWithLifecycle`;
-  repositories are main-safe and offline first; errors are typed, and cancellation is never swallowed.
+- **Offline first.** The Room cache is the single source of truth; the network only writes to it.
 - **Time is explicit.** Instants and an injected `Clock` everywhere; a place's own `ZoneId` for display
   ([ADR-0008](docs/adr/0008-time-handling.md)), tested across DST changes.
 - **Optional things stay removable.** Firebase is absent from the classpath without a config file
   ([ADR-0006](docs/adr/0006-firebase-build-isolation.md)); Mapbox is one adapter behind a `RouteProvider` contract.
-
-Modules, DI bindings, navigation and build logic: [Architecture](docs/ARCHITECTURE.md). Every decision with an
-alternative worth recording is an [ADR](docs/adr/).
 
 ## Quality
 
@@ -89,14 +99,14 @@ alternative worth recording is an [ADR](docs/adr/).
 - About 900 JVM tests: domain algorithms, repositories against recorded provider responses, ViewModels, and Compose UI
   on Robolectric, including 200 % font layouts.
 - 99 Roborazzi screenshot goldens (light / dark, phone / expanded width, large text), verified on Linux CI.
-- Instrumented critical user journeys (search → forecast, offline relaunch, permission denial, plan a trip and change
-  departure) and Accessibility Test Framework checks on the main screens.
+- 59 instrumented tests: critical user journeys (search → forecast, offline relaunch, permission denial, plan a trip and
+  change departure) and Accessibility Test Framework checks on the main screens.
 - GitHub Actions with SHA-pinned actions runs the gate, the release builds and the screenshot verification on every push
   and pull request.
 - `:benchmark` measures startup and scrolling and generates the Baseline and Startup Profiles packaged in release.
 
-Commands, device matrix and recorded results: [Testing](docs/TESTING.md). Accessibility evidence:
-[Accessibility](docs/ACCESSIBILITY.md). Performance: [Performance](docs/PERFORMANCE.md).
+Commands and the latest recorded results: [Testing](docs/TESTING.md). Build variants and the minified smoke check:
+[Build](docs/BUILD.md). Accessibility: [Accessibility](docs/ACCESSIBILITY.md). Performance: [Performance](docs/PERFORMANCE.md).
 
 ## Privacy and attribution
 
@@ -125,49 +135,8 @@ owner's ([asset licences](docs/ASSET_LICENSES.md)).
 
 ## How it was built
 
-One engineer owned scope, design review and every merge. The implementation was AI-assisted: a lead agent planned
-tasks from the SPEC and dispatched them to Claude, Codex and Gemini writers in isolated Git worktrees, and every
-significant change was reviewed by a model from a different provider before it was integrated. The protocol, its
-failure drills and the routing rules are in [Agent workflow](docs/AGENT_WORKFLOW.md) and
-[ADR-0007](docs/adr/0007-multi-provider-orchestration.md); the task log is [Progress](docs/PROGRESS.md). The code and
-documentation are written so that a developer without any AI tooling can continue the work.
-
-## Build variants
-
-| Variant | R8 and resource shrinking | Signing | Application ID | Use |
-|---|---|---|---|---|
-| `debug` | off | debug key | `com.mobile.skwirl` | development, StrictMode, LeakCanary, instrumented tests |
-| `release` | on, all packages | none (unsigned APK) | `com.mobile.skwirl` | what would ship; sign outside the repository |
-| `review` | as `release` | debug key | `com.mobile.skwirl.review` | try the release code on a device, next to debug |
-| `minifiedSmoke` | as `release` | debug key | `com.mobile.skwirl.smoke` | never shipped; checks the minified data path |
-
-```bash
-./gradlew :app:assembleReview
-adb install -r app/build/outputs/apk/review/app-review.apk
-```
-
-No variant needs a signing secret, and none is stored in the repository. Each minified build writes
-`app/build/outputs/mapping/<variant>/mapping.txt`; keep the one of a distributed build to de-obfuscate its stack traces
-(`retrace mapping.txt trace.txt`, in the SDK's `cmdline-tools`). `configuration.txt` next to it lists every keep rule R8
-received and where it came from. The app's own rules go in `app/src/main/keepRules/`.
-
-All variants forbid cleartext HTTP and trust only system certificates (`res/xml/network_security_config.xml`). From
-Android 17 the platform itself still allows cleartext to loopback addresses, which do not leave the device.
-
-Smoke check of the minified build (device or emulator; run it after changing keep rules, R8 settings or a library that
-uses reflection):
-
-```bash
-./gradlew :app:assembleMinifiedSmoke
-adb install -r app/build/outputs/apk/minifiedSmoke/app-minifiedSmoke.apk
-adb shell am instrument -w com.mobile.skwirl.smoke/com.mobile.skwirl.smoke.MinifiedSmokeInstrumentation
-```
-
-It passes with `smoke=PASS` and `INSTRUMENTATION_CODE: -1`; `am instrument` exits 0 even on failure, so read the output.
-It replays the recorded Open-Meteo responses through Retrofit and kotlinx.serialization, stores the result with Room,
-and reads it back through `WeatherRepository` and the dashboard ViewModel from the real Hilt graph, without network.
-`-e live true` adds one real request for the public Zagreb city centre.
-
-It is a build type with its own instrumentation, not an `androidTest` with `testBuildType`: a separate test APK can only
-call classes that R8 left in place, so it would need extra keep rules and would no longer test what ships. The limit:
-the check's own calls are one more input to R8, so this build is close to `release` but not byte-identical to it.
+One engineer owned the scope, the design review and every merge, over five days in December 2026. The code was written
+with AI coding agents from three providers working as a small team: a lead agent planned tasks from the SPEC and
+dispatched them to writers in isolated Git worktrees, and a model from a different provider reviewed every significant
+change before it was integrated. The code and documentation are written so that a developer without any AI tooling can
+continue the work. The full story is in [How it was built](docs/HOW_WE_BUILT_IT.md) and [AI workflow](docs/AI_WORKFLOW.md).

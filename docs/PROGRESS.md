@@ -25,6 +25,7 @@ detailed per-run notes (writer, reviewer, rounds) live in Git history: `git log 
 | Firebase Performance traces, R8 mapping upload | owner project | Crashlytics delivery verified with the owner's project (Q-005). |
 | Release-candidate performance numbers | emulator only | Benchmarks and Baseline Profile ship; physical-device numbers are not claimed ([PERFORMANCE](PERFORMANCE.md)). |
 | Detekt 2.x | T-013 | Waits for a stable release that supports AGP 9 built-in Kotlin. |
+| `SettingsFlowTest` language test | flaky | Races the locale recreation; the wait was hardened on 2026-12-11 and it passed 7 of 8 runs, one hung under Gradle with no cause found ([TESTING](TESTING.md#recorded-results)). |
 
 ## How the work was organised
 
@@ -167,6 +168,9 @@ provider when needed. The protocol, its validation drills (S-001 – S-008) and 
 
 Newest first. Decisions with alternatives worth recording are ADRs in [`docs/adr/`](adr/).
 
+- **2026-12-11 — Reader docs are separate from process records.** [`docs/README.md`](README.md) lists what a reviewer
+  should read (how it was built, decisions, tech stack, architecture, AI workflow) apart from the files that exist for
+  the agents (this file, PLAN, `tasks/`, `.agents/`). Build variants moved from the README to [BUILD](BUILD.md).
 - **2026-12-11 — Approximate location only.** The app declares `ACCESS_COARSE_LOCATION` only; a weather place is a
   town. SPEC §7 lists fine location for the deferred Trip Guard service, which would add it back with its own rationale.
 - **2026-12-11 — The offline demo is a fallback, never the route.** Live providers are tried first; the demo is used,

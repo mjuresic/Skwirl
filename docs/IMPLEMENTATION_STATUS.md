@@ -21,7 +21,7 @@ As of 2026-12-11. Task-level evidence is in [PROGRESS](PROGRESS.md); this page m
 |---|---|
 | `./gradlew qualityCheck :benchmark:assemble :app:assembleDebugAndroidTest` | exit 0 (900 tests, 5 skipped, 0 failures) |
 | Hosted CI (GitHub Actions, Linux) | gate, release builds and screenshot verification green on the integrated branch |
-| Connected tests, API 37 emulator | see [Testing](TESTING.md#recorded-results) |
+| Connected tests, API 37 emulator | 59 tests; the final run passed all but one flaky language test in `SettingsFlowTest`, fixed and rerun, see [Testing](TESTING.md#recorded-results) |
 | Minified smoke (`MinifiedSmokeInstrumentation`) | `smoke=PASS` |
 | Release manifest | permissions: coarse location, network state, internet; the launcher activity is the only exported component without a permission guard; cleartext forbidden |
 | Secrets scan of the full Git history | no tokens, keys, `google-services.json`, `local.properties` or keystores |
