@@ -22,9 +22,11 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import com.mobile.skwirl.core.designsystem.component.HazardBadge
 import com.mobile.skwirl.core.designsystem.icon.SkwirlIcons
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
+import com.mobile.skwirl.core.designsystem.theme.isLargeFont
 import com.mobile.skwirl.core.domain.journey.DepartureRecommendation
 import com.mobile.skwirl.core.domain.journey.JourneyPlan
 import com.mobile.skwirl.core.domain.journey.RankedDeparture
@@ -200,6 +202,27 @@ private fun SmartDepartureOptions(
     }
 }
 
+/** "Leave 15:21 · arrive 17:24" and its risk badge: beside it, or underneath at large text sizes so no word breaks. */
+@Composable
+private fun OptionTimes(
+    times: String,
+    style: TextStyle,
+    option: RankedDeparture,
+) {
+    val badge = @Composable {
+        HazardBadge(option.highestSeverity.level(), dataMissing = option.knownCheckpoints < option.totalCheckpoints)
+    }
+    if (isLargeFont()) {
+        Text(times, style = style)
+        badge()
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SkwirlTheme.spacing.space3)) {
+            Text(times, style = style, modifier = Modifier.weight(1f))
+            badge()
+        }
+    }
+}
+
 @Composable
 private fun SmartDepartureOption(
     option: RankedDeparture,
@@ -221,14 +244,11 @@ private fun SmartDepartureOption(
         if (day != null) {
             Text(day, style = SkwirlTheme.typography.labelLarge, color = SkwirlTheme.colorScheme.primary)
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.space3)) {
-            Text(
-                text = stringResource(R.string.journey_leave_arrive, departure, format.clock(option.arrival.atZone(zone))),
-                style = if (prominent) SkwirlTheme.typography.titleLarge else SkwirlTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
-            )
-            HazardBadge(option.highestSeverity.level(), dataMissing = option.knownCheckpoints < option.totalCheckpoints)
-        }
+        OptionTimes(
+            times = stringResource(R.string.journey_leave_arrive, departure, format.clock(option.arrival.atZone(zone))),
+            style = if (prominent) SkwirlTheme.typography.titleLarge else SkwirlTheme.typography.titleMedium,
+            option = option,
+        )
         if (option.reasons.isNotEmpty()) {
             Text(
                 stringResource(
@@ -254,9 +274,19 @@ private fun SmartDepartureOption(
         val onClick = { actions.select(option.slot, true) }
         val enabled = ready.canAdjustDeparture && !applied
         if (prominent) {
-            FilledTonalButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().journeyButton()) { Text(label) }
+            FilledTonalButton(
+                onClick = onClick,
+                enabled = enabled,
+                shape = JourneyButtonShape,
+                modifier = Modifier.fillMaxWidth().journeyButton(),
+            ) { Text(label) }
         } else {
-            OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.journeyButton()) { Text(label) }
+            OutlinedButton(
+                onClick = onClick,
+                enabled = enabled,
+                shape = JourneyButtonShape,
+                modifier = Modifier.journeyButton(),
+            ) { Text(label) }
         }
     }
 }

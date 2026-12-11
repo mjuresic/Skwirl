@@ -171,6 +171,7 @@ private fun PickerPlaceMatches(
                 label
             }
         OutlinedButton(
+            shape = JourneyButtonShape,
             onClick = { onSelect(place) },
             modifier = Modifier.fillMaxWidth().journeyButton(),
         ) {

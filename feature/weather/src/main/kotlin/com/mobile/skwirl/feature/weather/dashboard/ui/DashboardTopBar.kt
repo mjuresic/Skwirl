@@ -50,6 +50,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.sp
+import com.mobile.skwirl.core.designsystem.component.WholeWordsAutoSize
 import com.mobile.skwirl.core.designsystem.component.skwirlFocusRing
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.feature.weather.R
@@ -120,6 +122,7 @@ internal fun DashboardTopBar(
                     text = placeName ?: stringResource(R.string.weather_home_title),
                     style = SkwirlTheme.typography.headlineSmall,
                     color = ink,
+                    autoSize = titleSize(),
                     modifier = Modifier.weight(1f).padding(start = DashboardDimens.SelectorPadding).semantics { heading() },
                 )
             }
@@ -217,6 +220,15 @@ private fun MoreMenu(
     }
 }
 
+/** The title shares its row with up to three actions: at large text sizes it shrinks rather than split a word. */
+@Composable
+private fun titleSize(): WholeWordsAutoSize {
+    val max = SkwirlTheme.typography.headlineSmall.fontSize
+    return remember(max) { WholeWordsAutoSize(max = max, min = TITLE_MIN_SIZE) }
+}
+
+private val TITLE_MIN_SIZE = 16.sp
+
 @Composable
 private fun PlaceSelector(
     name: String,
@@ -248,6 +260,7 @@ private fun PlaceSelector(
             text = name,
             style = SkwirlTheme.typography.headlineSmall,
             color = ink,
+            autoSize = titleSize(),
             modifier = Modifier.weight(1f, fill = false),
         )
         Spacer(Modifier.width(SkwirlTheme.spacing.space1))

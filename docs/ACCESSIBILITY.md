@@ -128,6 +128,23 @@ Source baseline `0c3b19a96c219e449ab044533f6f9a51fcc41d23`. Main at review time 
 
 Round 1 changed no goldens. Golden verification for the repair is pending.
 
+### Q-003 · 2026-12-11 · 200 % text pass
+
+Device: API 37 emulator (`sdk_gphone16k_arm64`), system text size at its largest step (200 %, the `font_scale 2.0` row of
+§4), light theme, English. Driven with screenshots and the accessibility tree; no screen reader was used. Covered:
+Welcome, Dashboard, Search, Settings, Data sources, Journey form, Saved trips sheet and the full Krk → Zagreb route result.
+
+| ID | Screen / Component | Issue | Guideline | Fix and evidence | Severity | Status |
+|---|---|---|---|---|---|---|
+| Q-003-1 | Dashboard title | A long place name beside three actions broke mid-word ("Zada" / "r"). | WCAG 1.4.4 Resize Text | `WholeWordsAutoSize` keeps the title's size and wraps between words; only a word wider than the line steps the size down (to 16 sp at most). `WholeWordsAutoSizeTest`. | Moderate | Fixed, seen on device. |
+| Q-003-2 | Journey outlined and tonal buttons | Fully rounded pills ran two- and three-line labels into the 50 % curve. | WCAG 1.4.4 Resize Text | `JourneyButtonShape`: the corner radius is half of the 48 dp touch target, so one line still looks like a pill. | Minor | Fixed, seen on device. |
+| Q-003-3 | Route summary tiles | Distance and Driving side by side broke "Distanc" / "e" and "184" / ".5 km". | WCAG 1.4.10 Reflow | At large font the tiles stack, as Weather's details do. `JourneyLargeTextTest`. | Moderate | Fixed, seen on device. |
+| Q-003-4 | Smart Departure option | The "Leave · arrive" line beside the risk badge broke "arri" / "ve". | WCAG 1.4.10 Reflow | At large font the badge sits under the times. | Moderate | Fixed, seen on device. |
+| Q-003-5 | Along the way chips | Fixed 92 dp chips cut names to "S…" and split "3:21 AM" over four lines. | WCAG 1.4.4 Resize Text | Chip width scales with the font scale (184 dp at 200 %); the strip already scrolls sideways. `JourneyLargeTextTest`. | Moderate | Fixed, seen on device. |
+| Q-003-6 | Data sources | "Open-Meteo.com" is one token wider than the line at 200 %, so it wraps inside the domain. | WCAG 1.4.10 Reflow | Nothing is clipped and the page scrolls; a domain cannot wrap between words. | Minor | Accepted. |
+
+Not covered by this pass: dark theme and largest display size at 200 % text, API 33, and every screen-reader item in §6.
+
 ## 6. Untested Assistive Technology
 
 The designated API 37 emulator's device session was unavailable to agents. TalkBack, Switch Access and Voice Access were installed on the emulator image but not exercised. An owner or human pass is required before submission.
@@ -138,7 +155,7 @@ The designated API 37 emulator's device session was unavailable to agents. TalkB
 - Voice Access.
 - Accessibility Scanner on-device.
 - Physical keyboard / D-pad on device, including close button, Back and scrim dismissal from both Saved places openers.
-- API 33 device matrix. Verify light/dark, high contrast, 200% font and largest display size on the required configurations. Android Studio UI Check is also pending.
+- API 33 device matrix: light/dark, high contrast and largest display size. 200 % text was checked in light theme on API 37 (Q-003). Android Studio UI Check is also pending.
 - Refreshable Braille displays, physical color-vision checks, and screen-reader interaction with Trip Guard TTS.
 
 For the P0 human pass, start at Welcome, search for a fixture city, inspect dashboard headings and switch hourly views. Open and dismiss Saved places from both controls, try reorder and remove, then open Settings and inspect the diagnostics switch and data source labels. Repeat with the required font and display configurations and record the device, API level and observed result.

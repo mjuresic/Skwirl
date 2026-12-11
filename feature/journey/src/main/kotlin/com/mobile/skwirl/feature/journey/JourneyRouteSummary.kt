@@ -28,6 +28,7 @@ import com.mobile.skwirl.core.designsystem.component.HazardBadge
 import com.mobile.skwirl.core.designsystem.component.StatTile
 import com.mobile.skwirl.core.designsystem.icon.SkwirlIcons
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
+import com.mobile.skwirl.core.designsystem.theme.isLargeFont
 import com.mobile.skwirl.core.domain.hazard.Severity
 import com.mobile.skwirl.core.domain.journey.JourneyEvaluation
 import com.mobile.skwirl.core.domain.journey.Route
@@ -98,7 +99,10 @@ internal fun RouteSummary(
     }
 }
 
-/** Distance and driving time as Weather-style tiles: "182.6 km", "2h 30m"; TalkBack hears the full words. */
+/**
+ * Distance and driving time as Weather-style tiles: "182.6 km", "2h 30m"; TalkBack hears the full words. Side by side,
+ * or one above the other at large font, as Weather's details, so a label or a number never breaks mid-word.
+ */
 @Composable
 private fun RouteStats(
     route: Route,
@@ -107,25 +111,39 @@ private fun RouteStats(
 ) {
     // Rounded like the hero's "on the road" so both read the same minutes.
     val drive = Duration.ofSeconds(route.totalDriveSeconds.roundToLong()).roundedToMinutes()
-    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(SkwirlTheme.spacing.space3)) {
-        val distanceLabel = stringResource(R.string.journey_stat_distance)
+    val distanceLabel = stringResource(R.string.journey_stat_distance)
+    val driveLabel = stringResource(if (route.degradedEta) R.string.journey_stat_drive_estimate else R.string.journey_stat_drive)
+    val stopsText = if (stops.isZero) null else stringResource(R.string.journey_stat_stops, format.duration(stops))
+    val distance = @Composable { tileModifier: Modifier ->
         StatTile(
             label = distanceLabel,
             value = format.kilometers(route.totalMeters),
             unit = stringResource(R.string.journey_unit_km),
             contentDescription = "$distanceLabel, ${format.distance(route.totalMeters)}",
-            modifier = Modifier.weight(1f).fillMaxHeight(),
+            modifier = tileModifier,
         )
-        val driveLabel = stringResource(if (route.degradedEta) R.string.journey_stat_drive_estimate else R.string.journey_stat_drive)
-        val stopsText = if (stops.isZero) null else stringResource(R.string.journey_stat_stops, format.duration(stops))
+    }
+    val driving = @Composable { tileModifier: Modifier ->
         StatTile(
             label = driveLabel,
             value = format.durationShort(drive),
             contentDescription = listOfNotNull(driveLabel, format.duration(drive), stopsText).joinToString(", "),
-            modifier = Modifier.weight(1f).fillMaxHeight(),
+            modifier = tileModifier,
             supportingText = stopsText,
             iconRes = SkwirlIcons.Clock,
         )
+    }
+    val gap = Arrangement.spacedBy(SkwirlTheme.spacing.space3)
+    if (isLargeFont()) {
+        Column(verticalArrangement = gap) {
+            distance(Modifier.fillMaxWidth())
+            driving(Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = gap) {
+            distance(Modifier.weight(1f).fillMaxHeight())
+            driving(Modifier.weight(1f).fillMaxHeight())
+        }
     }
 }
 

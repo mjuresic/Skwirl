@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -107,6 +108,7 @@ private fun PlaceField(
     val label = stringResource(slot.labelRes(), stopNumber)
     Column {
         OutlinedButton(
+            shape = JourneyButtonShape,
             onClick = { onChoose(slot) },
             modifier = with(validation) { Modifier.fillMaxWidth().focusFor(target).journeyButton() },
         ) {
@@ -191,6 +193,12 @@ internal fun FieldError(message: String) {
         style = SkwirlTheme.typography.bodyMedium,
     )
 }
+
+/**
+ * Journey's outlined and tonal buttons hold place names and times: one line looks fully rounded, as Material's default,
+ * but at large text sizes their two or three lines keep clear of the corners instead of running into a 50 % curve.
+ */
+internal val JourneyButtonShape = RoundedCornerShape(JourneyTouchTarget / 2)
 
 @Composable
 internal fun Modifier.journeyButton(): Modifier = heightIn(min = JourneyTouchTarget).skwirlFocusRing(SkwirlTheme.colorScheme.primary)

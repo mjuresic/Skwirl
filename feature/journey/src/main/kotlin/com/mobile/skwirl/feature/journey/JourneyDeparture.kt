@@ -41,6 +41,7 @@ internal fun DepartureField(
         Text(stringResource(R.string.journey_departure, departureLabel(departure, zone)), style = SkwirlTheme.typography.titleMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(SkwirlTheme.spacing.space2)) {
             OutlinedButton(
+                shape = JourneyButtonShape,
                 onClick = {
                     selection = zone?.let { (departure ?: actions.now()).atZone(it) }
                     invalidTime = false

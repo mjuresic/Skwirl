@@ -168,6 +168,7 @@ private fun DepartureButtons(
     val colors = ButtonDefaults.outlinedButtonColors(disabledContentColor = SkwirlTheme.colorScheme.onSurfaceVariant)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(SkwirlTheme.spacing.space2)) {
         OutlinedButton(
+            shape = JourneyButtonShape,
             onClick = { actions.select(slot - 1, true) },
             modifier = Modifier.journeyButton(),
             enabled = enabled && slot > departureSlotIndices.first,
@@ -176,6 +177,7 @@ private fun DepartureButtons(
             Text(stringResource(R.string.journey_departure_earlier))
         }
         OutlinedButton(
+            shape = JourneyButtonShape,
             onClick = { actions.select(slot + 1, true) },
             modifier = Modifier.journeyButton(),
             enabled = enabled && slot < departureSlotIndices.last,

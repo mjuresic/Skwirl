@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -50,6 +51,7 @@ internal const val ALONG_THE_WAY_KEY = "along-the-way"
 internal const val CHECKPOINT_DETAIL_KEY = "checkpoint-detail"
 internal const val ALONG_THE_WAY_TAG = "along-the-way-strip"
 
+/** At 100 % text; the chip widens with the text size so a time such as "3:21 AM" stays on one line. */
 private val ChipWidth = 92.dp
 private val ChipIcon = 32.dp
 
@@ -127,7 +129,7 @@ private fun CheckpointChip(
         border = if (selected) BorderStroke(2.dp, colors.primary) else null,
         modifier =
             Modifier
-                .width(ChipWidth)
+                .width(ChipWidth * LocalDensity.current.fontScale.coerceAtLeast(1f))
                 .selectable(selected = selected, role = Role.RadioButton, onClick = select)
                 .journeyButton()
                 .semantics { contentDescription = description },
