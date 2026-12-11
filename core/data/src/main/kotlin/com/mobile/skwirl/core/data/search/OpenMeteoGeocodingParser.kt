@@ -15,10 +15,30 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import java.time.DateTimeException
 import java.time.ZoneId
 
-/** Usable places in provider order, plus what had to be left out. */
+/** Ranked places, plus what the parser had to leave out. */
 internal data class PlaceSearchResults(
     val places: List<Place>,
     val warnings: List<PlaceMappingWarning> = emptyList(),
+)
+
+/** Usable entries in provider order, plus what had to be left out. */
+internal data class GeocodingResults(
+    val candidates: List<GeocodedPlace>,
+    val warnings: List<PlaceMappingWarning> = emptyList(),
+)
+
+/**
+ * One usable provider entry: the [place] as shown (its region is `admin1`) and what [rankPlaces] needs besides.
+ *
+ * @property countryCode ISO 3166-1 alpha-2, such as `HR`.
+ * @property featureCode GeoNames feature code, such as `PPL` or `MT`.
+ */
+internal data class GeocodedPlace(
+    val place: Place,
+    val admin2: String? = null,
+    val countryCode: String? = null,
+    val featureCode: String? = null,
+    val population: Long? = null,
 )
 
 internal enum class PlaceMappingIssue {
@@ -36,16 +56,17 @@ internal data class PlaceMappingWarning(
 )
 
 /**
- * Parses a `/v1/search` body (ADR-0009, Geocoding). A body without `results` means no match. An entry that cannot
- * become a [Place] is skipped with a warning; if that leaves nothing out of a non-empty list, the response is unusable,
- * so that a changed schema does not look like "no such place".
+ * Parses a `/v1/search` body (ADR-0009, Geocoding) into candidates in provider order; [rankPlaces] orders and labels
+ * them. A body without `results` means no match. An entry that cannot become a [Place] is skipped with a warning; if
+ * that leaves nothing out of a non-empty list, the response is unusable, so that a changed schema does not look like
+ * "no such place".
  *
  * Error details are fixed strings on purpose: serializer messages quote the payload, which echoes the search.
  */
 internal class OpenMeteoGeocodingParser {
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun parse(body: String): DomainResult<PlaceSearchResults, WeatherError.Parse> {
+    fun parse(body: String): DomainResult<GeocodingResults, WeatherError.Parse> {
         val entries = entries(body) ?: return failure("malformed search response")
         val warnings = mutableListOf<PlaceMappingWarning>()
         val candidates =
@@ -64,7 +85,7 @@ internal class OpenMeteoGeocodingParser {
         return if (candidates.isEmpty() && entries.isNotEmpty()) {
             failure("no usable search results")
         } else {
-            DomainResult.Success(PlaceSearchResults(disambiguated(candidates), warnings))
+            DomainResult.Success(GeocodingResults(candidates, warnings))
         }
     }
 
@@ -87,7 +108,7 @@ internal class OpenMeteoGeocodingParser {
         }
     }
 
-    private fun map(entry: JsonElement): DomainResult<Candidate, PlaceMappingIssue> {
+    private fun map(entry: JsonElement): DomainResult<GeocodedPlace, PlaceMappingIssue> {
         val dto =
             try {
                 json.decodeFromJsonElement<GeocodingResultDto>(entry)
@@ -119,7 +140,15 @@ internal class OpenMeteoGeocodingParser {
                         region = dto.admin1.orNullIfBlank(),
                         country = dto.country.orNullIfBlank() ?: dto.countryCode.orNullIfBlank(),
                     )
-                DomainResult.Success(Candidate(place, dto.admin2.orNullIfBlank()))
+                DomainResult.Success(
+                    GeocodedPlace(
+                        place = place,
+                        admin2 = dto.admin2.orNullIfBlank(),
+                        countryCode = dto.countryCode.orNullIfBlank(),
+                        featureCode = dto.featureCode.orNullIfBlank(),
+                        population = dto.population,
+                    ),
+                )
             }
         }
     }
@@ -141,28 +170,7 @@ internal class OpenMeteoGeocodingParser {
             null
         }
 
-    /** Places that would read the same (name, region, country) get the second administrative level in their region. */
-    private fun disambiguated(candidates: List<Candidate>): List<Place> {
-        val labels = candidates.groupingBy { it.label }.eachCount()
-        return candidates.map { candidate ->
-            val admin2 = candidate.admin2
-            if (admin2 == null || labels.getValue(candidate.label) == 1) {
-                candidate.place
-            } else {
-                val region = listOfNotNull(admin2, candidate.place.region).distinct().joinToString(", ")
-                candidate.place.copy(region = region)
-            }
-        }
-    }
-
     private fun String?.orNullIfBlank(): String? = this?.trim()?.takeIf { it.isNotEmpty() }
 
     private fun failure(detail: String) = DomainResult.Failure(WeatherError.Parse(detail))
-
-    private class Candidate(
-        val place: Place,
-        val admin2: String?,
-    ) {
-        val label = Triple(place.name, place.region, place.country)
-    }
 }

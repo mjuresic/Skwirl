@@ -22,3 +22,7 @@ Data: [Weather data by Open-Meteo.com](https://open-meteo.com/), CC BY 4.0.
 `geocoding_split.json`: captured once on 2026-12-08 00:11 UTC with `curl` from
 `https://geocoding-api.open-meteo.com/v1/search?name=Split&count=10&language=en&format=json`, no API key.
 Location data: [GeoNames](https://www.geonames.org/), CC BY 4.0, via [Open-Meteo.com](https://open-meteo.com/).
+
+`geocoding_biograd.json`, `geocoding_vrh.json`, `geocoding_zagreb.json`: captured once on 2026-12-11 01:08 UTC with `curl`
+from `https://geocoding-api.open-meteo.com/v1/search?name=<Biograd|Vrh|Zagreb>&count=100&language=en&format=json`, no
+API key; they back the search ranking tests (R-002). Same attribution as above.

@@ -1,5 +1,6 @@
 package com.mobile.skwirl.core.testing.place
 
+import com.mobile.skwirl.core.domain.place.Coordinates
 import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.place.PlaceSearchRepository
 import com.mobile.skwirl.core.domain.result.DomainResult
@@ -12,6 +13,7 @@ data class PlaceSearchRequest(
     val query: String,
     val limit: Int,
     val language: String?,
+    val near: Coordinates? = null,
 )
 
 /**
@@ -31,8 +33,9 @@ class FakePlaceSearchRepository(
         query: String,
         limit: Int,
         language: String?,
+        near: Coordinates?,
     ): DomainResult<List<Place>, WeatherError> {
-        val request = PlaceSearchRequest(query = query, limit = limit, language = language)
+        val request = PlaceSearchRequest(query = query, limit = limit, language = language, near = near)
         recordedRequests += request
         return handler(request)
     }

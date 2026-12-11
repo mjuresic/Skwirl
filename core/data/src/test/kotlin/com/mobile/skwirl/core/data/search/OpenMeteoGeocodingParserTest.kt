@@ -14,6 +14,8 @@ class OpenMeteoGeocodingParserTest {
 
     private fun parse(body: String) = requireNotNull(parser.parse(body).getOrNull()) { "expected success" }
 
+    private val GeocodingResults.places get() = candidates.map { it.place }
+
     private fun results(vararg entries: String) = """{"results":[${entries.joinToString(",")}]}"""
 
     private fun entry(
@@ -36,42 +38,37 @@ class OpenMeteoGeocodingParserTest {
     fun `recorded Split response maps every result in provider order`() {
         val parsed = parse(fixture("geocoding_split.json"))
 
-        assertEquals(10, parsed.places.size)
+        assertEquals(10, parsed.candidates.size)
         assertEquals(emptyList<PlaceMappingWarning>(), parsed.warnings)
         assertEquals(
-            Place(
-                name = "Split",
-                timeZone = ZoneId.of("Europe/Zagreb"),
-                coordinates = Coordinates.of(43.50891, 16.43915),
-                region = "Split-Dalmatia County",
-                country = "Croatia",
+            GeocodedPlace(
+                place =
+                    Place(
+                        name = "Split",
+                        timeZone = ZoneId.of("Europe/Zagreb"),
+                        coordinates = Coordinates.of(43.50891, 16.43915),
+                        region = "Split-Dalmatia County",
+                        country = "Croatia",
+                    ),
+                admin2 = "Town of Split",
+                countryCode = "HR",
+                featureCode = "PPLA",
+                population = 149_830,
             ),
-            parsed.places.first(),
+            parsed.candidates.first(),
         )
-        // Two "Split Mountain" entries, told apart by their state alone.
         assertEquals(
-            listOf("California", "Montana"),
-            parsed.places.filter { it.name == "Split Mountain" }.map { it.region },
+            listOf("PPLA", "MT", "PPL", "PPL", "MT", "PPL", "MT", "MT", "MT", "PK"),
+            parsed.candidates.map { it.featureCode },
         )
     }
 
     @Test
-    fun `same-name places are told apart by region and country, adding admin2 only when needed`() {
-        val parsed =
-            parse(
-                results(
-                    entry(admin2 = "Sangamon"),
-                    entry(admin1 = "Missouri", admin2 = "Greene"),
-                    entry(admin1 = "Wisconsin", admin2 = "Dane"),
-                    entry(admin1 = "Wisconsin", admin2 = "Marquette"),
-                    entry(admin1 = null, country = "New Zealand"),
-                ),
-            )
+    fun `region is the first administrative level and the second is kept for ranking`() {
+        val parsed = parse(results(entry(admin2 = "Sangamon"), entry(admin1 = null, country = "New Zealand")))
 
-        assertEquals(
-            listOf("Illinois", "Missouri", "Dane, Wisconsin", "Marquette, Wisconsin", null),
-            parsed.places.map { it.region },
-        )
+        assertEquals(listOf("Illinois", null), parsed.places.map { it.region })
+        assertEquals(listOf("Sangamon", null), parsed.candidates.map { it.admin2 })
         assertEquals("New Zealand", parsed.places.last().country)
     }
 
@@ -88,8 +85,8 @@ class OpenMeteoGeocodingParserTest {
 
     @Test
     fun `a body without results is an empty success`() {
-        assertEquals(PlaceSearchResults(emptyList()), parse("""{"generationtime_ms":0.05}"""))
-        assertEquals(PlaceSearchResults(emptyList()), parse("""{"results":[]}"""))
+        assertEquals(GeocodingResults(emptyList()), parse("""{"generationtime_ms":0.05}"""))
+        assertEquals(GeocodingResults(emptyList()), parse("""{"results":[]}"""))
     }
 
     @Test

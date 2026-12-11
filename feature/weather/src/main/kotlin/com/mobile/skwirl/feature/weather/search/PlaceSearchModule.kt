@@ -29,6 +29,7 @@ internal object PlaceSearchModule {
             override fun dismissProblem() = library.dismissProblem()
 
             override val savedPlaces = library.saved
+            override val selectedPlace = library.selected
             override val recentPlaces = library.recent
 
             override suspend fun record(place: Place) = library.choose(place)

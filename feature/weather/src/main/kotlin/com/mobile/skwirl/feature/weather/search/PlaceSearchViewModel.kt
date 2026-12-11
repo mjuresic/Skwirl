@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mobile.skwirl.core.domain.network.NetworkMonitor
+import com.mobile.skwirl.core.domain.place.Coordinates
 import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.place.PlaceSearchRepository
 import com.mobile.skwirl.core.domain.place.PlaceWriteFailure
@@ -39,6 +40,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -143,6 +145,11 @@ class PlaceSearchViewModel
         private val generationCounter = AtomicLong(0L)
         private val rawQuery = MutableStateFlow(initialQuery)
         private val online = MutableStateFlow(true)
+
+        /** Results are ranked near the shown place, else the last one chosen. Never asks for a location. */
+        private val shownPlace = MutableStateFlow<Coordinates?>(null)
+        private val lastChosenPlace = MutableStateFlow<Coordinates?>(null)
+
         private val requests =
             MutableStateFlow(
                 SearchRequest(
@@ -303,9 +310,13 @@ class PlaceSearchViewModel
                         }
                     }
                 }
+                launch { recentSearches.selectedPlace.collect { shownPlace.value = it?.coordinates } }
                 val searchContext =
                     combine(
-                        recentSearches.recentPlaces.map { it.toSearchItems() },
+                        // One subscription to recent places, which also gives the reference point.
+                        recentSearches.recentPlaces
+                            .onEach { lastChosenPlace.value = it.firstOrNull()?.coordinates }
+                            .map { it.toSearchItems() },
                         recentSearches.savedPlaces.map { it.toSearchItems() },
                         online,
                     ) { recentItems, savedItems, isOnline ->
@@ -386,7 +397,13 @@ class PlaceSearchViewModel
                     SearchPhase.Offline(request.generation, request.normalizedQuery, offlineError)
                 } else {
                     val language = languageProvider.language()?.trim()?.takeIf { it.isNotEmpty() }
-                    val result = repository.search(request.normalizedQuery, PlaceSearchRepository.DEFAULT_LIMIT, language)
+                    val result =
+                        repository.search(
+                            query = request.normalizedQuery,
+                            near = shownPlace.value ?: lastChosenPlace.value,
+                            limit = PlaceSearchRepository.DEFAULT_LIMIT,
+                            language = language,
+                        )
                     currentCoroutineContext().ensureActive()
                     if (requests.value.generation != request.generation) {
                         trace.onCancelled()

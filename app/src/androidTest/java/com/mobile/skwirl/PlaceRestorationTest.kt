@@ -108,6 +108,7 @@ class PlaceRestorationTest {
                 query: String,
                 limit: Int,
                 language: String?,
+                near: Coordinates?,
             ) = DomainResult.Success(listOf(town, island))
         }
 

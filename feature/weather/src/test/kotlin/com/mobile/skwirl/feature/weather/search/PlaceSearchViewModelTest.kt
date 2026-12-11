@@ -2,6 +2,7 @@ package com.mobile.skwirl.feature.weather.search
 
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
+import com.mobile.skwirl.core.domain.place.Coordinates
 import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.place.PlaceSearchRepository
 import com.mobile.skwirl.core.domain.result.DomainResult
@@ -75,10 +76,39 @@ class PlaceSearchViewModelTest {
             advanceTimeBy(PlaceSearchViewModel.DEBOUNCE_MILLIS)
             runCurrent()
 
-            assertEquals(listOf(PlaceSearchRequest("Ub", PlaceSearchRepository.DEFAULT_LIMIT, "en")), harness.repository.requests)
+            // Ranked near the last chosen place, as nothing is shown yet.
+            assertEquals(
+                listOf(PlaceSearchRequest("Ub", PlaceSearchRepository.DEFAULT_LIMIT, "en", near = Rijeka.coordinates)),
+                harness.repository.requests,
+            )
             val results = viewModel.uiState.value.content as PlaceSearchContent.Results
             assertEquals("Ub", results.query)
             assertEquals(listOf(Ub), results.items.map { it.place })
+        }
+
+    @Test
+    fun `results are ranked near the shown place, else the last chosen one, else nowhere`() =
+        runTest(main.dispatcher) {
+            val harness = PlaceSearchHarness(main.dispatcher) { DomainResult.Success(listOf(Zagreb)) }
+            val viewModel = harness.viewModel()
+            observe(viewModel)
+
+            fun searchAndTakeReference(query: String): Coordinates? {
+                viewModel.onQueryChanged(query)
+                advanceTimeBy(PlaceSearchViewModel.DEBOUNCE_MILLIS)
+                runCurrent()
+                return harness.repository.requests
+                    .last()
+                    .near
+            }
+
+            assertEquals(null, searchAndTakeReference("Vrh"))
+            harness.recentSearches.record(Split)
+            runCurrent()
+            assertEquals(Split.coordinates, searchAndTakeReference("Biograd"))
+            harness.recentSearches.selected.value = KrkTown
+            runCurrent()
+            assertEquals(KrkTown.coordinates, searchAndTakeReference("Vrh"))
         }
 
     @Test

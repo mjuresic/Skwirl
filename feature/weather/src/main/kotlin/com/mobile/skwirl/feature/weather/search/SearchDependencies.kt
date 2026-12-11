@@ -26,6 +26,9 @@ interface RecentSearches {
 
     val savedPlaces: Flow<List<Place>> get() = flowOf(emptyList())
 
+    /** The place the app shows now (possibly the device's own location), which search results are ranked near. */
+    val selectedPlace: Flow<Place?> get() = flowOf(null)
+
     /** Recent places ordered most-recent first. */
     val recentPlaces: Flow<List<Place>>
 

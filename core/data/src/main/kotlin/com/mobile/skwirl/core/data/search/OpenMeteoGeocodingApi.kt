@@ -29,4 +29,7 @@ internal data class GeocodingResultDto(
     val country: String? = null,
     val admin1: String? = null,
     val admin2: String? = null,
+    /** GeoNames feature code, such as `PPL` (populated place) or `MT` (mountain). */
+    @SerialName("feature_code") val featureCode: String? = null,
+    val population: Long? = null,
 )

@@ -6,6 +6,7 @@ import com.mobile.skwirl.core.domain.journey.RouteRepository
 import com.mobile.skwirl.core.domain.journey.SavedJourney
 import com.mobile.skwirl.core.domain.journey.SavedJourneyLibrary
 import com.mobile.skwirl.core.domain.journey.SavedJourneyStop
+import com.mobile.skwirl.core.domain.place.Coordinates
 import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.place.PlaceSearchRepository
 import com.mobile.skwirl.core.domain.place.PlaceWriteFailure
@@ -171,5 +172,6 @@ internal object NoPlaceSearch : PlaceSearchRepository {
         query: String,
         limit: Int,
         language: String?,
+        near: Coordinates?,
     ): DomainResult.Success<List<Place>> = DomainResult.Success(emptyList())
 }

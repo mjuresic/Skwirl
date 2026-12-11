@@ -2,6 +2,7 @@ package com.mobile.skwirl.core.data.search
 
 import com.mobile.skwirl.core.data.weather.openmeteo.OpenMeteoHttpClient
 import com.mobile.skwirl.core.data.weather.openmeteo.fixture
+import com.mobile.skwirl.core.domain.place.Coordinates
 import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.result.DomainResult
 import com.mobile.skwirl.core.domain.weather.NetworkFailureKind
@@ -60,6 +61,7 @@ class OpenMeteoPlaceSearchRepositoryTest {
             clock = clock,
             ioDispatcher = Dispatchers.IO,
             pause = { pauses += it },
+            preferredCountry = { null },
         )
 
     private fun search(
@@ -101,7 +103,7 @@ class OpenMeteoPlaceSearchRepositoryTest {
 
         runBlocking { repository.search("Split") }
 
-        assertEquals("https://geocoding-api.open-meteo.com/v1/search?name=Split&count=10&format=json", "$requested")
+        assertEquals("https://geocoding-api.open-meteo.com/v1/search?name=Split&count=100&format=json", "$requested")
     }
 
     @Test
@@ -120,13 +122,13 @@ class OpenMeteoPlaceSearchRepositoryTest {
     }
 
     @Test
-    fun `success returns the mapped places`() {
+    fun `success returns the ranked settlements`() {
         enqueue(body = fixture("geocoding_split.json"))
 
         val places = requireNotNull(search().getOrNull())
 
-        assertEquals(10, places.size)
-        assertEquals("Split", places.first().name)
+        // Six of the ten recorded entries are mountains and a peak.
+        assertEquals(listOf("Split", "Splitska", "Splitoi", "Splitlog"), places.map { it.name })
         assertEquals("/v1/search", takeUrl().encodedPath)
     }
 
@@ -153,7 +155,7 @@ class OpenMeteoPlaceSearchRepositoryTest {
         for ((query, expected) in encoded) {
             enqueue()
             search(query)
-            assertEquals(query, "name=$expected&count=10&format=json", takeUrl().encodedQuery)
+            assertEquals(query, "name=$expected&count=100&format=json", takeUrl().encodedQuery)
         }
     }
 
@@ -170,20 +172,41 @@ class OpenMeteoPlaceSearchRepositoryTest {
     }
 
     @Test
-    fun `count is bounded and language is passed through only when given`() {
-        repeat(3) { enqueue() }
+    fun `asks for the full candidate pool, returns at most limit places and passes language only when given`() {
+        val body =
+            (1..12).joinToString(",", """{"results":[""", "]}") {
+                """{"name":"Selo $it","latitude":45.$it,"longitude":15.0,"timezone":"Europe/Zagreb","feature_code":"PPL"}"""
+            }
+        repeat(3) { enqueue(body = body) }
 
-        search(limit = 500, language = "hr")
-        search(limit = 0, language = " ")
-        search(limit = 25)
+        val first = search(query = "Selo", limit = 500, language = "hr")
+        val second = search(query = "Selo", limit = 0, language = " ")
+        val third = search(query = "Selo", limit = 5)
 
-        val first = takeUrl()
-        assertEquals("100", first.queryParameter("count"))
-        assertEquals("hr", first.queryParameter("language"))
-        val second = takeUrl()
-        assertEquals("1", second.queryParameter("count"))
-        assertFalse("language" in second.queryParameterNames)
-        assertEquals("25", takeUrl().queryParameter("count"))
+        assertEquals(listOf(12, 1, 5), listOf(first, second, third).map { requireNotNull(it.getOrNull()).size })
+        val url = takeUrl()
+        assertEquals("100", url.queryParameter("count"))
+        assertEquals("hr", url.queryParameter("language"))
+        assertFalse("language" in takeUrl().queryParameterNames)
+        assertEquals("100", takeUrl().queryParameter("count"))
+    }
+
+    @Test
+    fun `ranks near the reference point and the device region, which never reach the provider`() {
+        val body =
+            """{"results":[
+            {"name":"Vrh","latitude":43.40778,"longitude":19.935,"country_code":"RS","feature_code":"MT","timezone":"Europe/Belgrade"},
+            {"name":"Vrh","latitude":46.24168,"longitude":15.4979,"country_code":"SI","feature_code":"PPL","population":153,"timezone":"Europe/Ljubljana"},
+            {"name":"Vrh","latitude":45.05012,"longitude":14.52976,"country_code":"HR","feature_code":"PPL","population":939,"timezone":"Europe/Zagreb"}]}"""
+        enqueue(body = body)
+        val repository =
+            OpenMeteoPlaceSearchRepository.create(server.url("/"), httpClient, clock, Dispatchers.IO, preferredCountry = { "HR" })
+
+        val places = runBlocking { repository.search("Vrh", near = Coordinates.of(45.027, 14.575)) }
+
+        // The Krk village, then the Slovenian one; the Serbian mountain is dropped.
+        assertEquals(listOf("Europe/Zagreb", "Europe/Ljubljana"), requireNotNull(places.getOrNull()).map { it.timeZone.id })
+        assertEquals(setOf("name", "count", "format"), takeUrl().queryParameterNames)
     }
 
     @Test

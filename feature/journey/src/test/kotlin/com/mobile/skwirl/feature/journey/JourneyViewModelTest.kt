@@ -454,6 +454,7 @@ private object TestPlaceSearch : PlaceSearchRepository {
         query: String,
         limit: Int,
         language: String?,
+        near: Coordinates?,
     ): DomainResult.Success<List<Place>> = DomainResult.Success(listOf(testStop, SecondStop).filter { it.name == query })
 }
 

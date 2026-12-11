@@ -1,5 +1,6 @@
 package com.mobile.skwirl.feature.journey
 
+import com.mobile.skwirl.core.domain.place.Coordinates
 import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.place.PlaceSearchRepository
 import com.mobile.skwirl.core.domain.result.DomainResult
@@ -32,9 +33,11 @@ internal sealed interface SearchStatus {
     ) : SearchStatus
 }
 
+/** @param near the point results are ranked around, read for each search. */
 internal class JourneySearch(
     private val repository: PlaceSearchRepository,
     private val scope: CoroutineScope,
+    private val near: () -> Coordinates? = { null },
 ) {
     private val mutableState = MutableStateFlow<JourneySearchState?>(null)
     val state = mutableState.asStateFlow()
@@ -68,7 +71,7 @@ internal class JourneySearch(
         request =
             scope.launch {
                 if (!immediate) delay(DEBOUNCE_MS)
-                val result = repository.search(trimmed, language = language)
+                val result = repository.search(trimmed, language = language, near = near())
                 ensureActive()
                 val status =
                     when (result) {

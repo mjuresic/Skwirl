@@ -140,7 +140,13 @@ internal class JourneyViewModel(
     private val restored = JourneySavedState.decode(savedState.get<Any>(JourneySavedState.KEY) as? Bundle)
     private val mutableState = MutableStateFlow(JourneyUiState(restored ?: JourneyDraft()))
     val state = mutableState.asStateFlow()
-    val search = JourneySearch(searchRepository, viewModelScope)
+
+    // Places near the trip's start rank first: "Vrh" from Krk is the village on Krk.
+    val search =
+        JourneySearch(searchRepository, viewModelScope) {
+            state.value.draft.origin
+                ?.coordinates
+        }
     private var nextStopId = restored?.stops.orEmpty().size
     private var validationAttempt = 0
     private var request: Job? = null

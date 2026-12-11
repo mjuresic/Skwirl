@@ -106,6 +106,11 @@ internal class ObservedRecentSearches(
 
     override val savedPlaces: Flow<List<Place>> = saved
 
+    /** The place the app shows, which search ranks near. */
+    val selected = MutableStateFlow<Place?>(null)
+
+    override val selectedPlace: Flow<Place?> = selected
+
     override val recentPlaces: Flow<List<Place>> =
         delegate.recentPlaces.onStart { observers++ }.onCompletion { observers-- }
 }

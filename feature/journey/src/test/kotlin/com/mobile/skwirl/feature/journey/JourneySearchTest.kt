@@ -1,5 +1,6 @@
 package com.mobile.skwirl.feature.journey
 
+import com.mobile.skwirl.core.domain.place.Coordinates
 import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.place.PlaceSearchRepository
 import com.mobile.skwirl.core.domain.result.DomainResult
@@ -26,6 +27,7 @@ class JourneySearchTest {
                         query: String,
                         limit: Int,
                         language: String?,
+                        near: Coordinates?,
                     ): DomainResult.Success<List<Place>> {
                         calls += query to language
                         return withContext(NonCancellable) {
@@ -56,5 +58,34 @@ class JourneySearchTest {
             runCurrent()
             assertNull(search.selection(testOrigin))
             assertEquals(PlaceSlot.Destination, search.selection(testDestination))
+        }
+
+    @Test
+    fun resultsAreRankedAroundTheTripsStartAsItIsNow() =
+        runTest {
+            val asked = mutableListOf<Coordinates?>()
+            val repository =
+                object : PlaceSearchRepository {
+                    override suspend fun search(
+                        query: String,
+                        limit: Int,
+                        language: String?,
+                        near: Coordinates?,
+                    ): DomainResult.Success<List<Place>> {
+                        asked += near
+                        return DomainResult.Success(emptyList())
+                    }
+                }
+            var origin: Place? = null
+            val search = JourneySearch(repository, this) { origin?.coordinates }
+            search.open(PlaceSlot.Destination)
+
+            search.query("Vrh", "hr", immediate = true)
+            runCurrent()
+            origin = testOrigin
+            search.query("Vrh", "hr", immediate = true)
+            runCurrent()
+
+            assertEquals(listOf(null, testOrigin.coordinates), asked)
         }
 }
