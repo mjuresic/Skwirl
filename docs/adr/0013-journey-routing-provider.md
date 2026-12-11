@@ -1,6 +1,6 @@
 # ADR-0013 — Journey routing provider and demo fallback
 
-- Status: Proposed
+- Status: Accepted for the Mapbox path when a token is set; the tokenless default (demo presets only) is superseded by [ADR-0014](0014-keyless-routing-and-map.md)
 - Date: 2026-12-09
 - Related: J-005, J-007, J-010
 

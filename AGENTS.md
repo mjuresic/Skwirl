@@ -1,6 +1,6 @@
 # AGENTS.md — Skwirl shared engineering rules
 
-Skwirl is a native Android weather + route-intelligence interview showcase (Kotlin, Compose).
+Skwirl is a native Android weather + route-intelligence showcase (Kotlin, Compose).
 These rules apply to every coding agent (Claude Code, Codex, Antigravity, others). Keep this file short.
 
 ## Which mode are you in?

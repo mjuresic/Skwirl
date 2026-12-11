@@ -1,6 +1,6 @@
 # Demo script
 
-A walkthrough of about six minutes for a reviewer or an interview, using the debug build on an emulator or phone
+A walkthrough of about six minutes for a reviewer, using the debug build on an emulator or phone
 running Android 13 (API 33) or later: Weather first, then Journey. Captures are in the
 [README](../README.md#screenshots).
 

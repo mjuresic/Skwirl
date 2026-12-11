@@ -1,6 +1,6 @@
 # ADR-0007 — Multi-provider agent orchestration approach
 
-**Status:** Accepted by owner 2026-12-07 (approach); capabilities still to be validated by S-001…S-008. **Date:** 2026-12-07
+**Status:** Accepted by owner 2026-12-07 (approach); capabilities validated by S-001…S-008 on 2026-12-07. **Date:** 2026-12-07
 **Amends:** ADR-0003 (only the coordinator writes shared status in squad mode).
 
 ## Context

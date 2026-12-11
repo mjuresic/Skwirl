@@ -19,8 +19,8 @@ compact phones and a rail on larger widths, edge-to-edge and predictive back. Jo
   [SCREENS.md §0](../design/SCREENS.md): short bar below 600 dp, collapsed rail from 600 dp, expanded rail from 600 dp at
   large font (`isLargeFont()`, 150%). The M3 default was not used because it shows a bar on short, wide windows
   (landscape phones) and in tabletop posture.
-- **Journey is behind `BuildConfig.JOURNEY_ENABLED`**, off by default; `-Pskwirl.journey=true` turns it on. With only one
-  destination there is **no navigation component at all**: a one-item bar offers no choice and takes space.
+- **Journey is behind `BuildConfig.JOURNEY_ENABLED`**, on by default since 2026-12-10; `-Pskwirl.journey=false` builds
+  the Weather-only app. With only one destination there is **no navigation component at all**: a one-item bar offers no choice and takes space.
 - **Insets:** the activity is edge to edge. Each screen applies `safeDrawing` itself; the scaffold consumes what its bar
   or rail covers.
 - **Predictive back:** `android:enableOnBackInvokedCallback="true"` (the default only from Android 16 for this target).
