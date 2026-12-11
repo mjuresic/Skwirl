@@ -35,7 +35,7 @@ Rules:
   observed failure. Log every dispatch in `runs/<TASK>/routing.log` (format in config.yaml). Targeted validation (affected
   module tasks) while developing; full `qualityCheck assembleDebug assembleMinifiedSmoke` once at integration on the final
   SHA — never re-run on unchanged code, no `clean` unless a cache problem is shown. Batch low-risk related reviews.
-  Never dispatch to a provider recorded as exhausted in `quota:`; keep ~20% of measured budgets for final validation.
+  Never dispatch to a provider at its usage limit; keep ~20% of each weekly budget for final validation.
 - Quota: use real numbers only where a CLI shows them (Claude `/status`/`/usage`, Codex `/status`, agy `/usage`, all interactive).
   Otherwise the human picks the provider. Context compaction does **not** reset subscription limits.
 

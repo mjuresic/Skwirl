@@ -1,364 +1,208 @@
 # Progress
 
-Single source of truth for status. Update in the same commit as each task. Statuses: `todo`, `in-progress (agent, date)`,
-`done (date)`, `blocked (reason)`, `deferred (reason)`. Record **actual** validation results only.
+The status of every task in [PLAN](PLAN.md), updated in the same commit as the work. Statuses: `todo`, `in-progress`,
+`done (date)`, `partial`, `deferred (reason)`. Evidence is what was actually run; anything not run says so. The
+detailed per-run notes (writer, reviewer, rounds) live in Git history: `git log -p -- docs/PROGRESS.md`.
 
-## Current state — coordinator recovery, 2026-12-09
+## Where things stand — 2026-12-11
 
-The canonical checkout is on local `main` with W-022 (`f5256f4`), J-005 (`a991663`) J-006 (`306c231`), J-007 (`5298829`) and J-011 (`ec6898a`) integrated, plus V-001 (official mascot and sky scenes, fast-forwarded to `05fdeff` on 2026-12-10). V-002, V-003 and V-004 (splash scene, mascot chatter, vivid palette) were fast-forwarded to `847c2aa` with owner approval on 2026-12-10. V-005 (launch intro with the paw-print SKWIRL wordmark) and the README screenshots and demo script (`docs/DEMO.md`) were fast-forwarded to `bcb2eca` with owner approval on 2026-12-10. The benchmark selector and regenerated profiles are checkpointed in `5e6902a` on their original branch. See the [recovery checkpoint](COORDINATOR_RECOVERY.md). Delivery is Friday, December 11, end of day Zagreb time.
+- **Weather (P0)** is complete: city search, optional approximate location, current / hourly / 7-day forecast, saved
+  and recent places, offline-first Room cache with staleness rules, English and Croatian, original design with the
+  owner's mascot, deterministic screenshot tests, and CI.
+- **Journey Planner and Smart Departure** are on by default: keyless OSRM routing (Mapbox when a token is configured),
+  timed checkpoints with forecast hazards, MapLibre map, road names and status, saved trips, 49-slot departure ranking.
+- **Live Trip Guard** (SPEC §7) and the optional P2/P3 integrations are deferred by owner decision.
+- Every change on `main` passed `./gradlew qualityCheck` (Spotless, Android Lint debug + release, Detekt, unit and
+  Robolectric tests, Kover) and the hosted CI workflow, which also verifies the Roborazzi goldens on Linux.
 
-## Next eligible tasks (dependencies done)
+### Open items
 
-1. Complete remaining Weather release evidence. Native Android per-app language selection passed on API 37.
-2. Journey J-010, J-012, J-013 and J-014: Claude lead took over from t3code on 2026-12-10, fixed the review findings and passed the full host gate on branch `squad/J-012-014-claude-repair`. Integrated into `main` (`84081bf`) with owner approval, including Journey goldens recorded on Linux CI. The device CUJ and connected tests are still not run. Journey is on by default since 2026-12-10.
-2a. Journey owner review (2026-12-10): J-015 done; V-006 → V-008 implemented and host-gated (Weather look, MapLibre map + summary, scannable details). Goldens recorded by Linux CI run 48540391902 (`screenshots/journey-redesign`, success). V-009 → V-015 done; live Crashlytics delivery verified with the owner's project (Q-005, Performance traces pending). Pending: the owner's visual review. R-001 – R-003 (owner APK review, testers, code review) done 2026-12-11 on `fix/journey-resilience`; push pending.
-3. ~~Replace provisional artwork with the official illustrations~~ done by V-001 (2026-12-10).
-4. Polish follow-ups (owner, 2026-12-10), not yet tasks:
-   - ~~CI is red only on screenshot goldens~~ done 2026-12-10: Linux CI is the golden source (B-6, ADR-0004 addendum).
-   - **Use my location** with *Approximate* times out on the stock emulator, which has no network location
-     provider. This is not a main-path bug (README limits, `docs/DEMO.md`). Check on a physical device; a faster
-     fallback message on timeout is optional polish.
-   - HR `weather_feels_like` reads "Osjećaj %1$s", which sounds unnatural; "Osjeća se kao %1$s" is better.
-     Left alone to avoid a conflict with the W-023 worktree.
-   - The hands-on accessibility pass (TalkBack, D-pad, Remove animations across the app) is deferred until after the
-     J tasks and the redesign. The V-005 intro is already off with TalkBack and reduced motion.
+| Item | Status | Notes |
+|---|---|---|
+| Hands-on accessibility pass (TalkBack, 200 % font, D-pad) | Q-003 | Automated ATF checks and semantics tests pass; see [ACCESSIBILITY](ACCESSIBILITY.md). |
+| API 33 run (minSdk) | not run | Only an API 37 emulator image is installed; no physical device. |
+| Live Mapbox routing | needs owner token | Keyless OSRM and the offline demo cover every clone (ADR-0013, ADR-0014). |
+| Firebase Performance traces, R8 mapping upload | owner project | Crashlytics delivery verified with the owner's project (Q-005). |
+| Release-candidate performance numbers | emulator only | Benchmarks and Baseline Profile ship; physical-device numbers are not claimed ([PERFORMANCE](PERFORMANCE.md)). |
+| Detekt 2.x | T-013 | Waits for a stable release that supports AGP 9 built-in Kotlin. |
 
-## Environment facts (verified 2026-12-07)
+## How the work was organised
 
-- AGP 9.5.3, **Gradle 9.9.3**, **Kotlin 2.5.0** (KGP aligned via root compose plugin), compileSdk 37.1 / target 37 / minSdk 33,
-  JDK 17 toolchain, JDK 25 Gradle daemon, configuration cache on. Spotless 8.12.0 + ktlint 1.8.0 + compose-rules 0.6.10.
-- Validation on `main` after T-003 merge: `./gradlew spotlessCheck clean :app:assembleDebug :app:assembleRelease
-  :app:testDebugUnitTest :app:lintDebug` → **BUILD SUCCESSFUL (106 tasks)**; no secrets tracked.
-- CLIs: Claude Code 2.1.332 (claude.ai login), Codex 0.174.0 (ChatGPT login, `forced_login_method`), agy 1.5.25 (Google OAuth,
-  allow rules: `git status`, `git diff`, `./gradlew …`), Android CLI 1.1.17123800, T3 Code (Beta) 0.1.13 (`t3` CLI).
-- MCP: Mobbin (claude.ai connector `mcp__claude_ai_Mobbin__*`, Claude only, verified again in T3). Lottie: official LottieFiles MCP exists, not added (D-004).
-- Emulator AVD `Pixel_7_Pro` (API 37 only). No API 33 image, no physical device. `adb` at `$ANDROID_HOME/platform-tools/adb`.
-- Quota: `agy usage --json` headless; Claude/Codex interactive or T3 Usage view.
-
-## Provider assignments and results (squad runs)
-
-| Task | Writer | Reviewer | Verdict | Notes |
-|---|---|---|---|---|
-| T-002 | claude (claude-opus-5-5, headless) | codex (gpt-6.2-astra, high) | approve, 2 doc nits fixed | writer's piped curl denied → lead re-verified versions |
-| T-012 | antigravity (gemini-4-neon-high) | codex (gpt-6.1-sol, medium) | approve, 1 nit fixed | first agy writer task |
-| T-013 | todo (backlog, when Detekt 2.x stable) | |
-| T-014 | done (2026-12-08) | T3: writer claude-sonnet-5-5 high (worktree): reproduced deterministically — KSP 2.3.15 leaves an empty `build/generated/ksp/<variant>/classes` dir (on KSP's own classpath under AGP built-in Kotlin) → next incremental run "Number of loaded files in snapshots differs" (google/ksp#3334, open); control KSP 2.3.14 passes. Fix: `deleteEmptyKspClassOutput()` in build-logic via `skwirl.hilt` (deletes only if empty); incremental KSP kept; ADR-0002 records removal condition. Review codex gpt-6.2-astra → approve (1 minor evidence request) → lead: gate → change :core:domain class → gate → change → gate → remove, no clean: all exit 0, 0 snapshot errors, 0 empty dirs. Fast-forwarded 0e0857c. |
-| T-004 | antigravity (gemini-4-neon high) via T3 `delegate_task` worktree | codex (gpt-6.2-astra, medium) via T3 `delegate_task` | approve, 0 findings | first native T3 pilot |
-| T-003 | antigravity (gemini-4-neon-medium) | claude (claude-opus-5-5, read-only) | approve, 2 minor + 3 nits fixed | lead split tooling/style commits |
-
-Capabilities learned: Codex can't run Gradle in `workspace-write` (no network, no `~/.gradle`) → use it as reviewer or for
-code-only edits; agy and Claude can build; workers never commit; agy reviewers need inlined context; agy JSON follows
-progress text.
-
-## Blockers / owner input needed
-
-| ID | Blocker | Affects | Fallback |
-|---|---|---|---|
-| B-1 | ~~Git author identity / SPEC.md~~ resolved: owner's global git identity; SPEC.md committed | T-001 | — |
-| B-2 | ~~Official owner-supplied mascot illustrations not in repo~~ resolved 2026-12-10: owner-supplied sheets shipped by V-001 | D-005 | — |
-| B-3 | Mapbox runtime token for live Directions and Maps. Unauthenticated Maven metadata for both v11.36.1 NDK 27 dependencies returned HTTP 200 on 2026-12-10. | J-005, J-010 configured runtime and smoke | routing-unavailable state + timeline/schematic fallback |
-| B-4 | Firebase project + `google-services.json` | T-009 configured path, Q-005 | owner config local only (ignored); live Crashlytics verified 2026-12-10; Performance traces + mapping upload pending |
-| B-5 | ~~No Lottie MCP~~ resolved 2026-12-08: LottieFiles MCP (claude.ai connector) verified from a delegated Claude session; direct `lottiefiles`/`creator-mcp` servers still need interactive auth (not needed) | D-004 | — |
-| B-6 | ~~No Git remote~~ resolved 2026-12-10: `origin` = github.com/mjuresic/Skwirl (public), `main` pushed with owner approval. Roborazzi goldens failed on Linux (antialiasing on curved edges vs macOS arm64), so Linux CI became the golden source (`69b3adb`: CI verifies, `screenshots/*` branches record, local gate skips unless `-Pskwirl.verifyScreenshots=true`). 96 goldens recorded by run 48455943075 and committed in `bc3cca6`; **CI run 48457569279 on `bc3cca6`: Quality gate success**. No tolerance added. `ci.yml` comment on goldens is stale (needs a `workflow`-scope token to edit). | T-011 green CI | — |
-| B-7 | No API 33 system image / physical device | W-015 min-API run, Q-002 | install image; benchmarks marked pending |
-| B-8 | ~~agy writer permissions~~ resolved: owner added scoped allow rules; still no curl / out-of-cwd reads | — | inline data in briefs |
-| B-9 | ~~Android CLI update~~ done (1.1.17123800); telemetry still on unless `--no-metrics` is passed | — | always pass `--no-metrics` |
-| B-11 (resolved 2026-12-09) | Designated emulator's device-tool session `t3-c4dd40e21c5eb970e6dbed04` held by another session (2026-12-09 ~07:20Z); agents may not close it | hands-on TalkBack/visual audits (W-019, D-005/W-024 visual) | Gradle connected tests + honest untested list; owner closes the session or does a manual TalkBack pass |
-| B-10 | Programmatic quota only for agy (`agy usage --json`); Claude/Codex interactive (or T3 Usage view) | provider selection | manual selection by owner |
+One human owner set scope, approved merges and pushes, and reviewed the APK by hand. An AI lead agent planned tasks
+from SPEC, dispatched writers and integrated their work. Writers (Claude, Codex, Gemini via Antigravity) worked in
+isolated Git worktrees on one task each, never committed, and returned a structured result. Every significant change
+was reviewed read-only by a model from a **different provider**; the lead re-ran the gate, fixed or re-dispatched the
+findings, and committed with an `Implemented-by:` trailer. Interrupted runs resumed from a written checkpoint, on another
+provider when needed. The protocol, its validation drills (S-001 – S-008) and the routing rules are in
+[AGENT_WORKFLOW](AGENT_WORKFLOW.md) and [ADR-0007](adr/0007-multi-provider-orchestration.md).
 
 ## Task status
 
-| ID | Status | Validation evidence / notes |
-|---|---|---|
-| S-001 | done (2026-12-07) | Claude 2.1.332: `claude auth status` → authMethod claude.ai, `-p` → ok. Codex 0.174.0 installed (brew cask): `codex login status` → Logged in using ChatGPT; `forced_login_method="chatgpt"` added to ~/.codex/config.toml (backup `config.toml.bak-skwirl-20261207`); read-only exec → ok. agy 1.5.25 installed (installer reviewed): flags verified via --help; owner signed in (oauth-personal; no modelProvider); headless `-p` → ok (12k tokens). No *_API_KEY env vars. |
-| S-002 | done (2026-12-07) | Android CLI 1.0 → 1.1.17123800. Installed `android-cli`, `agp-9-upgrade` (project scope; copies in `.agents/skills` + `.claude/skills`), Apache licence added, Skwirl skills symlinked for Claude. Discovery: Claude ✓ 9/9, Codex ✓ 9/9, agy ✓ 9/9. |
-| S-003 | done (2026-12-07) | Mobbin: one `search_screens` call from Claude returned 3 iOS screens (MCP works). Codex/agy: no Mobbin config (UI/UX stays on Claude). Lottie: official hosted LottieFiles MCP (`https://mcp.lottiefiles.com/mcp`, OAuth) + Creator MCP exist; not added — deferred to D-004 with owner sign-in. |
-| S-004 | done (2026-12-07) — Claude, Codex, agy (gemini-4-carbon-low, 30k tokens, accurate) | Read-only brief (summarise PLAN tier gates) → schema-valid results from claude-sonnet-5-5 and gpt-6.1-sol, both accurate; no repo changes. First attempt failed on schema portability → fixed (commit 13b9e71, `templates/SCHEMAS.md`). Usage seen: Codex 40k input tokens (18k cached); Claude 28k cache-read. |
-| S-005 | done for Claude→Codex (2026-12-07) | Claude did step 1, checkpointed, stopped (`partial`); lead committed; Codex resumed from checkpoint only, noticed git superseded the checkpoint, did step 2 only. History: one commit per step with correct `Implemented-by`. Fixture branch deleted. |
-| S-006 | done (2026-12-07) | Parallel writers: Claude (S-006a) and Codex (S-006b) in separate worktrees; main HEAD unchanged; branches each contain only their file; worktrees removed, branches deleted. Finding: Codex `workspace-write` cannot write `.agents/**` nor the worktree index in `<main>/.git/worktrees/` → rule adopted for all providers: workers don't commit, lead commits with `Implemented-by:` trailer. |
-| S-007 | done (2026-12-07) — Codex + agy reviewers | agy: plan mode auto-denied `command` and `write_file` probes (no files written); review with diff inlined → `request_changes`, 2 blockers (Sum.kt:4, :6); file-based brief failed (read_file outside cwd auto-denied, exit 0, empty output) → inline pattern adopted. Codex: Seeded off-by-one + false "tests pass" claim → Codex read-only review `request_changes` with 2 major findings (Sum.kt:4, :6). Write probes: Codex read-only → `operation not permitted`; Claude plan mode + read-only allowedTools → edit blocked (it wrote a plan note under `~/.claude/plans/`, outside repo). Approval request produced; branch not merged; deleted. Gate is procedural. |
-| S-008 | done (2026-12-07) | Claude writer killed (SIGKILL, exit 137) right after its step-1 checkpoint — real crash, no result JSON. `usage_limited` result clearly **simulated** by lead. Codex recovered from checkpoint + files: steps 2–5, 0 duplicates. No real usage-limit error observed (quota not deliberately exhausted). |
-| S-009 | deferred | until ≥5 squad tasks (3 so far); likely superseded by the T3 Code evaluation |
-| T-001 | done (2026-12-07) | `git log`: template import → gitignore hardening → SPEC → planning docs. Secrets check: none tracked. `./gradlew :app:assembleDebug :app:testDebugUnitTest` → BUILD SUCCESSFUL. `git diff --check` flags only pre-existing template whitespace (gradlew.bat CRLF, settings.gradle.kts, libs.versions.toml) and SPEC.md Markdown line breaks — left intact; template whitespace for T-003. |
-| T-002 | done (2026-12-07) | Squad run: writer claude-opus-5-5 (headless worktree), reviewer codex gpt-6.2-astra high → approve (2 doc nits fixed). Kotlin 2.5.0 (KGP 2.2.10 -> 2.5.0 via root compose plugin), JVM 17 toolchain, Compose BOM 2026.12.00, compileSdk 37.1/target 37/min 33. Lead on main after merge c616bc5: `clean assembleDebug assembleRelease testDebugUnitTest lintDebug` → BUILD SUCCESSFUL. Live Maven metadata matches catalog. Side effect: SDK platform 37.1 auto-installed. |
-| T-003 | done (2026-12-07) | Squad run: writer antigravity gemini-4-neon-medium, reviewer claude-opus-5-5 (read-only) → approve; review fixes committed (explicit `.agents/**` exclude, IDE trailing-comma hints, ADR/audit wording). Tooling commit builds alone (spotlessCheck fails there as intended); after style commit all green. Lead on main after merge e030216: `spotlessCheck clean assembleDebug assembleRelease testDebugUnitTest lintDebug` → BUILD SUCCESSFUL. Deviation: Spotless targets Kotlin + KTS only (no XML/Markdown) — recorded in ADR-0005. |
-| T-004 | done (2026-12-07) | T3 pilot (orchestrator t3code). Writer antigravity gemini-4-neon high (`delegate_task` isolation=worktree, `~/.t3/worktrees/Skwirl/…`); worker discovered 9/9 skills incl. `android-cli`, `agp-9-upgrade`. Main HEAD unchanged (278a24d) and clean during worker + review. Lead in worktree: `spotlessCheck clean :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest` → exit 0, SARIF 0 results, no baseline; probe unused string → `Error … [UnusedResources]`, reverted. Review codex gpt-6.2-astra (shared checkout, read-only) → approve, 0 findings, reran lint itself. Owner approved merge; on main after merge f24f779 same command → exit 0. `config/lint/lint.xml`: 3 version-update checks informational with rationale. |
-| T-005 | done (2026-12-07) | T3: writer claude-sonnet-5-5 (worktree) → **Detekt 1.23.8 adopted syntax-only** (`./gradlew detekt`), compose rules 0.4.28, `config/detekt/detekt.yml`, no baseline; type resolution unsupported (no detektMain; Kotlin 2.5 metadata errors), `jdkHome` unset to avoid JDK 25 version-parse crash; evidence in ADR-0005 (Accepted). Lead: removed worker probe file; planted empty generic catch → EmptyCatchBlock/TooGenericExceptionCaught fail. Review codex gpt-6.2-astra → request_changes (1 major: global MagicNumber property exemption) → lead scoped it to `Color.kt` file-level suppression; palette passes, unrelated magic number fails. Full gate on main after fast-forward 8df2ca7: `spotlessCheck clean detekt :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest` → exit 0. Known: Detekt plugin reintroduces Gradle 10/11 deprecation warnings → T-013. |
-| T-006 | done (2026-12-07) | T3: writer claude-sonnet-5-5 (worktree): coroutines-test 1.11.0, Turbine 1.2.1, AndroidX Test core/runner 1.7.0, Kover 0.9.11 (XML+HTML, no exclusions), root `qualityCheck`; JVM smoke test (runTest virtual time + Turbine) and MainActivity launch test (worker ran it on API 37 emulator: 1/1 pass); README quality gates. Review codex gpt-6.2-astra → request_changes (1 major: release lint missing; 1 minor: README generated-code note) → fixed by lead. On main after fast-forward 33c67a4: `clean qualityCheck :app:assembleRelease` → exit 0. Notes: coroutines BOM moves shipped runtime 1.9.0→1.11.0; coverage 0/63 lines (no production code under test yet); Kover adds a Gradle 10 deprecation (`Task.getAnt()`) → T-013/Gradle 10 planning. |
-| T-007 | done (2026-12-07) | T3: writer claude-opus-5-5 medium (worktree): `build-logic` (skwirl.android.application/library/compose, jvm.library, quality), modules `:core:domain` (JVM, stdlib only), `:core:data`, `:core:designsystem` (template theme moved), `:core:testing` (JVM), `:feature:weather`; root `qualityCheck` runs every module's lint (debug+release / JVM lint), detekt, tests + merged root Kover (`build/reports/kover/reportCoverage.xml`). Review codex gpt-6.2-astra high → approve, 1 minor (purity wording) fixed by lead. On main after fast-forward 5d95ca9: `clean qualityCheck assembleDebug` → exit 0. ADR-0002 Accepted (no Hilt plugin until T-008; :core:testing excluded from merged coverage). |
-| T-008 | done (2026-12-07) | T3: writer claude-sonnet-5-5 high (worktree): `skwirl.hilt` (Hilt 2.61 + KSP 2.3.15) on :app and :core:data; `SkwirlApplication`, `@AndroidEntryPoint` MainActivity; UTC `Clock`, `@IoDispatcher`/`@DefaultDispatcher`/`@ApplicationScope` in `:core:data` DI; StrictMode (debug source set) + LeakCanary 2.14 (debugImplementation); Hilt test runner. Hilt 2.61 fails on Kotlin 2.5 metadata → `kotlin-metadata-jvm` 2.5.0 constraint on ksp classpaths only (remove when google/dagger#5415 ships). Release APK: 0 LeakCanary / StrictMode-setup classes (apkanalyzer/dex). Review codex gpt-6.2-astra → request_changes (evidence-only major + 1 minor test) → lead: policy-behaviour test; on API 37 emulator instrumented 8/8 pass; cold launch of debug 91b549a → MainActivity displayed (+2s), 0 StrictMode lines in app process. On main after fast-forward 26acc6b: `clean qualityCheck assembleDebug assembleRelease` → exit 0. Not run: release APK launch (unsigned), API 33. |
-| T-009 | done (2026-12-08, on `overnight/integration`) | T3: writer antigravity gemini-4-neon high: Firebase Crashlytics/Perf (BoM 35.2.0, google-services 4.6.0, crashlytics-gradle 3.0.8, perf-plugin 2.0.2) applied only when `app/google-services.json` (or `-Pskwirl.googleServicesFile`) exists; otherwise no Firebase on app classpaths and a no-op `Diagnostics` (source-set-selected Hilt module); collection off by default; Perf HTTP instrumentation disabled; mapping upload only with `-Pskwirl.crashlyticsUpload=true`; sanitized non-fatals (no messages) + allow-listed traces/attributes; ADR-0006 Accepted; `docs/OBSERVABILITY.md`. Review codex: r1 (2 major, 1 minor) → repair; r2 approve + 2 minors fixed by lead. Gate on integration incl. release/review/minifiedSmoke exit 0; fail-closed classpath loop ok. Configured path verified only with a synthetic config (compile/R8/dry-run) — live project not verified (B-4, Q-005). |
-| T-010 | done (2026-12-08, on `overnight/integration`) | T3: writer claude-sonnet-5-5 high (resumed after Claude limit): R8 + resource shrinking over the whole app (template packageScope removed; release 4.6 → 2.6 MB), unsigned release, debug-signed `review` build type, cleartext-forbidden network security config, never-shipped `minifiedSmoke` build type with self-instrumentation (Retrofit/serialization/Room/repository/dashboard VM through minified Hilt graph). Emulator API 37: review install + launch 0 FATAL; smoke PASS (+ live HTTPS); negative control (Retrofit rules removed) crashed. No custom keep rules needed. Review codex gpt-6.2-astra → approve, 0 findings. Gate after rebase: `qualityCheck assembleRelease assembleReview assembleMinifiedSmoke` exit 0. T-011 must assemble minifiedSmoke. |
-| T-011 | done (2026-12-09) | T3: writer claude-sonnet-5-5 medium: `.github/workflows/ci.yml` (push/PR, contents: read, cancel-in-progress, actions pinned by verified SHA: checkout v7.0.1, setup-java v6.3.0, gradle/actions v6.4.1, upload-artifact v7.0.2; wrapper validation; Temurin 17+25; cache written on default branch only; fails if google-services.json present; gate `qualityCheck assembleDebug assembleRelease assembleMinifiedSmoke`; reports uploaded) + `renovate.json` (grouped, no automerge, 14-day age). CodeQL skipped (Kotlin 2.5.0 unsupported). Writer local gate exit 0 (637 tests). Review: agy failed (quota) → codex gpt-6.1-sol → approve, 0 findings. Fast-forwarded 561ac2f. **CI not executed: no remote** (B-6); actionlint/renovate validator not installed. Risk: Roborazzi goldens from macOS may differ on Linux. |
-| T-012 | done (2026-12-07) | Squad run: writer antigravity gemini-4-neon-high (first agy writer task), reviewer codex gpt-6.1-sol → approve (1 doc nit fixed). Wrapper 9.6.0 → 9.9.3, generated by Gradle, dist SHA-256 pinned, jar SHA-256 = official 621008af…. Lead on main after merge c5a5708: `./gradlew --version` 9.9.3; `clean assembleDebug assembleRelease testDebugUnitTest lintDebug` → BUILD SUCCESSFUL; no deprecations; config cache reused. |
-| D-001 | done (2026-12-07) | T3: writer claude-sonnet-5-5 (worktree, web fetch) → RainViewer section in `docs/DESIGN_RESEARCH.md`: 14 observations with URL/date/adopt-reject, API terms table (rate-limit statements conflict; nowcast discontinued; P3 radar = observed only), 5 dashboard takeaways; 14 pages fetched. Light review codex gpt-6.1-sol → approve, 0 findings (live spot-checks agree). Fast-forwarded 8ded4a7. |
-| D-002 | done (2026-12-07) | T3: writer claude-sonnet-5-5 (worktree) made 15 real Mobbin calls (`mcp__claude_ai_Mobbin__search_screens` ×14, `search_flows` ×1; no writes to Mobbin); `docs/DESIGN_RESEARCH.md` 9 areas, 38 citations cross-checked against tool output; light review codex gpt-6.1-sol → approve, 0 findings. Fast-forwarded to ab2e504 with owner approval. Limits: iOS/web references only (Android via M3), no stale-cache/skeleton examples, Trip Guard not covered (→ D-003). |
-| D-003 | done (2026-12-07) | T3: writer claude-sonnet-5-5 (worktree) → `docs/design/SCREENS.md` (all screens, states, compact/expanded wireframes, TalkBack order, accessible alternatives; Weather home most detailed), `TOKENS.md` (M3 roles light+dark, hazard LOW/CAUTION/HIGH/UNKNOWN icon+word+colour, range bars, type/spacing/shape/motion), `contrast.py`: 278 pairs, 0 failing (lead re-ran). Review codex gpt-6.1-sol → approve; formula + output verified; 1 minor (stale thresholds) fixed by lead. Owner accepted: dynamic colour off, search via place selector, stale 15 min current / 60 min forecast. Fast-forwarded 997984e. Not device-tested. |
-| D-004 | partial (2026-12-08) — P0 slice done | T3 Motion designer claude-sonnet-5-5: LottieFiles MCP verified (`mcp__claude_ai_LottieFiles_MCP__{graphql_execute,operations_list,schema_details,schema_search}`, read-only calls only); `docs/design/MOTION.md` (Weather home motion, reduced-motion per item); 6 Lottie candidates (Lottie Simple License) in `docs/design/lottie/` as references; `docs/ASSET_LICENSES.md`. Light review codex gpt-6.1-sol → approve, 1 minor fixed. Lead decision: **P0 uses native Compose only, no lottie-compose**; sky window = W-009 P0 polish; remaining X-004 stays P2. Integrated under overnight authorization. |
-| D-005 | done (2026-12-09; provisional mark superseded by V-001 on 2026-12-10) | T3: writer antigravity claude-opus-5-5 (stopped by quota, checkpoint) → codex gpt-6.2-astra high: original provisional squirrel mark (single geometry `values/skwirl_mark.xml`), adaptive icon (acorn on deep sky blue, 0.8-scaled foreground in the safe zone, monochrome themed layer), template density webps removed (minSdk 33), platform SplashScreen attrs = window background light/dark, static icon, no delay, no new dependency; provenance in ASSET_LICENSES/ICONS. Lead: rendered previews checked, unused DS copy removed (lint). Review claude-sonnet-5-5 low (code + rendered files) → approve, nits only. Fast-forwarded 08236e6; gate exit 0. Not run: device capture of launcher/splash (B-11). |
-| D-006 | done (2026-12-07) | T3: writer antigravity gemini-4-neon medium (worktree) → `docs/ACCESSIBILITY.md` (targets, per-component Compose checklist, test methods, matrix, empty findings log, untested AT, CUJ 6 script; no tests claimed). Light review codex gpt-6.1-sol → approve, 2 minor + 1 nit fixed by lead (3571e2f). Fast-forwarded with owner approval; AGENTS.md now points to the checklist. |
-| W-001 | done (2026-12-07) | T3: writer antigravity gemini-4-neon high (worktree): pure-Kotlin weather/place model (typed units, nulls for missing), all 29 Open-Meteo WMO codes + Unknown, Forecast (immutable, FreshnessPolicy 15m/60m half-open, interior-gap coverage, single clock read), next-24h/local-day helpers, WeatherError/DomainResult, WeatherRepository/PlaceSearchRepository contracts (emission contract in KDoc), fakes + MutableClock in :core:testing; ADR-0008 time handling. Review codex gpt-6.2-astra: round 1 request_changes (3 major, 4 minor) → writer repair; round 2 all fixed + 1 minor (WMO 97 intensity) fixed by lead. 41 tests (Zagreb DST 23h/25h, Lord Howe 30-min DST). On main after fast-forward 277b6c7: `clean qualityCheck assembleDebug` → exit 0; `:core:domain` runtime = stdlib + coroutines. |
-| W-006 | done (2026-12-07) | T3: writer claude-sonnet-5-5 high (worktree): D-003 tokens as light/dark M3 schemes (dynamic colour off; token-for-token test), spacing/shape/motion via `SkwirlTheme`, reduced-motion helper, original weather/hazard icons (`docs/design/ICONS.md`), SectionHeader, StatTile, HazardBadge, StaleBanner/StatusBanner, ErrorRetry, TemperatureRangeBar, preview helpers. 33 Robolectric tests; worker ran 4 ATF accessibility-check tests on API 37 emulator (instrumented only — ATF inert under Robolectric). Review codex gpt-6.2-astra → request_changes (1 major: range bar with missing bound) → fixed by lead with regression test. On main after fast-forward ac24b7b: `clean qualityCheck assembleDebug` → exit 0. Not run: TalkBack/manual, API 33. Known: XML window theme still light (W-007). |
-| W-002 | done (2026-12-07) | T3: writer claude-sonnet-5-5 high (worktree): Open-Meteo client in `:core:data` (Retrofit 3.0.0, OkHttp 5.5.1, kotlinx-serialization 1.13.0): unixtime → UTC Instants, daily dates via `utc_offset_seconds`, nulls kept, unknown WMO, mismatched arrays dropped per variable with typed warnings, ≥1 weather value required, typed errors incl. 429 Retry-After, ≤3 requests per fetch (OkHttp follow-ups disabled on derived client), cancellation propagated, debug-only redacted logging; Zagreb fixture + synthetic edge payloads; ADR-0009. Review codex gpt-6.2-astra: round 1 request_changes (2 major, 2 minor, ADR paid-key wording) → writer repair; round 2 approve + 1 minor KDoc fixed by lead. 45 tests; 2 live calls OK. Rebased onto T-008 (4 add-only conflicts resolved by lead). On main after fast-forward 5f86a9c: `clean qualityCheck assembleDebug assembleRelease` → exit 0. Not run: R8 smoke of the client (app doesn't call it yet). |
-| W-007 | done (2026-12-08) | T3: writer claude-sonnet-5-5 high (worktree): Navigation 3 1.2.2 shell, typed `@Serializable` keys, saved back stack per top-level destination, NavigationSuiteScaffold (bar <600dp, rail ≥600dp; none when only Weather), edge-to-edge, predictive back, DayNight window theme, Weather placeholder, Journey behind `BuildConfig.JOURNEY_ENABLED` (off); ADR-0010. Worker emulator API 37: rotation, process death (debug + release), D-pad/keyboard, dark cold start without flash, 200% font. Review: Codex usage-limited → **antigravity gemini-4-neon** (implementer Claude) → approve, 3 minor + 2 nits; lead fixed (insets/scroll order, titles, ATF test API 34+ and warnings fail). Suggested `hasVisualOverflow` check failed only under Robolectric; lead verified on emulator at font scale 2.0 that both nav labels render fully → kept line-count check. Instrumented 6/6. On main after fast-forward cd79547: `clean qualityCheck assembleDebug assembleRelease` → exit 0. |
-| W-003 | done (2026-12-08) | T3: writer claude-sonnet-5-5 medium (worktree; attempt 1 lost to a usage limit before edits): Open-Meteo geocoding `PlaceSearchRepository` (NFC-trimmed query, count 1..100, optional language, same-name disambiguation via admin2, invalid zone/coords skipped with typed warnings, all-unusable → Parse), shared `OpenMeteoCallExecutor` (forecast behaviour unchanged), `@OpenMeteoHttp` singleton OkHttp + `@HttpDebugLogging` (default off), query never logged. Review codex gpt-6.2-astra → request_changes: 1 major (public city coordinates in fixture → resolved by owner rule clarification), 1 minor (error envelope) fixed by lead. 93 :core:data tests after rebase onto W-004; on main after fast-forward 5b0465a gate green. |
-| W-004 | done (2026-12-08) | T3: writer antigravity gemini-4-neon high (worktree): Room 2.8.5 normalised cache (places, snapshots, hourly, daily; cascading FKs), canonical PlaceKey, transactional replace, read-time coverage filtering via domain `currentHourForecast` with FRESH/STALE/EXPIRED_COVERAGE, LRU 20 places + 7-day max age (incl. replace target), hits re-labelled with the requested place, Hilt singleton DB, schema v1 exported, no destructive migration; ADR-0011. Review: round 1 Claude attempt hit usage limit; codex gpt-6.2-astra round 1 request_changes (2 major, 1 minor + lead API request) → writer repair; round 2 approve, 0 findings. 72 :core:data tests. On main after fast-forward fe88eb3 (+clean): `qualityCheck assembleDebug assembleRelease` → exit 0. |
-| W-005 | done (2026-12-08, on `overnight/integration`) | T3: writer claude-sonnet-5-5 high: OfflineFirstWeatherRepository (cache single source of truth, first snapshot from initial read + refresh decision, one in-flight refresh per place on app scope with unique completion numbers, read-back-only refresh success, 429 hold honouring Retry-After (1 min default, 1 day cap), partial-forecast protection (6 h), storage errors → typed snapshots keeping content, cache cancellation/Error propagate), Hilt bindings. Review codex gpt-6.2-astra: round 1 (2 major, 1 minor) → repair; round 2 (2 major, 1 minor) → **round 3 by lead exception (owner away, narrow findings)** → approve, 0 findings. 135 :core:data tests. Owner confirmed defaults 1 min / 1 day / 6 h (2026-12-08). |
-| W-008 | done (2026-12-08, on `overnight/integration`) | T3: writer claude-sonnet-5-5 high: WeatherDashboardViewModel + immutable WeatherUiState (no place/loading/error/content with staleness, banner priority, refreshing), presentation on feature-local `@PresentationDispatcher`, next 24h in place zone, 7 local days (DST, offset-qualified repeated hour), SavedStateHandle restore + Zagreb demo default, minute re-evaluation, selection-scoped messages. Review codex: round 1 (2 major, 3 minor) → repair → round 2 approve. 44 feature tests. Combined with W-005: `clean qualityCheck assembleDebug assembleRelease` exit 0 (Hilt graph validated end to end). |
-| W-009 | done (2026-12-08) | T3: writer claude-opus-5-5 high: Weather home on the condition × day/night atmosphere (Fraunces hero numeral, acorn degree, provenance + Open-Meteo attribution), pinned app bar (transparent over hero, solid when scrolled, 2 dp refresh line without semantics), one sheet with hourly temperature curve + precipitation bars (list alternative, default at large font), 7-day range rows (tight/two-line), details tiles (no UV), banners by priority, loading/error/offline/empty states, pull-to-refresh, window-size-class adaptive layouts, reduced-motion aware motion, one-time load announcement. Reviews: codex code r1 (5 major, 2 minor) + antigravity emulator visual critique r1 (4 must) → repair; on-device ATF found 46 dp target → fixed; codex r2 approve; antigravity visual r2 approve ('meets premium bar for first P0 release'). API 37 emulator: app instrumented 6/6, DashboardAccessibilityChecksTest 8/8, live Open-Meteo data, 0 FATAL; 122 feature JVM tests. Fast-forwarded 97cc99d with owner approval; gate on main green. Follow-ups: 200 % 'View as chart' 12 dp indent; optional inline refresh spinner. Not run: TalkBack/Switch Access manual (W-019), API 33. |
-| W-010 | done (2026-12-08) | T3: writer antigravity gemini-4-neon high: PlaceSearchViewModel — NFC-trimmed query in SavedStateHandle, min 2 code points, 300 ms debounce, unique request generations (no settled-phase reuse), immutable per-request previous rows, publication on Main (search on presentation dispatcher via flowOn), offline/error/empty/results states, retry gated on current generation, stable ids, explicit-only selection, replaceable RecentSearches. Review codex: 6 rounds (r1–r5 state-machine/race defects; owner-approved extra rounds; last two fixes by lead with mutation-checked race + reducer tests) → r6 approve, 0 findings. 32 search tests. Fast-forwarded 94382e4 with owner approval; gate on main green. |
-| W-011 | done (2026-12-08) | T3: writer claude-opus-5-5 high: accessible city search screen (Navigation 3 key, shared-bounds bar transition, debounced results with stale-row guard, 'Updating results for …' at 0.8 dim ≥4.5:1, recents, offline/error/empty states), identity-based PlaceSelectionHandoff, focus return to the opener incl. after process recreation. Reviews: codex r1 (3 major + on-device contrast) → writer repair; codex r2: items 1,3,4 fixed, 2 partial (pick lost if the activity is recreated between pop and collection → carried into W-012 as a required test, owner decision); lead on-device found duplicate TalkBack labels on selector and rows → fixed 49e9fee, codex approve. API 37: search→select Split flow verified, Weather/Search ATF 17/17; 156 feature + 23 app JVM tests. Fast-forwarded 49e9fee with owner approval. Not run: antigravity visual critique (visuals unchanged since r1 PNGs), TalkBack manual (W-019). |
-| W-012 | done (2026-12-08) | T3: writer codex gpt-6.2-astra high (data, Room v2 + tested migration, domain PlaceLibrary, persisted recents/last selection/pick hand-off, expanded list-detail host, PlaceRestorationTest; stopped twice by Codex usage limits, lead finished validation) + claude-opus-5-5 UI pass to SCREENS §3 (saved rows, options menu = custom actions, relative age, bookmark toggle, undo restoring position). Reviews antigravity gemini-4-neon high: r1 request_changes (5 major: per-row flow + touchPlace churn, unserialized writes, hidden read error, stale pane search, reduced motion) → claude repair (13/13 fixed, mutation-checked tests); r2 request_changes (1 major stale WhileSubscribed replay + 3 minor + nit) → lead fix 9ab3fd9 (mutation-checked) → approve. Gate `qualityCheck assembleDebug assembleMinifiedSmoke` exit 0 (one transient lint-analysis crash on a prior run); API 37 connected app 8/8, feature 17/17. Fast-forwarded 9ab3fd9 with owner approval. Not run: screenshots of the repaired sheet (emulator held by another agent-device session), expanded-width capture (no tablet AVD), TalkBack manual (W-019). Follow-ups: network monitor for the offline line; Undo survives rotation/close; width-change UI test. |
-| W-013 | done (2026-12-08) | T3: writer claude-sonnet-5-5 (restarted after a Claude limit): optional 'Use my location' in search + welcome, platform LocationManager.getCurrentLocation (owner decision, no new deps) + async Geocoder name, 10 s timeout, fixes > 2 min rejected, 0.01° rounding in the adapter, never logged, kept out of recents/saved, late fix never beats a newer choice (CAS on selection mark), time zone from Open-Meteo timezone=auto for the rounded position with conservative offline fallback. Reviews antigravity: r0 approve + 6 minor (focus, double-read labels, resume binder calls, double-apply race, DE time-zone bug, weak test) → writer fixed with failing-first tests; r1 approve + 1 minor (call timeout) → lead fix 7453948. Gate exit 0; connected feature 23/23, app 8/8. Lead emulator walkthrough (API 37, public Zagreb centre via test provider): dialog only on tap, approximate grant, located → Zagreb + correct local time, timeout → Retry, deny → rationale → deny → Open settings, no prompt loop. Fast-forwarded 7453948 with owner approval. Not run: TalkBack manual (W-019), UI Automator CUJ 3 (W-015). |
-| W-014 | done (2026-12-08) | T3: writer antigravity gemini-4-neon high: event-driven NetworkMonitor (default-network callback, INTERNET+VALIDATED, registered before sampling) driving dashboard, saved-places Offline line and search offline state; stale/offline banner with cache age; debounced reconnect auto-refresh (connectivity generations, serialized on main; pending reconnect kept across in-flight refresh); 429 deadlines owned by the repository (`refreshAutomatically`); once-only polite 'Forecast updated' (independent of an Undo snackbar); focus kept across refresh/banner dismissal; expired coverage stated; 'tomorrow' in hourly summary and spoken hours (midnight/DST). Reviews codex gpt-6.2-astra: r1 4 major + 1 minor → repair; r2 2 major → repair (failing-first tests); r3 1 race → lead fix a85a6d6 → approve (round 3+ by lead exception, narrow timing findings). Gate exit 0; connected feature 25/25, app 8/8; writer emulator airplane-mode/reconnect walkthrough with light/dark captures. Fast-forwarded a85a6d6 with owner approval. Not run: TalkBack manual (W-019). |
-| W-015 | done (2026-12-09) | T3: writer codex gpt-6.2-sol high: 3 deterministic instrumented CUJs (`WeatherJourneysTest`: search→pick→current/hourly/daily; seeded cache + offline relaunch → cached forecast, offline banner with age, reconnect refresh; real system dialog denied twice → rationale → blocked → Open settings, no prompt loop, provider never called) on fixtures (in-process OkHttp interceptor, MutableClock, fake location), UI Automator 2.4.1 (owner-approved, androidTest only, AndroidX release notes). API 37 emulator: app 12/12, feature 29/29. Review agy claude-sonnet-5-5 → approve (stale-age check loose; Settings package hard-coded; `@Suppress(INVISIBLE_*)` reuse of internal Room providers → follow-up testFixtures). Fast-forwarded d288cea (overnight owner authorization); gate `qualityCheck assembleDebug assembleMinifiedSmoke` exit 0. Not run: API 33 (no image). |
-| W-016 | done (2026-12-09) | T3: writer codex gpt-6.2-astra (stopped by the Codex weekly limit; lead finished recording/validation): Roborazzi 1.79.0 (owner-approved new dependency; latest stable ≥ 2 weeks, verified at source) via `skwirl.screenshot` convention, which adds `verifyRoborazziDebug` to each module's quality gate; 48 deterministic goldens (dashboard content/loading/error/offline/expired, search results/empty/offline, saved-places sheet, location states; light/dark, compact/expanded, 200% font) with bundled fonts, en-US, UTC, fixed clock, reduced motion. ADR-0004 Accepted. Reviews antigravity: r0 approve + 4 minor/2 nit (gate wiring, silent skip, incoherent expired sample, saved-row H/L wrap, dark sheet scrim, docs) → claude-sonnet-5-5 fixes 1065ec6 → approve, 0 findings. Determinism: verify ×2 + --rerun-tasks pass, byte-identical re-record, swapped golden fails the gate. Gate exit 0. Fast-forwarded 1065ec6 with owner approval. Note: goldens recorded on macOS arm64; Linux CI may need a small threshold. |
-| W-017 | done (2026-12-09) | T3: writer antigravity gemini-4-carbon high (stopped by Gemini 5h quota; checkpoint 986cc93) → codex gpt-6.2-sol (resumed; sandbox denied Gradle) → lead validation: `weather_dashboard_load` + `city_search_response` traces through Diagnostics (fixed names/keys; values only from cache/source flags, typed error kinds, result-count buckets, outcomes; hostile-input tests), cancellation/supersession stop exactly once and rethrow, TelemetryConsent gating with per-trace consent generation (revoked traces dropped, never stop()), Firebase Performance Gradle plugin **not applied** (no automatic HTTP instrumentation of coordinate/query URLs; SDK kept for manual traces; ADR-0006 + OBSERVABILITY.md updated), raw Firebase reporter file-private. Fully drawn via `ReportDrawn` on first Content **or first-run NoPlace** (lead fix: welcome never reported before; deterministic reporter test, mutation-checked). Reviews codex fresh session: r1 request_changes (1 blocker consent revocation, 2 major HTTP-instrumentation override + sanitizer bypass, 1 minor) → codex repair → r2 approve (+ADR minor fixed by lead). Gate `qualityCheck assembleDebug assembleRelease` exit 0. Fast-forwarded 94ba84f (overnight authorization). Not run: live Firebase delivery (Q-005). |
-| W-018 | done (2026-12-09) | T3: writer claude-sonnet-5-5: Settings from a top-bar 'More options' menu — telemetry opt-in (off by default, backup-excluded SharedPreferences behind domain TelemetryConsent, applied at start and on change; 'Not available in this build' without Firebase), clear recent searches / clear cached forecasts (confirmed, saved places kept; dashboard drops retained state, in-flight refresh cannot write cleared data back, 429 holds survive), accurate provider disclosure, data sources, version, licences placeholder. 12 settings goldens; dashboard goldens re-recorded for the menu button. Review antigravity: approve + 1 minor + 2 nit (recorded as follow-ups). Gate exit 0 incl. verifyRoborazziDebug; writer: connected feature 29 + app 9, emulator walkthrough. Fast-forwarded 75da313 with owner approval. Not run: live Firebase collection (Q-005), TalkBack manual (W-019). |
-| W-019 | done with limits (2026-12-09) | T3: hands-on emulator audit blocked (Codex sandbox has no device access; agy-hosted Claude weekly quota exhausted; Gemini run hit DEVICE_IN_USE — B-11). Done instead: codex gpt-6.2-sol static audit of P0 screens + fixes with tests — Saved places returns focus to its opener (More options / place selector), single attribution link label with semantic click + role, single descriptive labels on Search Clear/Retry and Settings Retry via `buttonLabel()` (re-declares role + onClick; mutation-checked), pending sheet focus return dropped when leaving the dashboard. Lead caught `clearAndSetSemantics` on Material buttons dropping onClick. Reviews claude-sonnet-5-5 low: r1 request_changes (4) → codex repair → r2 approve. Evidence: connected API 37 feature 29/29 (ATF checks), app 11/13 (locationPermissionDenied blocked by held UiAutomation session B-11); Robolectric 200 % font/dark goldens. Fast-forwarded 0527d4c; post-integration gate (qualityCheck, debug/release/minifiedSmoke, androidTest compile) exit 0. **Not exercised (human pass required before submission):** TalkBack, Switch Access, Voice Access, Accessibility Scanner, physical keyboard on device, API 33. |
-| W-020 | partial (2026-12-10), P0 release gate open | Fresh clone `qualityCheck assembleDebug` passed with only sdk.dir. Hosted screenshot CI and the owner illustrations are now verified, and the README and demo have app media. API 37 Weather checks passed app 13/13 and feature 31/31. Remaining evidence includes API 33, the hands-on accessibility and native locale matrices, and final profile/performance validation. The owner permits independent Journey work while these checks remain open. |
-| W-024 | done (2026-12-09) | T3: writer codex gpt-6.2-sol high: decorative D-005 mark on first-run welcome (64 dp) and search idle/no-results (48 dp), fades in + rises 8 dp over 300 ms once per arrival, final frame under reduced motion, hidden at large font or sheets < 480 dp, no semantics, no Lottie (MOTION.md §10). Lead fixed a scope compile error + semantics test; goldens: search-empty ×4 re-recorded, welcome ×4 + search-idle ×4 new. Review claude-sonnet-5-5 low → approve (nits: keep mark copies in sync; heart-shaped tail gap for owner review B-2; optional small fallback illustration at large font). Fast-forwarded 4da9256; gate exit 0. |
-| V-001 | done (2026-12-10) | Owner-requested autonomous visual delivery. Writer claude-opus-5-5 in worktree `squad/V-001-official-visual-claude` (4 commits `6552314`, `ec0d945`, `2d5514a`, `05fdeff`), fast-forwarded with owner approval. Nine poses derived by `docs/design/mascot/build_mascot_assets.py` from the unchanged owner sheets (372 KB WebP); launcher (adaptive + themed) and splash use the Welcome bust (380 KB WebP), no delay; deterministic weather-aware pose + EN/HR remark (TalkBack reads the remark, art decorative, hidden for large text); transient 4.8 s Canvas sky scenes (draw phase only, reduced motion → none, end off screen, no replay on recreation). Lead on main after the fast-forward: `qualityCheck assembleDebug` exit 0, 694 unit tests, 0 failures, Roborazzi verified (34 goldens changed or added). Emulator API 37: light, dark, HR, largest font screenshots; startup A/B vs `2603a99` shows no measurable change (PERFORMANCE). Not run: independent cross-provider review, device capture on foldable/tablet, contrast during scene motion, TalkBack hands-on pass. Evidence: `.agents/state/runs/V-001/`. |
-| V-004 | done (2026-12-10) | Lead claude-opus-5-5, owner request, branch `feat/V-004-vivid-palette`. Persimmon accent replaces the brown acorn; clearer skies and blues. `contrast.py`: 6434 combinations, 0 failing. Goldens re-recorded. |
-| V-002 | done (2026-12-10) | Lead claude-opus-5-5. Splash: the whole mascot on a tiny planet (sun and cloud by day, moon and stars at night) in the 192 dp platform disc on a sky-coloured background, with a Fraunces "Skwirl" wordmark (6 paths, each 800 characters or fewer, checked against the font outlines). A 220 ms hop and 260 ms fade start at the first frame, with no delay. Welcome meadow on Canvas, playing once for 3.2 s, with a 228 dp mascot. Mobbin: Duolingo, Yazio, Octopus Energy, Keeta, Wolt, Yami. Higgsfield was unavailable (needs re-authorization). Emulator API 37: day and night splash video and the welcome meadow verified. Not run: TTID/TTFD re-measure, TalkBack hands-on, foldable or tablet capture, independent cross-provider review. |
-| V-003 | done (2026-12-10) | Lead claude-opus-5-5. Tapping the hero mascot (a labelled button, with replies on a polite live region): two replies, then a 5-line act of 1.8 s each with one spin, then back to the weather remark. EN and HR. Emulator API 37: a five-tap walkthrough on the Split dashboard. Gate for V-002, V-003 and V-004 on the branch: `qualityCheck assembleDebug` exit 0, 710 unit tests, 0 failures, Roborazzi verified. |
-| V-005 | done (2026-12-10, fast-forwarded to `62b0f76` with owner approval) | Lead claude-opus-5-5, owner request. The plain Fraunces splash wordmark became a launch intro: the squirrel bounds across the splash sky, each landing stamps paw prints, and a Titan One (OFL) "SKWIRL" letter springs out of them; a persimmon tail swoosh wipes the tracks and the scene fades into the app (2.3 s, tap to skip). Glyph outlines only, generated by `docs/design/wordmark/build_wordmark.py`; no new dependency. Starts at the platform splash hand-off; frame-stepped clock (100 ms cap). Off with reduced motion, touch exploration, benchmark builds and instrumented tests. Mobbin: Yazio, Keeta, Wolt. Gate on the branch: `qualityCheck assembleDebug` exit 0, 802 unit tests (720 Android debug + 82 JVM), 0 failures, Roborazzi verified with no golden changes (a first run failed detekt, which was fixed by splitting out `IntroSwoosh.kt`). Emulator API 37: light and dark cold start, tap-to-skip, first run to the welcome screen; README GIF refreshed. Not run: TTID/TTFD re-measure, TalkBack hands-on, foldable or tablet capture, independent cross-provider review. |
-| V-006 | done (2026-12-10; goldens `journey-trip-at-a-glance`/`journey-along-the-way` recorded by Linux CI run 48540391902 on `fb0d660`, Quality gate success) | Journey shares the Weather look: sky hero for the trip's worst stretch, arrival time as the hero numeral, mascot pose + remark from the worst hazard, sheet with rounded top, planner collapsed behind "Edit route", status-bar scrim once the sheet reaches it. Emulator API 37: light, dark. Lead claude-opus-5-5, on local `main` with V-006–V-008 as one candidate. Mobbin references consulted for map + summary and checkpoint strips. Gate `qualityCheck assembleDebug :app:compileDebugAndroidTestKotlin :feature:journey:compileDebugAndroidTestKotlin` exit 0 (838 JVM/Robolectric tests, 0 failures, 5 skipped); `:app:assembleRelease` exit 0, R8 `minifiedSmoke` on emulator API 37 plans Krk → Zagreb with the map drawn, no crash. Not run: Roborazzi verify (new goldens `journey-trip-at-a-glance`, `journey-along-the-way` and the changed departure picker must be recorded on Linux CI), connected tests, TalkBack hands-on, independent review. |
-| V-007 | done (2026-12-10; goldens `journey-trip-at-a-glance`/`journey-along-the-way` recorded by Linux CI run 48540391902 on `fb0d660`, Quality gate success) | MapLibre 13.8.0 map on OpenFreeMap (hazard-coloured route, selectable checkpoint dots, dark style, attribution), "Trip at a glance": worst-risk badge, calm share, schematic, StatTiles "182.6 km" / "2h 30m" (TalkBack hears full words; drive rounded like the hero). Includes the OSRM fix: the full overview repeats vertices with 0 m / 0 s segments, which the route model rejected → "routing service could not return a route" for real places; the parser now merges them (fixture test). Emulator: Krk → Zagreb demo and Zagreb → Pula picked from search both plan via OSRM. |
-| V-008 | done (2026-12-10; goldens `journey-trip-at-a-glance`/`journey-along-the-way` recorded by Linux CI run 48540391902 on `fb0d660`, Quality gate success) | "Along the way" horizontal checkpoint strip (place or "13.2 km", time, sky, "11°", risk icon) with one detail card (icon + big temperature + condition, reasons with icons, no "0 km" at the origin); Smart Departure as one card with "More options"; departure controls compact; "About this forecast" collapsed. 9 unused EN/HR strings and the stale `journey-checkpoint-timeline` golden removed. |
-| V-009 | done (2026-12-10; on local `main`) | Owner: map did not tell stops apart; Smart Departure hid "tomorrow". Map labels (MapLibre SymbolLayer, OpenFreeMap "Noto Sans Bold" glyphs) name origin, stops and destination with their temperature ("Rijeka 11°") and give other checkpoints their temperature; selected and places win collisions; no labels on the glyph-less fallback style. Smart Departure shows "Tomorrow" above the time and the button reads "Apply tomorrow's departure at 06:07"; the selected state and the hero read "Tomorrow · 06:07" / "Leave tomorrow at 09:11". Lead claude-opus-5-5. `qualityCheck` exit 0; `:feature:journey:testDebugUnitTest` 25 tests, 0 failures (new `JourneyDepartureDayTest`, map-model test checks places + JSON escaping). R8 `minifiedSmoke` on emulator API 37, HR: Krk → Rijeka (20 min) → Zagreb labels in light and dark, "Sutra" + button + hero after applying. Not run: Roborazzi verify (unchanged scenes: no map, same-day times), TalkBack hands-on, independent review. |
-| V-010 | done (2026-12-10; on local `main`) | Owner: save journeys like cities. Room `saved_journeys` (schema 3, AutoMigration 2→3, places + stop minutes as JSON, newest first; an undecodable row is skipped, an unreadable store shows no list). Hero "Save trip"/"Saved" toggle next to "Edit route" (one TalkBack checkbox); "Saved trips" card on the empty planner: a tap fills places + stop times and plans from now; remove (✕, "Remove Krk → Zagreb") and un-saving show Undo until dismissed; failed writes show a snackbar. Deviation: no custom name (named by places; same places = same trip, re-save updates stop times). Lead claude-opus-5-5. `qualityCheck` exit 0; `:core:data` 252 tests and `:feature:journey` 30 tests, 0 failures (new `RoomSavedJourneyLibraryTest` 4 incl. migration, `JourneySavedTripsTest` 5). R8 `minifiedSmoke` on emulator API 37, HR: saved Krk → Rijeka (20 min) → Zagreb, relaunched, list row "Krk → Zagreb · Usput: Rijeka" planned it again; un-save → "Putovanje Krk → Zagreb je uklonjeno" + Poništi restored it. Not run: Roborazzi (no new golden scene), TalkBack hands-on, independent review. |
-| V-011 | done (2026-12-10; on local `main`) | Owner: "A6 · near Delnice" instead of "km 50". Road from routing `steps=true` (ref, else name, scaled per leg, merged spans, `ProvidedRoute.roadAt`); town from the platform Geocoder `locality` only, coarse 0.01°, one at a time, LRU 512, failures retried (`RouteTowns`). Between places the title is "D102 · blizu mjesta Šmrika" and the chip shows the town; offline it falls back to "Kontrolna točka N" + km. ADR-0015. Deviation: platform Geocoder instead of Photon/Nominatim (no new provider or terms). Lead claude-opus-5-5. `qualityCheck` exit 0; `:core:domain` 86, `:core:data` 254, `:feature:journey` 33 tests, 0 failures (new `RouteTownsTest` 3, `OsrmRoutingTest` +2 steps fixtures, `JourneyRoadsideTest` 3). R8 `minifiedSmoke` on emulator API 37, HR, saved Krk → Rijeka → Zagreb over live OSRM: "D102 · blizu mjesta Sršići/Šmrika", "D404 · blizu mjesta Rijeka", "A1 · blizu mjesta Draganić/Demerje", detail "D102 · blizu mjesta Šmrika · 27,7 kilometara". Not run: Roborazzi (scenes unchanged), TalkBack hands-on, independent review. Follow-up: a checkpoint "blizu mjesta Rijeka" before the Rijeka stop can read like the stop. |
-| V-012 | done (2026-12-10; on local `main`) | Owner: closed bridge/tunnel/section next to the weather, worldwide. Mapbox route now `driving-traffic`: leg `incidents` placed by annotation distances (CLOSED/WORKS/RESTRICTED/INCIDENT; OSRM = null, shown as "closures unknown", never "none"). OSM bridges and tunnels ≥ 500 m via FOSSGIS Valhalla `trace_attributes` (190 km slices, ≤ 10, 1 req/s, generic User-Agent, attribution + "Fix the map"), looked up after the plan is shown; failure = "couldn't be checked". Pure `roadNotices`: a bridge is exposed under WIND_GUST/POTENTIAL_FREEZING ≥ CAUTION at its checkpoints, following the selected departure. Summary "Road status" section (closures first, ≤ 3 + "+N") and per-checkpoint notices in the detail card. ADR-0016. Deviations: no single `RoadStatusProvider`; passes not covered. Lead claude-opus-5-5. `qualityCheck` exit 0; `:core:domain` 90, `:core:data` 259, `:feature:journey` 38 tests, 0 failures (new `RoadNoticesTest` 4, `ValhallaRoadStructuresTest` 4, Mapbox incidents fixture, `JourneyRoadStatusTest` 5). Goldens unchanged (3/3 local). R8 `minifiedSmoke` on emulator API 37, HR, owner's Mapbox token (local.properties only), saved Krk → Zagreb: "Nema prijavljenih zatvaranja ni radova (Mapbox promet)", "Uz prognozu provjereno: 7 dugih mostova i 10 tunela" with attribution; no exposure (calm forecast). Not run: TalkBack hands-on, independent review, Linux CI (not pushed). Also: CI run 48543361149 on `837ce5d` failed on the stale `journey-departure-picker` golden (old "Jan 3, 2026" text); fixed locally in `09a5f99` with CI's own `_actual` image. |
-| V-013 | done (2026-12-10; on local `main`) | Owner: Settings keeps only Language and About; legally required attributions behind a "Data sources" page; Settings reachable from Journey. Privacy group (clear actions, provider paragraphs) removed; "Data sources" row opens an in-destination page (credits + links: Open-Meteo, CC BY, GeoNames, OSM copyright, Mapbox, Fix the map, OFL; what each service receives, Firebase only when available); diagnostics switch kept under About only when Firebase is configured. Journey hero gear → `JourneySettingsKey` on Journey's stack. Decisions in the log (SPEC §9 clear deviation). Lead claude-opus-5-5. `qualityCheck :app:compileDebugAndroidTestKotlin :feature:weather:compileDebugAndroidTestKotlin` exit 0, 866 JVM/Robolectric tests, 0 failures, 5 skipped (`SettingsUiTest` 11, `SettingsViewModelTest` 6, `SettingsNavigationTest` 2). 12 settings goldens re-recorded on macOS (Linux CI decides). R8 `minifiedSmoke` on emulator API 37, HR: Putovanje → gear "Postavke" → Jezik + O aplikaciji → "Izvori podataka" page → back → Postavke → back → Putovanje. Not run: connected tests (`SettingsFlowTest`, `SettingsAccessibilityChecksTest` updated, compiled only), TalkBack hands-on, independent review. |
-| V-014 | done (2026-12-10; on local `main`) | Owner: Journey risk labels look better. Filled shape-coded `HazardIcon` (disc+bar, triangle+!, octagon+!, rounded square+?; accent sign + container mark), borderless tinted `HazardBadge` with a SemiBold word, filled signs on checkpoint chips and reason lines, and route legend as tinted pills (sign + word + line pattern). Mobbin references are in the task file. "Najgori sat · %s" becomes "Rizik prema prognozi za %s" / "Risk from the %s forecast", shown only for Caution or High. Lead claude-opus-5-5. `qualityCheck` + `compileDebugAndroidTestKotlin` (journey, designsystem, app) exit 0. Journey goldens (3) re-recorded on macOS; Linux CI decides on the next push. R8 `minifiedSmoke` on emulator API 37, HR: summary badge, legend pills, Smart Departure "Oprez" triangle, "Usput" cards checked. Not run: connected tests, TalkBack, independent review. |
-| V-015 | done (2026-12-10; on local `main`; live check is the owner's, Q-005) | Owner: Crashlytics ready to switch on. Existing T-009/W-017/W-018 wiring checked. Gap closed: fatal crashes went to Crashlytics with their messages, which could hold place names, queries or coordinates. Now `SanitizingCrashHandler` (`:core:data`) wraps the Crashlytics handler from a configured-build startup task, so fatals carry class names and stack frames only (`SanitizingCrashHandlerTest` 2). `docs/OBSERVABILITY.md` owner setup covers packages to register and a code-free test crash via `adb shell am crash`. Lead claude-opus-5-5. Synthetic config outside the repo: `:app:assembleDebug :app:assembleMinifiedSmoke` exit 0. Default path: `qualityCheck :app:compileDebugAndroidTestKotlin` exit 0. Not run: live delivery (B-4, Q-005). |
-| R-001 | done (2026-12-11; branch `fix/journey-resilience`) | Owner's APK review and testers' notes. Journey: the offline demo is a fallback for any live provider, not a loop; a planned trip survives process death (`journey.trip`: unstarted trips are planned again, started ones keep their departure); "Leave now" refreshes again after a failure; road status shows when it was checked. The trip's start defaults to the selected Weather place; a "New trip" action resets the form; saved trips open from a hero bookmark button at any time. Small fixes: opaque status-bar band once the list scrolls, hint under the disabled date/time control, the map is no longer announced (MapLibre's English description), "Basemap unavailable" overlay, saved-trip accessible name = visible label, HR "stajalište" throughout, "Show/Hide details", diagnostics revocation text only when on, approximate location only, Crashlytics/Performance state excluded from backup and device transfer. Lead claude-opus-5-5. Gate `:core:domain:test :core:data:testDebugUnitTest :feature:weather:testDebugUnitTest :feature:journey:testDebugUnitTest :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin lintDebug detekt -Pskwirl.disableFirebase=true` exit 0: 90 / 275 / 340 (2 skipped) / 44 / 42 tests, 0 failures. Emulator API 37 debug: demo Krk → Zagreb, Save trip, New trip reset, saved-trips card, status-bar band. Not run: Journey goldens (Linux CI on push), connected tests, TalkBack. |
-| R-002 | done (2026-12-11; `e4c6c34`) | Testers: city search gave distant results ("Biograd" from Zagreb, "Vrh" on Krk). Open-Meteo has no proximity parameter, so 100 candidates are ranked on the device (`PlaceRanking.kt`): settlements only, name match, log population, distance to the reference point, device region; same-name rows disambiguated by admin2. The point never leaves the device. Weather uses the shown or last chosen place, Journey the trip's start. Writer T3 claude-opus-5-5 high (worktree); lead collapsed the two `search` overloads into one with `near = null`. Recorded fixtures `geocoding_{biograd,vrh,zagreb}.json`, `PlaceRankingTest`. Same gate as R-001. |
-| R-003 | done (2026-12-11) | Read-only principal-level code review (independent provider). Findings 1–6 fixed in R-001/R-002. Follow-ups 7, 8, 10–13 fixed: atomic `SavedJourneyLibrary.toggle` (two quick taps alternate), a failed saved-trips read keeps the last list and retries instead of showing an empty list, map line unwrapped across the antimeridian with camera bounds fitted once per route, map line and dots recomputed separately, benchmark pins its app locale to en-US, the unused Journey placeholder screen removed. Item 9 (one persistence path for the Weather selection) deferred: the selection state machine is covered by race tests and a refactor this late risks more than it saves. `qualityCheck :benchmark:assemble :app:compileDebugAndroidTestKotlin` exit 0. |
-| W-023 | done (2026-12-09) | T3: writer codex gpt-6.2-sol (sandbox: no Gradle → lead validated, recorded 8 goldens, fixed 2 tests): 429-after-clear keeps the rate-limit message without overwriting a newer success; selected place kept after cache clear; forecast/time-zone/search HTTP clients built on IO at first use (no main-thread construction); snapshot invariant messages redacted; attribution link guarded with a notice; day-count heading derived from data; coherent wind-unavailable tile; 4 dp settings gap. Snackbar-replacement nit reverted (test failed with fix) → follow-up. Reviews claude-sonnet-5-5 low: r1 request_changes (1 major eager OkHttp in Location/Search, 2 minor, 1 nit) → codex repair → r2 approve (nit fixed by lead). Fast-forwarded ebc77ec; post-integration gate on main `qualityCheck assembleDebug assembleRelease assembleMinifiedSmoke` exit 0 (covers W-017 + W-023). |
-| W-022 | integrated (2026-12-09; remaining manual release evidence tracked by W-020) | `f5256f4`; EN/HR with native LocaleManager, device default and Settings selector. Independent code review approved; requested Croatian corrections verified. Candidate quality, Roborazzi, debug/release/review/minifiedSmoke builds and API 37 connected tests (app 13/13, Weather 31/31) passed. |
-| W-021 | done (2026-12-08, on `overnight/integration`) | T3: writer claude-opus-5-5 high (resumed after Claude limit): bundled subset Fraunces + Inter (OFL 1.1, google/fonts @1179807583d5, 386,772 B, reproducible script), v2 type roles + hero text styles, hero/sheet/tile/chart roles, 16 condition × day/night atmospheres, `AtmosphereBackground` (crossfade, one-off glow settle, reduced motion, pause off-screen), refined components, night icons, previews + opt-in Robolectric capture (71 PNGs/iteration, 4 iterations). Reviews: codex code r1 (3 major) + antigravity visual critique (4 must) → writer repair; codex r2 (1 major, glow-less arrival) → lead fix with mutation-checked test → codex r3 approve. Dark day glows changed to cool azure (contrast 6440/0 failing). Gate on integration: `qualityCheck assembleDebug assembleRelease assembleReview assembleMinifiedSmoke` exit 0. 65 designsystem tests. |
-| J-001 – J-004 | done (2026-12-09) | Integrated at `b553079`; route geometry, timed checkpoints, hazard evaluation and zone merging, including J-001/J-002 repairs and accepted ADR-0012. See run routing logs. |
-| J-005 | integrated (2026-12-09) | `a991663`; independent fresh Codex review approved after automatic review denied external source access. Candidate Gradle gate passed and three synthetic routes were found in the debug APK. Live Mapbox is pending credentials. ADR-0013 remains proposed. |
-| J-006 | integrated (2026-12-09) | `306c231`; owner-authorized final Codex review approved the exact patch. The HTTP-boundary 429 hold preserves Weather retry behavior and survives cancellation. Full gate passed in a fresh Gradle process; route repository 13/13 and sampler 3/3. |
-| J-007 | integrated (2026-12-09) | Planning orchestrates route, checkpoints, forecast prefetch and hazard assessment. Offline reevaluation makes zero provider calls. Independent round 2 approved after input-only Android saved-state restoration moved to J-008. Full Gradle gate and debug assembly passed in a fresh process. |
-| J-008 | integrated (2026-12-10) | Localized planner, saved-state restoration and app wiring. Independent source round 2 approved. Full `qualityCheck assembleDebug :feature:journey:assembleDebugAndroidTest` passed. API 37 connected tests 5/5, including keyboard focus and touch error reveal, with ATF enabled. JVM/Robolectric tests 9/9. Manual TalkBack remains open. |
-| J-009 | integrated (2026-12-10) | EN/HR accessible checkpoint timeline, raw forecast reason hours, stable selection and in-memory Start/End. Independent source review approved. Host quality and debug build passed after targeted lint and Detekt repairs. API 37 connected suite 6/6 with ATF. |
-| J-011 | integrated (2026-12-09) | 49 offline departure slots approved independently by Codex under an owner-authorized cross-provider exception. Standalone domain tests 79/79; lead Gradle slot tests 4/4 and full quality gate exit 0. Host-only timing and its limits are in PERFORMANCE. |
-| J-010 | in-progress (orchestrator: claude-lead, from t3code 2026-12-10) | No-token schematic implemented against J-009. Read-only review identified marker overlap at 100 checkpoints. Lead moved markers to their own lane and added a dense-route rendering assertion. Independent round 2 approved. Host and device gates pending. The configured renderer has a separate isolated worker after public Maven checks cleared. |
-| J-012 | in-progress (orchestrator: claude-lead, from t3code 2026-12-10) | Lead repaired an independently found Start/replay race and date boundary crash. Latest full host gate passed with 12/12 Journey JVM tests, including zero replay requests and paused-dispatcher Start coverage. Summary reads the selected evaluation. Critical review and device gate pending. |
-| J-013 | in-progress (orchestrator: claude-lead, from t3code 2026-12-10) | Writer hit its usage limit after exporting the exact nine-file candidate. Combined targeted Gradle passed domain tests 83/83, Journey JVM 14/14 and built the device-test APK. Critical review and full gates pending. Automatic approval review rejected Claude source egress. |
-| J-014 | in-progress (orchestrator: claude-lead, from t3code 2026-12-10) | The t3code squad hit its usage limit, so the Claude lead reviewed the combined J-010–J-014 candidate (changes requested) and repaired it. Smart-departure ranking and the arrival deadline moved into the view model on the injected dispatcher, and the deadline now survives a refresh. Map-ready now spans plan publish to first draw, and a replaced plan cancels it. The slider no longer writes state during composition. The Roborazzi test moved to `testDebug`. Three view-model tests were added. Full host gate `qualityCheck assembleDebug :app:compileDebugAndroidTestKotlin` passed with exit 0. Not run: device CUJ, connected tests. Journey goldens are being recorded on CI branch `screenshots/journey`. Per SPEC §9.1, no recompute or gesture trace is added. |
-| J-015 | done | Keyless OSRM routing for any two places, nearby demo preset only when OSRM is unreachable (ADR-0014); exact-name search results first. Emulator: Zagreb → Pula from search, 268.2 km, labelled OSRM. `qualityCheck` green 2026-12-10. |
-| G-001 – G-007 | deferred (owner 2026-12-09: optional backlog, not scheduled) | |
-| X-001 – X-006 | deferred (owner 2026-12-09) | |
-| Q-001 – Q-002 | Q-001/Q-002 done for the Weather development build (2026-12-09; final candidate validation open) | T3: writer codex gpt-6.2-sol (sandbox: no Gradle/device → lead ran everything on emulator-5554 API 37): `:benchmark` (Macrobenchmark 1.5.0, baselineprofile 1.5.0, ProfileInstaller 1.4.1), benchmark-only fixture seeding via launch extra registered per variant (`androidComponents.onVariants`; build-type source sets leaked — lead fix), Baseline Profile 27,556 rules + Startup Profile 22,762 rules generated offline (b67c017 journeys), packaged in release (`assets/dexopt/baseline.prof` 10,533 B + `.profm`), StartupBenchmark COLD/WARM/HOT × None vs Partial(Require), DashboardScroll + PlaceSwitch FrameTimingMetric. Emulator development evidence (no improvement claim): TTID median COLD 950 vs 913 ms, WARM 623 vs 937 (noisy), HOT 383 vs 390; A later API 37 run recovered at takeover includes cold/warm TTFD and both scroll compilation modes. The rebuilt release APK packages the regenerated profile. Reviews claude-sonnet-5-5 low: r1 request_changes (BLOCKER: lead had committed benchmark/build → removed from history before sharing; naming, measure-block lookups, selectors) → codex repair + lead lint fixes → r2 approve. Fast-forwarded 1309ad4; post-integration gate exit 0. Fresh `754f6ad` Firebase-disabled release assembly passed and packaged `baseline.prof` (10,569 B) and `baseline.profm` (651 B). Both versioned profile text inputs were present. Final regeneration and physical-device numbers pending. |
-| Q-003 – Q-004 | todo | |
-| Q-005 | in-progress (Crashlytics verified 2026-12-10) | Lead claude-opus-5-5 with the owner's Firebase project (config local, ignored by Git). Debug build on emulator API 37, consent on, `adb shell am crash`: Crashlytics received the sanitized `unknown:…CrashedByAdbException` (enqueue logged); owner saw the issue in the console. Evidence: `docs/OBSERVABILITY.md` §6. Pending: Performance console traces, release mapping upload. |
-| Q-006 | todo | |
+### Squad setup
 
-Expand a range row into individual rows when its first task starts.
+| ID | Status | Evidence |
+|---|---|---|
+| S-001 | done (2026-12-07) | Claude Code, Codex and Antigravity CLIs signed in with subscriptions only; no API keys in the environment. |
+| S-002 | done (2026-12-07) | Android CLI and the official `android-cli` and `agp-9-upgrade` skills installed; every project skill discovered by each provider. |
+| S-003 | done (2026-12-07) | Mobbin MCP verified from Claude; Lottie MCP checked in D-004 and not needed. |
+| S-004 | done (2026-12-07) | A read-only brief returned schema-valid results from all three providers; schema portability fix in `templates/SCHEMAS.md`. |
+| S-005 | done (2026-12-07) | Claude did step 1 and checkpointed; Codex resumed from the checkpoint alone and did step 2 without duplication. |
+| S-006 | done (2026-12-07) | Two writers in parallel worktrees, `main` untouched. Finding: workers don't commit, the lead does. |
+| S-007 | done (2026-12-07) | A seeded off-by-one and a false "tests pass" claim: both reviewers returned `request_changes` naming the two defects; read-only modes blocked writes. |
+| S-008 | done (2026-12-07) | Writer killed mid-run after its checkpoint; another provider finished steps 2–5 with no duplicates. |
+| S-009 | deferred | Retrospective on the squad protocol; superseded by running it in T3 Code. |
+
+### Foundation
+
+| ID | Status | Evidence |
+|---|---|---|
+| T-001 | done (2026-12-07) | Template import, hardened `.gitignore`, SPEC and planning docs; no secrets tracked. |
+| T-002 | done (2026-12-07) | Kotlin 2.5.0, JDK 17 toolchain, compileSdk 37.1 / target 37 / minSdk 33. Clean debug and release build, tests and lint pass. |
+| T-003 | done (2026-12-07) | Spotless + ktlint + Compose rules for Kotlin and KTS (ADR-0005). |
+| T-004 | done (2026-12-07) | Android Lint gate on debug and release, no baseline; a planted unused string fails the build. |
+| T-005 | done (2026-12-07) | Detekt 1.23.8 with Compose rules, no baseline; planted violations fail. No type resolution on Kotlin 2.5 (ADR-0005). |
+| T-006 | done (2026-12-07) | coroutines-test, Turbine, AndroidX Test, Kover; root `qualityCheck`. |
+| T-007 | done (2026-12-07) | `build-logic` conventions; `:core:domain` (pure JVM), `:core:data`, `:core:designsystem`, `:core:testing`, `:feature:weather` (ADR-0002). |
+| T-008 | done (2026-12-07) | Hilt + KSP, injected `Clock` and dispatchers; StrictMode and LeakCanary in debug only (none in the release dex). |
+| T-009 | done (2026-12-08) | Firebase Crashlytics / Performance applied only when a config file exists; otherwise a no-op `Diagnostics` and nothing Firebase on the classpath (ADR-0006). |
+| T-010 | done (2026-12-08) | R8 + resource shrinking (release 4.6 → 2.6 MB), `review` build type, cleartext forbidden, `minifiedSmoke` self-test of the minified Hilt graph. |
+| T-011 | done (2026-12-09) | GitHub Actions pinned by SHA, wrapper validation, fails if a Firebase config is committed, `qualityCheck` + release + `minifiedSmoke`; Renovate with a 14-day minimum age. |
+| T-012 | done (2026-12-07) | Gradle wrapper 9.9.3 with a pinned distribution checksum. |
+| T-013 | todo | Detekt 2.x once a stable release supports AGP 9 built-in Kotlin. |
+| T-014 | done (2026-12-08) | KSP 2.3.15 incremental failure reproduced (google/ksp#3334); build-logic deletes the empty output directory that triggers it. Removal condition in ADR-0002. |
+
+### Design
+
+| ID | Status | Evidence |
+|---|---|---|
+| D-001 | done (2026-12-07) | RainViewer research: 14 sourced observations and API terms ([DESIGN_RESEARCH](DESIGN_RESEARCH.md)). |
+| D-002 | done (2026-12-07) | 15 Mobbin queries, 38 cited references across 9 areas. |
+| D-003 | done (2026-12-07) | [SCREENS](design/SCREENS.md) and [TOKENS](design/TOKENS.md): light and dark roles; hazard levels as icon + word + colour; `contrast.py` checks every pair. |
+| D-004 | done for P0 (2026-12-08) | [MOTION](design/MOTION.md); native Compose motion only, no Lottie dependency. |
+| D-005 | done (2026-12-09) | Adaptive and themed launcher icon, platform splash; replaced by the owner's mascot in V-001. |
+| D-006 | done (2026-12-07) | [ACCESSIBILITY](ACCESSIBILITY.md) checklist, test methods and matrix. |
+
+### Weather (P0)
+
+| ID | Status | Evidence |
+|---|---|---|
+| W-001 | done (2026-12-07) | Pure-Kotlin weather and place model, all WMO codes, freshness policy, typed errors; DST tests for Zagreb and Lord Howe (ADR-0008). |
+| W-002 | done (2026-12-07) | Open-Meteo forecast client: UTC instants, nulls kept, mismatched arrays dropped per variable, typed errors incl. 429 Retry-After, cancellation propagated (ADR-0009). |
+| W-003 | done (2026-12-08) | Open-Meteo geocoding with same-name disambiguation; the query is never logged. |
+| W-004 | done (2026-12-08) | Room cache: normalised tables, transactional replace, coverage checked on read, LRU of 20 places + 7-day age (ADR-0011). |
+| W-005 | done (2026-12-08) | Offline-first repository: the cache is the single source of truth, one in-flight refresh per place, 429 hold, partial-forecast protection. |
+| W-006 | done (2026-12-07) | Design system: tokens as Material 3 schemes, components, original weather and hazard icons. |
+| W-007 | done (2026-12-08) | Navigation 3 shell, back stack saved per destination, adaptive bar / rail, edge-to-edge, predictive back (ADR-0010). |
+| W-008 | done (2026-12-08) | Dashboard view model: immutable state, next 24 h in the place's zone, 7 local days, restored after process death. |
+| W-009 | done (2026-12-08) | Weather home: condition × day/night atmosphere, hourly curve with a list alternative, 7-day ranges, details, every state; adaptive layouts. |
+| W-010 | done (2026-12-08) | Search view model: debounce, request generations, explicit selection; six review rounds on race conditions, each with tests. |
+| W-011 | done (2026-12-08) | Accessible search screen; focus returns to the opener. |
+| W-012 | done (2026-12-08) | Saved places and recents in Room (schema 2 with a tested migration); undo restores the position. |
+| W-013 | done (2026-12-08) | Optional "Use my location": platform `LocationManager`, rounded to 0.01°, never logged or saved; denial handled without a prompt loop. |
+| W-014 | done (2026-12-08) | Network monitor, stale / offline banner with the cache age, refresh on reconnect. |
+| W-015 | done (2026-12-09) | Three instrumented CUJs on fixtures (search → forecast, offline relaunch, location denial). API 37: app 13/13, feature 31/31. |
+| W-016 | done (2026-12-09) | Roborazzi goldens: light / dark, compact / expanded, 200 % font (ADR-0004). Linux CI is the golden source. |
+| W-017 | done (2026-12-09) | Manual performance traces with fixed names and allow-listed values; revoking consent drops traces. |
+| W-018 | done (2026-12-09) | Settings with opt-in diagnostics; trimmed in V-013. |
+| W-019 | done with limits (2026-12-09) | Static accessibility audit and fixes with tests; ATF checks on API 37. The hands-on pass is Q-003. |
+| W-020 | partial | README, TESTING and DEMO with app media; a fresh clone builds with only `sdk.dir`. Open: API 33, hands-on accessibility (Q-003), release validation (Q-004). |
+| W-021 | done (2026-12-08) | Bundled Fraunces + Inter (OFL), type roles, 16 sky atmospheres, reduced-motion aware. |
+| W-022 | done (2026-12-09) | English and Croatian with native per-app language; on API 37 both the in-app selector and Android Settings apply. |
+| W-023 | done (2026-12-09) | Defect batch: rate-limit message after clearing the cache, HTTP clients built off the main thread, redacted invariant messages. |
+| W-024 | done (2026-12-09) | Decorative mascot on the welcome and empty-search screens. |
+
+### Visual refresh and owner review
+
+| ID | Status | Evidence |
+|---|---|---|
+| V-001 | done (2026-12-10) | Owner's mascot: nine poses derived by a script from the original sheets, weather-aware pose and remark, Canvas sky scenes that play once. |
+| V-002 | done (2026-12-10) | Splash scene and welcome meadow; the exit starts at the first frame. |
+| V-003 | done (2026-12-10) | Mascot easter egg: labelled button, polite live region, plays once. |
+| V-004 | done (2026-12-10) | Persimmon accent and clearer skies; `contrast.py`: 6434 pairs, 0 failing. |
+| V-005 | done (2026-12-10) | 2.3 s skippable launch intro with a glyph-outline wordmark; off with reduced motion and TalkBack. |
+| V-006 | done (2026-12-10) | Journey shares the Weather look: sky hero for the worst stretch, arrival time as the hero numeral. |
+| V-007 | done (2026-12-10) | MapLibre map on OpenFreeMap with a hazard-coloured route; trip summary. Fixed repeated OSRM vertices. |
+| V-008 | done (2026-12-10) | "Along the way" checkpoint strip with one detail card. |
+| V-009 | done (2026-12-10) | Map labels for places and temperatures; Smart Departure says "tomorrow". |
+| V-010 | done (2026-12-10) | Saved trips in Room (schema 3, auto-migration), undo on remove. |
+| V-011 | done (2026-12-10) | Road and nearest town at each checkpoint ("A6 · near Delnice") (ADR-0015). |
+| V-012 | done (2026-12-10) | Road status: Mapbox closures when configured, OSM bridges and tunnels via Valhalla; "unknown" is never shown as "none" (ADR-0016). |
+| V-013 | done (2026-12-10) | Settings trimmed to Language and About; a Data sources page with the required attributions. |
+| V-014 | done (2026-12-10) | Shape-coded risk signs that carry the word, never colour alone. |
+| V-015 | done (2026-12-10) | Fatal crashes reach Crashlytics without messages (class names and frames only). |
+| R-001 | done (2026-12-11) | Owner's APK review and testers' notes: the offline demo is only a fallback, trips survive process death, "New trip", saved trips always reachable, approximate location only, and smaller fixes. |
+| R-002 | done (2026-12-11) | Search results ranked on the device by name match, settlement size and distance; the reference point never leaves the device. |
+| R-003 | done (2026-12-11) | Independent principal-level code review. Findings 1–6 fixed in R-001 / R-002. Follow-ups fixed: atomic saved-trip toggle; a failed saved-trips read keeps the last list and retries; map line across the antimeridian; camera fitted once per route; benchmark locale pinned; unused placeholder removed. Item 9 (one persistence path for the Weather selection) deferred: the selection is covered by race tests, and a refactor this late risks more than it saves. `qualityCheck :benchmark:assemble :app:compileDebugAndroidTestKotlin` exit 0. |
+
+### Journey
+
+| ID | Status | Evidence |
+|---|---|---|
+| J-001 – J-004 | done (2026-12-09) | Route geometry index, timed checkpoints, hazard evaluation and zone merging; RiskProfile v1 (ADR-0012). |
+| J-005 | done (2026-12-09) | Mapbox Directions client and offline demo routes (ADR-0013). |
+| J-006 | done (2026-12-09) | Batched route forecasts and offline sampling; cancellation-safe 429 hold. |
+| J-007 | done (2026-12-09) | Planning use case; offline re-evaluation makes zero provider calls. |
+| J-008 | done (2026-12-10) | Localized planner and input restoration; API 37 connected 5/5 with ATF. |
+| J-009 | done (2026-12-10) | Accessible checkpoint timeline; API 37 connected 6/6. |
+| J-010 | done (2026-12-10) | Route schematic without a token; markers on their own lane at 100 checkpoints. |
+| J-011 | done (2026-12-09) | 49 offline departure slots; 100-checkpoint evaluation p95 0.33 ms on the host. |
+| J-012 | done (2026-12-10) | Departure controls; a Start / replay race and a date-boundary crash fixed with tests. |
+| J-013 | done (2026-12-10) | Smart Departure ranking in the view model, on the injected dispatcher. |
+| J-014 | done (2026-12-10) | Map-ready trace; Journey goldens recorded on Linux CI (`84081bf`). Device CUJ not run. |
+| J-015 | done (2026-12-10) | Keyless OSRM routing for any two places (ADR-0014). |
+
+### Quality and release
+
+| ID | Status | Evidence |
+|---|---|---|
+| Q-001 – Q-002 | done (2026-12-09) | `:benchmark` module; Baseline and Startup Profiles packaged in release; startup and frame-timing benchmarks. Emulator numbers only ([PERFORMANCE](PERFORMANCE.md)). |
+| Q-003 | todo | Hands-on accessibility pass. |
+| Q-004 | todo | Release validation: merged manifest, secrets scan, minified smoke, licences. |
+| Q-005 | in-progress | Crashlytics delivery verified with the owner's project; Performance traces and mapping upload pending. |
+| Q-006 | todo | Final docs and handoff. |
+| G-001 – G-007 | deferred (owner, 2026-12-09) | Live Trip Guard and replay: optional backlog. |
+| X-001 – X-006 | deferred (owner, 2026-12-09) | Optional integrations. |
 
 ## Decisions log
 
-- 2026-12-11 — R-001/R-002, from the owner's APK review:
-  - **Approximate location only.** The app asks for `ACCESS_COARSE_LOCATION` and no longer declares FINE: a weather
-    place is a town. This deviates from SPEC §189, which lists FINE for a future monitoring service; that service
-    would add it back with its own rationale.
-  - **The offline demo is a fallback, never the route.** Every live provider is wrapped so the demo is used only when
-    it fails offline, and the result is labelled as the demo.
-  - **Restore re-plans.** After process death an unstarted trip is planned again from its form, so "leave now" means
-    the time of the restore; a started trip keeps its departure. Plans are not persisted, only the inputs.
-  - **Search ranks on the device.** Open-Meteo cannot rank by proximity, so the reference point is used locally and
-    never sent.
+Newest first. Decisions with alternatives worth recording are ADRs in [`docs/adr/`](adr/).
 
-- 2026-12-10 — V-014: the per-checkpoint "worst hour" line now reads "Risk from the %s forecast", and is hidden for Low and Unknown because there is no risk to explain. The rating still comes from the worse of the two forecast hours that bracket the arrival.
-- 2026-12-10 — Owner: Settings keeps only Language and About (V-013). Decisions:
-  - **Clear actions removed** from Settings, a deviation from SPEC §9 ("allow user clear history/cache"). Recent
-    searches can still be cleared in search, cached forecasts evict after 7 days or beyond 20 places, and Android
-    "Clear storage" removes everything.
-  - **Diagnostics consent:** collection is opt-in, off by default and only possible when Firebase is configured
-    (`TelemetryConsent.isAvailable`, ADR-0006). The switch stays under About only in such builds, so an earlier opt-in
-    can be withdrawn; the default build shows no switch and sends nothing.
-  - **Data sources** is one row that opens a plain in-destination subpage (not a nav key): the credits the licences
-    require (Open-Meteo CC BY 4.0, GeoNames, OpenFreeMap/OpenMapTiles + OSM ODbL, Mapbox/OSRM, FOSSGIS Valhalla +
-    "Fix the map", Inter/Fraunces OFL) and what each service receives (SPEC §9). On-screen map, route and Valhalla
-    credits stay next to their data.
-  - The "Open-source licences (not included yet)" placeholder row is gone; the licences screen belongs to Q-004.
-  - Journey gets a gear button in its hero instead of Weather's "More options" menu (it has a single action). It opens
-    Settings on Journey's own stack (`JourneySettingsKey`, ADR-0010: a key cannot sit on two stacks), so back returns
-    to the trip with its state.
-- 2026-12-10 — Owner reviewed Journey: functional but plain, and routing fails for searched cities. Split into J-015 (keyless OSRM routing) and V-006–V-008 (Weather look, real map + summary, scannable details). Owner chose a real map over a drawn route; ADR-0014 picks keyless MapLibre + OpenFreeMap so every clone sees it, deviating from SPEC's Mapbox-only wording.
-- 2026-12-10 — Owner: turn Journey on by default for the submission (`JOURNEY_ENABLED` defaults to true; `-Pskwirl.journey=false` gives the Weather-only build). This supersedes the earlier "Journey stays off" delivery note in SPEC and PLAN for the checkpoint closed by J-014. W-020 manual release evidence is deferred until the owner has reviewed the whole app.
-- 2026-12-10 — Owner asked for a better SKWIRL title and a launch with more love, delivered as V-005:
-  - **The platform branding image is gone.** Android 12+ splash branding is a small static image under the icon, so
-    the wordmark moved into a Compose Canvas intro drawn over the app after the splash hands over.
-  - **The intro is short and skippable.** About 2.3 s, plays once per cold start, a tap skips to the exit, and it is
-    decorative: the app is composed and reachable underneath from the first frame. Not shown with reduced motion or
-    TalkBack. On first run the welcome meadow starts under the intro; accepted, it is still playing when the intro fades.
-  - **Frame-stepped clock.** A debug start-up hitch of about 1 s skipped half of a wall-clock intro, so each frame
-    advances the choreography by at most 100 ms.
+- **2026-12-11 — Approximate location only.** The app declares `ACCESS_COARSE_LOCATION` only; a weather place is a
+  town. SPEC §7 lists fine location for the deferred Trip Guard service, which would add it back with its own rationale.
+- **2026-12-11 — The offline demo is a fallback, never the route.** Live providers are tried first; the demo is used,
+  and labelled, only when they fail offline.
+- **2026-12-11 — Restore re-plans.** After process death an unstarted trip is planned again from its inputs; a started
+  trip keeps its departure time. Plans are not persisted.
+- **2026-12-11 — Search ranks on the device.** Open-Meteo has no proximity parameter, and the reference point stays local.
+- **2026-12-10 — Settings keeps Language and About.** Clear actions removed (deviation from SPEC §9): recents are
+  cleared in search, the forecast cache evicts itself, Android "Clear storage" removes everything. Diagnostics stay
+  opt-in and appear only in builds with Firebase.
+- **2026-12-10 — Journey on by default** for the submission; `-Pskwirl.journey=false` gives the Weather-only build.
+- **2026-12-10 — Keyless map and routing.** MapLibre + OpenFreeMap and OSRM, so every clone shows a real map without a
+  token; Mapbox stays the configured path (ADR-0014, deviation from SPEC's Mapbox-only wording).
+- **2026-12-10 — Linux CI is the golden source** for screenshots; macOS antialiasing differs on curved edges. No
+  tolerance added (ADR-0004 addendum).
+- **2026-12-10 — Native Compose motion only.** Splash, intro and sky scenes are Canvas code that plays once
+  (WCAG 2.2.2); no Lottie or AGSL.
+- **2026-12-09 — Scope.** Trip Guard (G-001 – G-007) and optional integrations deferred; the Journey checkpoint (J-014)
+  replaces the full P1 gate. English + Croatian promoted to P0.
+- **2026-12-08 — Location via the platform `LocationManager`**, not Fused: no Play services dependency.
+- **2026-12-08 — Location privacy.** Fixes are rounded to 0.01° in the adapter, never logged, and kept out of recents and
+  saved places.
+- **2026-12-08 — Every user-facing string in resources** from the start, so localisation was translation only.
+- **2026-12-08 — Compound clickables** with a custom spoken label use `clearAndSetSemantics`, so TalkBack reads them once.
+- **2026-12-07 — Open-Meteo free tier** for the showcase (ADR-0009), with attribution wherever forecast data appears.
+- **2026-12-07 — Hilt on Kotlin 2.5** needs a `kotlin-metadata-jvm` constraint on KSP classpaths until google/dagger#5415
+  ships (ADR-0002).
+- **2026-12-07 — Squad protocol over official CLIs**, no orchestration framework (ADR-0007); T3 Code orchestrates, the
+  CLI workflow is the fallback. Workers never commit; only the lead writes this file.
+- **2026-12-07 — Design.** Brand palette with dynamic colour off; stale banner after 15 min (current) / 60 min (forecast).
 
-- 2026-12-10 — Owner feedback on the visuals, delivered as V-002, V-003 and V-004 (owner approved the fast-forward into local `main`, no push):
-  - **Palette (V-004).** The brown light-mode acorn accent became persimmon, a vivid red-orange taken from the mascot's
-    fur (`#A83B00` / `#FFAA73`). The skies and blues are clearer. Every pair was rechecked: 6434 combinations,
-    0 failing. Older docs still say "acorn" for this accent; the meaning and rules are unchanged. The range track is
-    now decorative, because the H/L text carries the values.
-  - **Splash (V-002).** The whole mascot stands on a tiny planet inside the platform's 192 dp icon circle. The
-    platform cannot show a bigger icon, so the sky colour is the splash background and the circle edge disappears.
-    Below it is a Fraunces wordmark. The exit is a hop and fade that starts at first frame, with no delay and no
-    keep-on-screen condition. The bigger "mascot in an environment" scene is the Canvas welcome meadow.
-  - **Image generation.** Higgsfield needs re-authorization in the claude.ai connector settings, so no AI-generated
-    imagery was used. All art comes from the owner's mascot sheets, a script, or Canvas code.
-  - **Illustration colours.** These are decorative paint outside the token contract (`Illustration.kt`, ADR-0005
-    narrow scope). Text never sits on them.
-  - **Easter egg (V-003).** Three taps on the mascot start a short act of under 10 s that plays once. There is no
-    looping and no sound. Reduced motion keeps the jokes and drops the spin.
+## Handoff
 
-- 2026-12-10 — Owner approved V-001 integration into local `main` (fast-forward, no push). The owner-supplied mascot supersedes the D-005 provisional mark (B-2 resolved). A lightweight slice of X-004 sky motion moved into V-001: native Compose Canvas scenes that play once for under 5 s (WCAG 2.2.2), with no Lottie or AGSL; the rest of X-004 stays deferred. Recorded in `docs/design/MOTION.md` §11 and `VISUAL_DIRECTION.md`. Owner guidance: animate the sky and particles, but don't make people dizzy.
-
-- 2026-12-09 — Codex assumed T3 coordination after the previous lead hit its weekly limit. Preserve active task claims and parked work. Weather P0 and EN/HR localization are mandatory. Proceed with Journey and Smart Departure behind the flag while owner-dependent P0 checks remain open. Use the official squirrel illustrations when supplied and favor lightweight native Compose weather animation. See the [recovery checkpoint](COORDINATOR_RECOVERY.md).
-
-- 2026-12-07 — Planning structure, PROGRESS vs IMPLEMENTATION_STATUS split (ADR-0003).
-- 2026-12-07 — Screenshot tests via Roborazzi, Google plugin alpha-only (ADR-0004, proposed).
-- 2026-12-07 — Squad: file-based protocol over official CLIs, no orchestration framework installed (ADR-0007, accepted).
-  Rejected: zetbrush/multiagents (no licence, permission bypass); triforge/metaswarm (too heavy). Candidates for later: ryderderder/orchestrator, porch review.
-- 2026-12-07 — Only the lead writes PROGRESS in squad mode (ADR-0003 amendment).
-- 2026-12-07 — Owner approved ADR-0007, the M00-B install/validation plan, and T-001 first.
-- 2026-12-07 — Spotless formats Kotlin + KTS only; XML left to Android Lint, Markdown/vendored files verbatim (T-003, ADR-0005).
-- 2026-12-07 — Owner is migrating squad coordination to T3 Code; cli-lead released all tasks at the end of its session.
-- 2026-12-07 — T3 Code (Beta) 0.1.13 = preferred orchestration candidate under owner evaluation; CLI workflow stays fallback; one orchestrator per task (ADR-0007 addendum, `docs/T3CODE_INTEGRATION.md`). Skwirl is not a T3 project yet (checked read-only).
-- 2026-12-07 — agy `--output-format json` `.response` may contain progress text before the schema JSON; the lead parses the last JSON object (T-012).
-- 2026-12-07 — Claude writer `--allowedTools` patterns don't match piped/compound Bash (`curl … | grep`); give writers pre-verified version data or allow the plain command (T-002 lesson).
-- 2026-12-07 — Workers never stage/commit; the lead commits verified changes with an `Implemented-by:` trailer (S-006 finding).
-- 2026-12-07 — Codex workers run with `--ignore-user-config` so the owner's desktop plugins (Slack, Calendar, browser, computer use) and memories never load in Skwirl runs; `forced_login_method` passed with `-c`.
-
-- 2026-12-07 — T3 audit: delegate_task (Claude/Codex/Antigravity) verified; Mobbin verified; emulator boot + screenshot via T3
-  device tools verified; Lottie unavailable. Owner confirmed subscription sign-in for all three providers, `DO_NOT_TRACK=1`,
-  Auto-accept edits, local-branch worktrees. Codex T3 launch args (`--ignore-user-config`) broke Codex in T3 → withdrawn; do not reintroduce.
-- 2026-12-07 — T3 Code adopted as preferred orchestrator; CLI workflow is fallback only; no T3 Workflow scripts yet (ADR-0007 addendum 2).
-
-- 2026-12-07 — T3 `delegate_task` worktrees get a T3-generated semantic branch name (e.g. `squad/configure-android-lint-gate`),
-  renamed after start; the lead resolves the branch via `git worktree list` and merges by commit SHA (T-004 lesson).
-- 2026-12-07 — Each new Android module must apply the shared lint policy and be covered by `qualityCheck` (T-004 review note → T-006/T-007).
-
-- 2026-12-07 — **T3 pilot successful** (T-004); T3 is the working orchestrator. Owner policy: ≤2 concurrent workers, efficient
-  models for routine work, cross-provider review kept, no approval for routine selection/delegation/testing/branch commits,
-  approval only for merge into main and push; linear integration for small tasks. Priority: first polished accessible weather screen.
-
-- 2026-12-07 — Design decisions (D-003, owner-accepted): Skwirl brand palette (dynamic colour off); search reached via the
-  place selector/saved places; stale banner 15 min current / 60 min forecast (adjustable), oldest displayed section drives it.
-
-- 2026-12-07 — Hilt 2.61 + Kotlin 2.5: `kotlin-metadata-jvm` 2.5.0 constraint on KSP processor classpaths (ADR-0002); remove once
-  Dagger supports Kotlin 2.5 metadata (google/dagger#5415). DI providers/qualifiers live in `:core:data` (`core.data.di`).
-- 2026-12-07 — Debug builds have two launcher activities (LeakCanary): launch with `--activity .MainActivity`.
-
-- 2026-12-07 — Owner accepts Open-Meteo's free non-commercial tier for the interview showcase (ADR-0009); any commercial use needs a
-  new owner decision + ADR. UI must show "Weather data by Open-Meteo.com" (CC BY 4.0) wherever forecast data appears.
-- 2026-12-08 — KSP incremental flake fixed (T-014). Existing checkouts/worktrees created before 0e0857c may fail once more:
-  run `find . -path '*/build/generated/ksp/*/classes' -type d -empty -delete` (or `./gradlew clean`) once.
-
-- 2026-12-09 — Owner: W-022 (EN + HR) promoted to **P0**; dependency on W-020 removed (W-020 now depends on W-022). Platform LocaleManager is the single source of truth; J-tasks localize from their first commit.
-- 2026-12-09 — Owner gate exception: J-series starts before the P0 gate closes (open P0 items are owner/device actions: manual a11y pass, API 33, remote/CI, mascot approval — owner handles them). P0 not marked complete. Owner authorized closing stale device session t3-c4dd40e21c5eb970e6dbed04 (orphaned from the failed 07:13Z agy audit) → closed via agent-device; B-11 resolved.
-- 2026-12-09 — Scope (owner, overnight authorization): Trip Guard G-001…G-007 deferred to the optional backlog (no
-  TripGuardService, trip persistence, background location, trip notifications, replay, P2/P3, TTS/A2UI/AppFunctions/Live
-  Updates). New **Journey checkpoint** closed by J-014 (no G-007); the full P1 gate is not claimed. Q-001/Q-002 weather
-  benchmarks move before Journey; essential Lottie + motion count as P0 visual quality; D-005 adds native SplashScreen
-  (no splash Activity, no artificial delay). Order: P0 rest → D-005/splash → Q-001/Q-002 → W-020 → J-001…J-014 → Q.
-  Unfinished Journey stays off (`JOURNEY_ENABLED`) in the submission build.
-- 2026-12-09 — Routing-v2 (owner): four tiers (light/efficient/balanced/high) with effort separate from model id (verified in
-  T3 catalog); lead default balanced; reviewer tier by risk, low-risk reviews may be batched; Antigravity first for routine
-  features/data/QA; Astra/Opus reserved for algorithms, architecture, complex defects, key design, final verification;
-  Fable/Claude for UI/UX + motion. Quota measured: Codex exhausted until 2026-12-10 14:02; Claude weekly 87% used (reset 12-10 05:59), agy Gemini weekly 40% (reset
-  12-14, floor 20%). UI Automator approved for W-015 (owner). LottieFiles MCP verified from Claude; creator-mcp failed to load. Routing is procedural;
-  tool-enforced: auth/env, sandbox/permission modes, worktree isolation, Gradle gates.
-- 2026-12-07/08 — Provider limits: Codex usage limit and Claude 5-hour limit both hit ~22:40–00:30, reset 01:00. Reviews were
-  re-routed to the remaining provider (W-007 → Antigravity); interrupted W-004 review and W-003 writer re-dispatched after reset.
-  No paid fallback used. Only one worker uses the emulator at a time (W-007/W-004 overlap observed).
-
-- 2026-12-08 — Owner: the "no coordinates in Git" rule means **user/device** coordinates and location traces; public city/place
-  coordinates in fixtures and demo data are allowed (AGENTS.md wording clarified).
-
-- 2026-12-08 01:40 — **Overnight autonomy (owner, until ~09:00 local, tonight only):** P0 only; lead may integrate P0 branches into
-  local main without per-task approval when independent review passes, gates pass, no unresolved major/critical findings and
-  post-integration validation passes. No push/PR/destructive ops/paid fallback/new subscriptions. Design quality bar raised:
-  premium, non-generic dashboard with iterative emulator screenshot critique; LottieFiles MCP now connected (claude.ai connector).
-
-- 2026-12-08 ~03:00 — **Integration branch:** the Claude Code auto-mode classifier denied fast-forwarding `main` and removing
-  worktrees despite the overnight authorization, so the lead did not work around it: reviewed, gate-green P0 work is stacked on
-  local branch **`overnight/integration`** (main untouched). Morning: owner reviews and runs
-  `git switch main && git merge --ff-only overnight/integration`, then removes integrated worktrees (`git worktree list`).
-- 2026-12-08 — **Visual direction v2** integrated (`docs/design/VISUAL_DIRECTION.md`): Fraunces + Inter, condition × day/night hero
-  atmosphere (6440 contrast pairs, 0 failing), one content sheet, hourly temperature curve. Antigravity review round 1
-  request_changes → lead fixes → round 2 approve. P0 motion: static atmosphere + crossfade + one-off glow settle
-  (`motionSettle`); sky-window particles/clouds deferred to X-004 (P2). New task W-021 (design system v2 refinement).
-
-- 2026-12-08 11:17 — **Overnight session stopped** (authorization window ended; Claude 5-hour limit until 11:00 hit twice).
-  Integrated on `overnight/integration` (not main): visual direction v2, D-004 P0 motion slice, W-005, W-008, W-021, T-010,
-  T-009. Parked: W-010 (owner review). Paused: W-009 (repair WIP). Main untouched; owner fast-forwards after review.
-
-- 2026-12-08 — Owner fast-forwarded `main` to the overnight integration branch (6abc2f1) and confirmed W-005 policy defaults:
-  1-minute automatic-refresh pause after a 429 without Retry-After, 1-day cap on rate-limit holds, 6-hour partial-forecast
-  protection. W-010: owner approved one targeted fix + review.
-
-- 2026-12-08 — Owner priorities for W-011…W-016: **blazingly fast** (no jank, no main-thread work, stable keys, minimal
-  recomposition, baseline-profile-friendly), **beautiful transitions** (native Compose, reduced-motion aware) and **no data
-  bugs on screen** (never stale/wrong place/time/units; races covered by tests). Order: W-011 → W-012 → W-013 → W-014 → W-016.
-- 2026-12-08 — Localization planned as W-022 (P2, EN + HR). From now on every user-facing string lives in resources (plurals
-  via `pluralStringResource`, no string concatenation, locale-aware number/date formatting) so W-022 is translation only.
-
-- 2026-12-08 — Compound clickables with a custom spoken label use `clearAndSetSemantics` (after `clickable`) so TalkBack does
-  not read the label and the merged visible text twice; tests assert no merged `Text` on those nodes.
-
-- 2026-12-08 — W-012: saved places persist in Room (schema v2, auto-migration from v1, tested); user places are excluded from
-  cloud backup and device transfer and never logged. Saved rows read the cache through a read-only observation that never
-  changes LRU recency. The saved-places "Offline" line follows the dashboard's last refresh result (no connectivity monitor
-  yet). Hidden-list state uses `WhileSubscribed(5 s, replayExpirationMillis = 0)` so nothing stale is replayed on reopen.
-
-- 2026-12-08 — W-013 location uses the platform `LocationManager.getCurrentLocation` (owner decision), not Fused /
-  play-services-location: no new dependency family, works without Google Play. Fused may be added later as another adapter
-  behind the domain `LocationProvider`.
-
-- 2026-12-08 — W-013 privacy: device fixes are rounded to 0.01° (~1.1 km) in the adapter, never logged, not added to recents
-  or saved (only the last selection, pruned on the next choice unless saved); the rounded position is sent to Open-Meteo
-  for the forecast and for its time zone (`timezone=auto`). Unnamed places are labelled "Current location (date, time)".
-  W-018 privacy text must mention that the forecast cache keeps rounded coordinates until evicted.
-- 2026-12-08 — (resolved in W-014) W-009 follow-up: the hourly precipitation summary ("… at 7:00 PM") must say "tomorrow" when the hour is on
-  the next local day (seen on device at 22:08).
-
-- 2026-12-09 — Follow-ups (from W-016): the "7 days" header is static even when an old cache has ≤ 6 days; the Wind card can show
-  "Not available" with "Gusts —" underneath. Codex is out of quota until 2026-12-10 14:02; use Claude/Antigravity pairs meanwhile.
-
-- 2026-12-09 — W-018 decisions: telemetry consent in SharedPreferences (no DataStore; no new deps); no switch in builds without
-  Firebase; no in-app reduce-motion row (system setting honoured); providers and data sources inline on one settings page.
-  SCREENS.md §4 still lists a Display/Reduce motion row and sub-pages — update it or open a task if the owner wants them.
-- 2026-12-09 — Follow-ups (W-018): (1) review minor — a pre-clear refresh settling with 429 after "Clear cached forecasts" shows
-  "No forecast is available" instead of the rate-limit message (`RefreshCoordinator.kt:176`, keep lastError with the hold);
-  (2) nits — dashboard briefly resets to Loading(place = null) after returning from a cache clear; settings link-error snackbars
-  queue instead of replacing; 4 dp gap above "Not available in this build."; (3) OkHttpClient built on the main thread when the
-  dashboard VM is created (~0.5 s StrictMode on emulator debug) → perf task; (4) before Q-005 enables Crashlytics: sanitize
-  fatal-crash messages (ForecastSnapshot require() includes place names); (5) dashboard attribution link uses
-  LocalUriHandler.openUri (throws without a browser) → reuse the guarded openInBrowser.
-
-## Handoff notes
-
-- Planning session (Claude Code, 2026-12-07): created AGENTS/CLAUDE/GEMINI.md, PLAN, PROGRESS, DEPENDENCY_AUDIT, ADR 0001–0006,
-  70 task files. No application code changed. No validation beyond the baseline build above was run.
-- M00-B session (Claude Code, 2026-12-07): researched 7 repos + Android/Codex/Antigravity docs; created `.agents/` (config.yaml,
-  12 roles, 7 skills, 5 workflows, templates + 2 JSON schemas), `docs/AGENT_WORKFLOW.md`, ADR-0007, S-001…S-009 tasks; updated
-  AGENTS/CLAUDE/GEMINI.md, PLAN, ADR-0003, `.gitignore` (`.agents/state/`). Nothing installed. No squad validation executed;
-  JSON schemas only parse-checked. No application code changed.
-- CLI-lead execution session (Claude Code, 2026-12-07): ran T-001, S-001…S-008, T-002, T-012, T-003 (all merged locally with
-  owner approval; nothing pushed); wrote `docs/T3CODE_INTEGRATION.md`. Final state: `main` = T-003 merge `e030216` + handoff commit, clean, no worktrees, no
-  background agent processes, Gradle daemon stopped. Run artifacts (briefs, results, reviews) are in git-ignored
-  `.agents/state/runs/` on this machine only.
-
-## Handoff — for the next orchestrator (T3 Code or CLI)
-
-1. T3 settings confirmed by owner 2026-12-07 (see `docs/T3CODE_INTEGRATION.md`). No Codex launch args in T3. Never use
-   push/PR/merge buttons without approval; keep agent credits; no T3 Workflow scripts yet.
-2. **Claim** the task in this file (`in-progress (orchestrator: t3code; writer …; reviewer …; date)`) before any worker starts.
-3. **Pending owner decisions:** T3 adoption (ADR-0007 addendum); Detekt 2.x alpha use if 1.23.8 fails (T-005); mascot artwork
-   (B-2); Git remote for CI (T-011, B-6); install an API 33 emulator image (B-7); Mapbox/Firebase credentials later (B-3, B-4).
-4. **Active blockers:** B-2, B-3, B-4, B-7, B-10 (table above); none blocks T-004, T-005, D-001, D-002, D-006.
+- Start here, then the task file in `docs/tasks/`, then only the SPEC sections it lists.
+- Local gate: `./gradlew qualityCheck` (add `-Pskwirl.disableFirebase=true` when a local Firebase config exists).
+  Screenshots are verified on CI. To record goldens, push a `screenshots/<name>` branch and commit the images from the
+  `quality-reports` artifact (`build/outputs/roborazzi/recorded`).
+- Debug builds have two launcher activities (LeakCanary): launch with `--activity .MainActivity`.
+- A checkout older than `0e0857c` (the KSP fix, T-014) may need one `./gradlew clean`.

@@ -56,7 +56,7 @@ providers:
     readonly_flags: "-s read-only"
     writer_flags: "-s workspace-write"
     resume: "codex exec resume <SESSION_ID> \"<follow-up>\""
-    quota: "interactive /status or T3 Usage view; limits OBSERVED (see quota.codex)"
+    quota: "interactive /status or T3 Usage view; usage-limit errors observed in practice"
     models: {high: gpt-6.2-astra, balanced: gpt-6.2-sol, efficient: gpt-6.1-sol, light: gpt-6-luna}   # all in T3 catalog 2026-12-09
     reasoning_option: "T3 reasoningEffort: low|medium|high|xhigh|max|ultra (luna: up to max); CLI: -c model_reasoning_effort=<level>"
     instruction_file: AGENTS.md
@@ -113,14 +113,11 @@ roles:
   a11y:          {file: roles/11-accessibility-specialist.md, prefer: [claude, antigravity], fallback: [codex],           tier: efficient, readonly_by_default: true}
   perf_release:  {file: roles/12-performance-release-engineer.md, prefer: [claude, codex], fallback: [antigravity],       tier: efficient, final_verification_tier: high}
 
-# Measured quota only. Never dispatch to an exhausted provider. Keep ~20% of each weekly budget for final validation (Dec 11).
+# Usage limits: real numbers only, read just before dispatch (T3 Usage view, `agy usage --json`, `claude -p /usage`).
+# Never dispatch to a provider at its limit; keep ~20% of each weekly budget for final validation.
 quota:
-  codex:       {state: available, remaining: unknown, efficient_models: "gpt-6.1-sol, gpt-6.2-sol, gpt-6.1-terra (low..ultra); light gpt-6-luna (low..max); premium gpt-6.2-astra, gpt-6-astra — T3 catalog 2026-12-09", observed: "weekly limit hit during W-016 (2026-12-09); owner reported the weekly reset 2026-12-09", source: "owner message; check T3 Usage view"}
-  antigravity_gemini: {weekly_remaining: 0.40, five_hour_remaining: 0.85, weekly_reset: "2026-12-14T02:29Z", measured: "2026-12-09 agy usage --json", reserve_floor: 0.20}
-  antigravity_hosted_claude: {weekly_remaining: 1.00, measured: "2026-12-09 agy usage --json"}
-  claude:      {state: scarce, session_used: 0.14, weekly_used: 0.87, weekly_reset: "2026-12-10 05:59 Europe/Zagreb", measured: "2026-12-09 `claude -p /usage` (headless works)", rule: "until reset: lead + already-running work only; new writers/reviewers go to Codex/agy"}
-  balance: "Codex: routine features/tests/CI + critical algorithms (astra) while Claude is scarce; agy Gemini: QA, reviews, visual critique (stop at 20% weekly); Claude: lead, UI/UX/motion, final verification after reset"
-  refresh: "re-run `agy usage --json` and `claude -p /usage` before dispatching to them; T3 Usage view for Codex; log events in runs/provider-events.log"
+  rule: "check before each dispatch; when a provider is at its limit, route the role to its fallback and log why in routing.log"
+  balance: "Codex: features, tests, CI and critical algorithms; Gemini via Antigravity: QA, reviews, visual critique; Claude: lead, UI/UX, motion, final verification"
 
 # Run evidence: append one line per dispatch to .agents/state/runs/<TASK>/routing.log:
 #   <utc> role=<r> provider=<p> model=<id> effort=<lvl> tier=<t> risk=<low|medium|high|critical> reason="<why>" policy=<routing_policy> fallback="<none|why>"

@@ -183,11 +183,14 @@ Q-001/Q-002 start after W-015 (weather CUJs) and are extended with Journey journ
 
 ## Known risks
 
-- **Detekt**: no stable release supports AGP 9 built-in Kotlin with certainty → T-005 may defer (ADR-0005).
-- **Kotlin newer than AGP-bundled** may break KSP/Hilt/Room → T-002 fallback to 2.2.10.
-- **Mapbox**: credentials (public token + likely secret downloads token) not available → J-005/J-010 fallback path mandatory.
-- **Firebase project** not available → no-op path ships, live verification pending (Q-005).
-- **Devices**: only API 37 emulator image; API 33 testing needs a new system image; no physical device for representative benchmarks.
-- ~~**Official squirrel illustrations** pending~~ resolved 2026-12-10: V-001 ships the owner-supplied mascot.
-- **No Git remote / `gh`** → CI cannot be executed until the owner pushes (T-011).
-- **Provider quota** varies during delivery. Native Claude and Antigravity-hosted Claude/GPT are exhausted at takeover, and Gemini is below the weekly reserve. See the [recovery checkpoint](COORDINATOR_RECOVERY.md) for measured availability and current review constraints.
+- **Detekt 2.x**: no stable release supports AGP 9 built-in Kotlin yet; Detekt 1.23.8 runs without type resolution
+  (ADR-0005, T-013).
+- **Kotlin newer than the AGP-bundled version** can break KSP, Hilt or Room; mitigated by the KSP workaround (T-014) and
+  the `kotlin-metadata-jvm` constraint (ADR-0002).
+- **Mapbox** needs an owner token; without one, routing falls back to keyless OSRM and the offline demo (ADR-0014).
+- **Firebase** needs the owner's project; without it, a no-op path ships. Crashlytics delivery is verified; Performance
+  traces and mapping upload are pending (Q-005).
+- **Devices**: only an API 37 emulator image; API 33 testing needs a new system image, and representative benchmarks
+  need a physical device.
+- **Provider availability**: any one AI provider can hit a usage limit mid-task. Every run checkpoints so another
+  provider can resume it (S-005, S-008, skill `skwirl-handoff`).
