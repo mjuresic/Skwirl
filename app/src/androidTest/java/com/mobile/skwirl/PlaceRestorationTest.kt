@@ -17,8 +17,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.mobile.skwirl.core.data.cache.ForecastCache
 import com.mobile.skwirl.core.data.di.SearchModule
+import com.mobile.skwirl.core.data.local.ForecastCache
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.core.domain.place.Coordinates
 import com.mobile.skwirl.core.domain.place.Place

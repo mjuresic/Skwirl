@@ -1,14 +1,14 @@
 package com.mobile.skwirl.core.data.journey
 
-import com.mobile.skwirl.core.domain.journey.ProvidedRoute
-import com.mobile.skwirl.core.domain.journey.Route
-import com.mobile.skwirl.core.domain.journey.RouteLeg
-import com.mobile.skwirl.core.domain.journey.RoutePoint
-import com.mobile.skwirl.core.domain.journey.RouteProviderError
-import com.mobile.skwirl.core.domain.journey.RouteSource
 import com.mobile.skwirl.core.domain.result.DomainResult
 import com.mobile.skwirl.core.domain.result.map
 import com.mobile.skwirl.core.domain.result.mapError
+import com.mobile.skwirl.core.domain.route.ProvidedRoute
+import com.mobile.skwirl.core.domain.route.Route
+import com.mobile.skwirl.core.domain.route.RouteLeg
+import com.mobile.skwirl.core.domain.route.RoutePoint
+import com.mobile.skwirl.core.domain.route.RouteProviderError
+import com.mobile.skwirl.core.domain.route.RouteSource
 import kotlinx.serialization.json.Json
 import java.util.Collections
 import kotlin.math.abs

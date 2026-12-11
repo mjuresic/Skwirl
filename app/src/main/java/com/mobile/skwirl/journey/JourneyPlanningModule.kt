@@ -9,10 +9,10 @@ import com.mobile.skwirl.core.data.diagnostics.DiagnosticsTraceName
 import com.mobile.skwirl.core.data.diagnostics.trace
 import com.mobile.skwirl.core.domain.journey.PlanningRouteRepository
 import com.mobile.skwirl.core.domain.journey.RouteForecastRepository
-import com.mobile.skwirl.core.domain.journey.RouteProvider
 import com.mobile.skwirl.core.domain.journey.RouteRepository
 import com.mobile.skwirl.core.domain.result.DomainResult
-import com.mobile.skwirl.feature.journey.JourneyMapTiming
+import com.mobile.skwirl.core.domain.route.RouteProvider
+import com.mobile.skwirl.feature.journey.route.JourneyMapTiming
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn

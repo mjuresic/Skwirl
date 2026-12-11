@@ -4,7 +4,7 @@ import android.content.Context
 import com.mobile.skwirl.BuildConfig
 import com.mobile.skwirl.core.data.di.IoDispatcher
 import com.mobile.skwirl.core.data.journey.RouteProviders
-import com.mobile.skwirl.core.domain.journey.RouteProvider
+import com.mobile.skwirl.core.domain.route.RouteProvider
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn

@@ -8,7 +8,7 @@ import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
 import com.mobile.skwirl.BuildConfig
-import com.mobile.skwirl.core.data.cache.ForecastCache
+import com.mobile.skwirl.core.data.local.ForecastCache
 import com.mobile.skwirl.core.data.search.OpenMeteoPlaceSearchRepository
 import com.mobile.skwirl.core.data.weather.openmeteo.OpenMeteoForecastClient
 import com.mobile.skwirl.core.domain.network.NetworkMonitor

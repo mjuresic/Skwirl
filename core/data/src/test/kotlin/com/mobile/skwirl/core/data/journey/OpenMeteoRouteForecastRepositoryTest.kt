@@ -8,10 +8,10 @@ import com.mobile.skwirl.core.data.weather.openmeteo.split
 import com.mobile.skwirl.core.data.weather.openmeteo.zagreb
 import com.mobile.skwirl.core.domain.journey.CheckpointError
 import com.mobile.skwirl.core.domain.journey.CheckpointSampler
-import com.mobile.skwirl.core.domain.journey.RoutePosition
 import com.mobile.skwirl.core.domain.journey.TimedCheckpoint
 import com.mobile.skwirl.core.domain.place.Coordinates
 import com.mobile.skwirl.core.domain.result.DomainResult
+import com.mobile.skwirl.core.domain.route.RoutePosition
 import com.mobile.skwirl.core.domain.weather.WeatherError
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers

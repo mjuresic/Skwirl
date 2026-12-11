@@ -24,7 +24,7 @@ import com.mobile.skwirl.core.data.di.NetworkModule
 import com.mobile.skwirl.core.data.di.OpenMeteoHttp
 import com.mobile.skwirl.core.data.di.TimeModule
 import com.mobile.skwirl.core.data.journey.RouteProviders
-import com.mobile.skwirl.core.domain.journey.RouteProvider
+import com.mobile.skwirl.core.domain.route.RouteProvider
 import com.mobile.skwirl.journey.RoutingModule
 import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidRule

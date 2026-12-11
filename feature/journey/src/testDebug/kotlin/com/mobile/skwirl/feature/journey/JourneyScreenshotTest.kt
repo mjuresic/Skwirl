@@ -15,6 +15,14 @@ import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
+import com.mobile.skwirl.feature.journey.checkpoints.AlongTheWay
+import com.mobile.skwirl.feature.journey.checkpoints.CheckpointDetail
+import com.mobile.skwirl.feature.journey.checkpoints.TimelineSampleDeparture
+import com.mobile.skwirl.feature.journey.checkpoints.TimelineSampleDraft
+import com.mobile.skwirl.feature.journey.checkpoints.checkpointId
+import com.mobile.skwirl.feature.journey.checkpoints.timelineSamplePlan
+import com.mobile.skwirl.feature.journey.departure.DepartureSlotPicker
+import com.mobile.skwirl.feature.journey.route.rememberRouteFormat
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test

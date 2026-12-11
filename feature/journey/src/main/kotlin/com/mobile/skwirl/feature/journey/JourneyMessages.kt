@@ -5,9 +5,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.mobile.skwirl.core.domain.journey.CheckpointError
 import com.mobile.skwirl.core.domain.journey.JourneyPlanError
-import com.mobile.skwirl.core.domain.journey.RouteProviderError
+import com.mobile.skwirl.core.domain.route.RouteProviderError
 import com.mobile.skwirl.core.domain.weather.NetworkFailureKind
 import com.mobile.skwirl.core.domain.weather.WeatherError
+import com.mobile.skwirl.feature.journey.planner.InputProblem
+import com.mobile.skwirl.feature.journey.planner.MaxStopMinutes
 
 @Composable
 internal fun validationMessage(problem: InputProblem): String =

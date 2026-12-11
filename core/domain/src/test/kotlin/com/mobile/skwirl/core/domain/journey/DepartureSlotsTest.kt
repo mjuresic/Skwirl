@@ -2,6 +2,12 @@ package com.mobile.skwirl.core.domain.journey
 
 import com.mobile.skwirl.core.domain.hazard.Severity
 import com.mobile.skwirl.core.domain.result.DomainResult
+import com.mobile.skwirl.core.domain.route.ProvidedRoute
+import com.mobile.skwirl.core.domain.route.Route
+import com.mobile.skwirl.core.domain.route.RouteLeg
+import com.mobile.skwirl.core.domain.route.RoutePoint
+import com.mobile.skwirl.core.domain.route.RouteProvider
+import com.mobile.skwirl.core.domain.route.RouteSource
 import com.mobile.skwirl.core.domain.weather.Celsius
 import com.mobile.skwirl.core.domain.weather.Centimetres
 import com.mobile.skwirl.core.domain.weather.HourlyForecast

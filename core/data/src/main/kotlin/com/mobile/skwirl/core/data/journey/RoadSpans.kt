@@ -1,7 +1,7 @@
 package com.mobile.skwirl.core.data.journey
 
-import com.mobile.skwirl.core.domain.journey.RoadSpan
-import com.mobile.skwirl.core.domain.journey.Route
+import com.mobile.skwirl.core.domain.route.RoadSpan
+import com.mobile.skwirl.core.domain.route.Route
 
 /**
  * The roads of each leg from the provider's steps (V-011). Step distances are the provider's own rounding of the same

@@ -7,6 +7,8 @@ import com.mobile.skwirl.core.domain.hazard.HazardReason
 import com.mobile.skwirl.core.domain.hazard.RiskProfile
 import com.mobile.skwirl.core.domain.hazard.Severity
 import com.mobile.skwirl.core.domain.result.DomainResult
+import com.mobile.skwirl.core.domain.route.RoutePoint
+import com.mobile.skwirl.core.domain.route.RoutePosition
 import com.mobile.skwirl.core.domain.weather.WeatherSource
 import org.junit.Assert.assertEquals
 import org.junit.Test

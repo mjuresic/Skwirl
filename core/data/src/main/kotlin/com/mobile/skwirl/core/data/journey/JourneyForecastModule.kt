@@ -5,9 +5,9 @@ import com.mobile.skwirl.core.data.di.OpenMeteoHttp
 import com.mobile.skwirl.core.data.weather.openmeteo.OpenMeteoForecastClient
 import com.mobile.skwirl.core.domain.journey.RoadStructureSource
 import com.mobile.skwirl.core.domain.journey.RouteForecastRepository
-import com.mobile.skwirl.core.domain.journey.RouteTowns
 import com.mobile.skwirl.core.domain.journey.TimedCheckpoint
 import com.mobile.skwirl.core.domain.location.ReverseGeocoder
+import com.mobile.skwirl.core.domain.route.RouteTowns
 import dagger.Lazy
 import dagger.Module
 import dagger.Provides

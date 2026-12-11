@@ -1,7 +1,7 @@
 package com.mobile.skwirl.core.data.weather.repository
 
-import com.mobile.skwirl.core.data.cache.ForecastCacheTestFixtures.baseInstant
-import com.mobile.skwirl.core.data.cache.ForecastCacheTestFixtures.sampleForecast
+import com.mobile.skwirl.core.data.local.ForecastCacheTestFixtures.baseInstant
+import com.mobile.skwirl.core.data.local.ForecastCacheTestFixtures.sampleForecast
 import com.mobile.skwirl.core.domain.weather.Forecast
 import com.mobile.skwirl.core.testing.time.MutableClock
 import org.junit.Assert.assertFalse

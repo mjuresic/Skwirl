@@ -2,9 +2,9 @@ package com.mobile.skwirl.core.data.journey
 
 import com.mobile.skwirl.core.domain.journey.RoadStructure
 import com.mobile.skwirl.core.domain.journey.RoadStructureKind
-import com.mobile.skwirl.core.domain.journey.Route
-import com.mobile.skwirl.core.domain.journey.RouteLeg
-import com.mobile.skwirl.core.domain.journey.RoutePoint
+import com.mobile.skwirl.core.domain.route.Route
+import com.mobile.skwirl.core.domain.route.RouteLeg
+import com.mobile.skwirl.core.domain.route.RoutePoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json

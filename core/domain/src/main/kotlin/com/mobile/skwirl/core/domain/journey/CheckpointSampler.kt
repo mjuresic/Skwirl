@@ -1,6 +1,8 @@
 package com.mobile.skwirl.core.domain.journey
 
 import com.mobile.skwirl.core.domain.result.DomainResult
+import com.mobile.skwirl.core.domain.route.Route
+import com.mobile.skwirl.core.domain.route.RoutePosition
 import java.time.Clock
 import java.time.DateTimeException
 import java.time.Duration

@@ -1,6 +1,6 @@
 package com.mobile.skwirl.core.data.weather.repository
 
-import com.mobile.skwirl.core.data.cache.CachedForecast
+import com.mobile.skwirl.core.data.local.CachedForecast
 import com.mobile.skwirl.core.domain.place.Place
 import com.mobile.skwirl.core.domain.weather.ForecastSnapshot
 import com.mobile.skwirl.core.domain.weather.WeatherError

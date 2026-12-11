@@ -1,8 +1,8 @@
 package com.mobile.skwirl.core.data.weather.repository
 
 import app.cash.turbine.test
-import com.mobile.skwirl.core.data.cache.ForecastCacheTestFixtures.city
-import com.mobile.skwirl.core.data.cache.ForecastCacheTestFixtures.zagreb
+import com.mobile.skwirl.core.data.local.ForecastCacheTestFixtures.city
+import com.mobile.skwirl.core.data.local.ForecastCacheTestFixtures.zagreb
 import com.mobile.skwirl.core.domain.place.Coordinates
 import com.mobile.skwirl.core.domain.result.DomainResult
 import com.mobile.skwirl.core.domain.weather.WeatherError

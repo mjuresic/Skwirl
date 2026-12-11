@@ -2,8 +2,8 @@ package com.mobile.skwirl.core.data.journey
 
 import com.mobile.skwirl.core.domain.journey.RoadStructure
 import com.mobile.skwirl.core.domain.journey.RoadStructureKind
-import com.mobile.skwirl.core.domain.journey.Route
-import com.mobile.skwirl.core.domain.journey.RoutePosition
+import com.mobile.skwirl.core.domain.route.Route
+import com.mobile.skwirl.core.domain.route.RoutePosition
 import kotlin.math.roundToLong
 
 private const val POLYLINE6_SCALE = 1e6

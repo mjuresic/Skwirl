@@ -19,6 +19,11 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
+import com.mobile.skwirl.feature.journey.checkpoints.AlongTheWay
+import com.mobile.skwirl.feature.journey.checkpoints.TimelineSampleDeparture
+import com.mobile.skwirl.feature.journey.checkpoints.TimelineSampleDraft
+import com.mobile.skwirl.feature.journey.checkpoints.checkpointId
+import com.mobile.skwirl.feature.journey.checkpoints.timelineSamplePlan
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

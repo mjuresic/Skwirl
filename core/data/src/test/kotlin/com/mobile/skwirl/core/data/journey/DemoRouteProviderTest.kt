@@ -2,11 +2,11 @@ package com.mobile.skwirl.core.data.journey
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.mobile.skwirl.core.domain.journey.RouteProvider
-import com.mobile.skwirl.core.domain.journey.RouteProviderError
-import com.mobile.skwirl.core.domain.journey.RouteSource
 import com.mobile.skwirl.core.domain.place.Coordinates
 import com.mobile.skwirl.core.domain.result.DomainResult
+import com.mobile.skwirl.core.domain.route.RouteProvider
+import com.mobile.skwirl.core.domain.route.RouteProviderError
+import com.mobile.skwirl.core.domain.route.RouteSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals

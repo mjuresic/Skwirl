@@ -6,9 +6,16 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.mobile.skwirl.core.designsystem.preview.PreviewSkwirl
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.core.domain.journey.JourneyPlanError
-import com.mobile.skwirl.core.domain.journey.RouteProviderError
 import com.mobile.skwirl.core.domain.place.Coordinates
 import com.mobile.skwirl.core.domain.place.Place
+import com.mobile.skwirl.core.domain.route.RouteProviderError
+import com.mobile.skwirl.feature.journey.planner.JourneyDraft
+import com.mobile.skwirl.feature.journey.planner.JourneyPlacePicker
+import com.mobile.skwirl.feature.journey.planner.JourneySearchState
+import com.mobile.skwirl.feature.journey.planner.PickerActions
+import com.mobile.skwirl.feature.journey.planner.PlaceSlot
+import com.mobile.skwirl.feature.journey.planner.SearchStatus
+import com.mobile.skwirl.feature.journey.planner.StopDraft
 import java.time.Instant
 import java.time.ZoneId
 

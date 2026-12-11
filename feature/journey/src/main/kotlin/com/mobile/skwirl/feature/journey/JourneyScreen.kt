@@ -50,6 +50,32 @@ import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.core.domain.journey.JourneyInputs
 import com.mobile.skwirl.core.domain.journey.SavedJourney
 import com.mobile.skwirl.core.domain.place.Place
+import com.mobile.skwirl.feature.journey.checkpoints.ALONG_THE_WAY_KEY
+import com.mobile.skwirl.feature.journey.checkpoints.AlongTheWay
+import com.mobile.skwirl.feature.journey.checkpoints.CHECKPOINT_DETAIL_KEY
+import com.mobile.skwirl.feature.journey.checkpoints.CheckpointDetail
+import com.mobile.skwirl.feature.journey.checkpoints.labelRes
+import com.mobile.skwirl.feature.journey.checkpoints.mapLabels
+import com.mobile.skwirl.feature.journey.departure.DepartureControlActions
+import com.mobile.skwirl.feature.journey.departure.JourneyDepartureControls
+import com.mobile.skwirl.feature.journey.departure.SmartDepartureCard
+import com.mobile.skwirl.feature.journey.planner.JourneyDraft
+import com.mobile.skwirl.feature.journey.planner.JourneyForm
+import com.mobile.skwirl.feature.journey.planner.JourneyPlacePicker
+import com.mobile.skwirl.feature.journey.planner.JourneySearch
+import com.mobile.skwirl.feature.journey.planner.JourneySearchState
+import com.mobile.skwirl.feature.journey.planner.PickerActions
+import com.mobile.skwirl.feature.journey.planner.PlaceSlot
+import com.mobile.skwirl.feature.journey.planner.labelRes
+import com.mobile.skwirl.feature.journey.route.ForecastAbout
+import com.mobile.skwirl.feature.journey.route.JourneyRouteMap
+import com.mobile.skwirl.feature.journey.route.RouteMapContent
+import com.mobile.skwirl.feature.journey.route.RouteStatus
+import com.mobile.skwirl.feature.journey.route.RouteSummary
+import com.mobile.skwirl.feature.journey.trips.SavedTripsCard
+import com.mobile.skwirl.feature.journey.trips.SavedTripsSheet
+import com.mobile.skwirl.feature.journey.trips.TripNoticeEffect
+import com.mobile.skwirl.feature.journey.trips.savedTrip
 import java.time.Instant
 
 /** Entry point for the Journey navigation key. The app supplies its configured demo preset. */

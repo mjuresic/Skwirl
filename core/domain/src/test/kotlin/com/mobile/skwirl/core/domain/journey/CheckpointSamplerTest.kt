@@ -1,5 +1,8 @@
 package com.mobile.skwirl.core.domain.journey
 
+import com.mobile.skwirl.core.domain.route.Route
+import com.mobile.skwirl.core.domain.route.RouteLeg
+import com.mobile.skwirl.core.domain.route.RoutePoint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

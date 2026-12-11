@@ -2,7 +2,7 @@ package com.mobile.skwirl.core.data.journey
 
 import com.mobile.skwirl.core.domain.journey.RoadIncident
 import com.mobile.skwirl.core.domain.journey.RoadIncidentKind
-import com.mobile.skwirl.core.domain.journey.Route
+import com.mobile.skwirl.core.domain.route.Route
 
 /**
  * Mapbox's live incidents placed on [route] (V-012). An incident's geometry indices count its leg's vertices. The

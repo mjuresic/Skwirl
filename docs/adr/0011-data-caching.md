@@ -34,7 +34,7 @@ URL) is persisted on every snapshot so UI screens always render the required Ope
 
 1. **Room 2.8.5 via KSP and the Room Gradle plugin (`androidx.room`).**
    - `core/data/build.gradle.kts` configures `room { schemaDirectory("$projectDir/schemas") }` and exports schema
-     version 1 to `core/data/schemas/com.mobile.skwirl.core.data.cache.SkwirlWeatherDatabase/1.json`, committed in Git.
+     version 1 to `core/data/schemas/com.mobile.skwirl.core.data.cache.SkwirlWeatherDatabase/1.json`, committed in Git (moved with the package to `…core.data.local.SkwirlWeatherDatabase/` on 2026-12-11).
    - `WeatherCacheModule` builds `SkwirlWeatherDatabase` with `@ApplicationContext` and **no**
      `fallbackToDestructiveMigration*` calls (neither in debug nor release). Future schema versions must supply explicit
      or auto migrations verified against exported schema JSON.

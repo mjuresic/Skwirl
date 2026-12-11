@@ -3,7 +3,7 @@ package com.mobile.skwirl.core.data.journey
 import com.mobile.skwirl.core.data.weather.openmeteo.sendingEachCallOnce
 import com.mobile.skwirl.core.domain.journey.RoadStructure
 import com.mobile.skwirl.core.domain.journey.RoadStructureSource
-import com.mobile.skwirl.core.domain.journey.Route
+import com.mobile.skwirl.core.domain.route.Route
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay

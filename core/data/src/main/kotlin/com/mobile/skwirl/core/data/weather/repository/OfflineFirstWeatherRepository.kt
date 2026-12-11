@@ -1,10 +1,10 @@
 package com.mobile.skwirl.core.data.weather.repository
 
 import android.database.sqlite.SQLiteException
-import com.mobile.skwirl.core.data.cache.CacheStatus
-import com.mobile.skwirl.core.data.cache.ForecastCache
-import com.mobile.skwirl.core.data.cache.PlaceKey
 import com.mobile.skwirl.core.data.di.ApplicationScope
+import com.mobile.skwirl.core.data.local.CacheStatus
+import com.mobile.skwirl.core.data.local.ForecastCache
+import com.mobile.skwirl.core.data.local.PlaceKey
 import com.mobile.skwirl.core.data.weather.ForecastRemoteDataSource
 import com.mobile.skwirl.core.data.weather.RemoteForecast
 import com.mobile.skwirl.core.domain.place.Place

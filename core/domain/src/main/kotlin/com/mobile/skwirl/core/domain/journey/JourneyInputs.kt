@@ -1,5 +1,6 @@
 package com.mobile.skwirl.core.domain.journey
 
+import com.mobile.skwirl.core.domain.route.RoutePoint
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId

@@ -1,12 +1,12 @@
 package com.mobile.skwirl.core.data.weather.repository
 
 import app.cash.turbine.ReceiveTurbine
-import com.mobile.skwirl.core.data.cache.ForecastCache
-import com.mobile.skwirl.core.data.cache.ForecastCacheTestFixtures
-import com.mobile.skwirl.core.data.cache.ForecastCacheTestFixtures.baseInstant
-import com.mobile.skwirl.core.data.cache.ForecastCacheTestFixtures.zagreb
-import com.mobile.skwirl.core.data.cache.RoomForecastCache
-import com.mobile.skwirl.core.data.cache.SkwirlWeatherDatabase
+import com.mobile.skwirl.core.data.local.ForecastCache
+import com.mobile.skwirl.core.data.local.ForecastCacheTestFixtures
+import com.mobile.skwirl.core.data.local.ForecastCacheTestFixtures.baseInstant
+import com.mobile.skwirl.core.data.local.ForecastCacheTestFixtures.zagreb
+import com.mobile.skwirl.core.data.local.RoomForecastCache
+import com.mobile.skwirl.core.data.local.SkwirlWeatherDatabase
 import com.mobile.skwirl.core.data.weather.MappingWarning
 import com.mobile.skwirl.core.data.weather.RemoteForecast
 import com.mobile.skwirl.core.domain.place.Place

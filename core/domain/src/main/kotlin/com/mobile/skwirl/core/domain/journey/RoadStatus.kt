@@ -3,6 +3,7 @@ package com.mobile.skwirl.core.domain.journey
 import com.mobile.skwirl.core.domain.hazard.HazardKind
 import com.mobile.skwirl.core.domain.hazard.HazardReason
 import com.mobile.skwirl.core.domain.hazard.Severity
+import com.mobile.skwirl.core.domain.route.Route
 import kotlin.math.abs
 
 enum class RoadStructureKind { BRIDGE, TUNNEL }

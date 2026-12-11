@@ -30,6 +30,21 @@ graph TD
 :benchmark           Macrobenchmarks and Baseline / Startup Profile generation against the release build
 ```
 
+## Packages
+
+Inside a module, code is grouped by what it is about, not by layer. Tests use the package of the code they test.
+
+| Module | Packages |
+|---|---|
+| `:core:domain` | `weather`, `place`, `location`, `route` (route geometry, index, provider contract), `journey` (plan, checkpoints, evaluation, departure ranking, road notices, saved journeys), `hazard`, `time`, `network`, `privacy`, `result` |
+| `:core:data` | `weather/openmeteo`, `weather/repository`, `search`, `location`, `journey` (OSRM / Mapbox / Valhalla, route forecast), `local` (Room database, forecast cache, place and journey libraries), `di`, `diagnostics`, `network`, `privacy` |
+| `:feature:weather` | `dashboard` (+ `ui`), `search` (+ `ui`), `places`, `location`, `settings`, `diagnostics` |
+| `:feature:journey` | root (`JourneyScreen`, `JourneyViewModel`, hero, shared layout, messages, mood), `planner`, `departure`, `route`, `checkpoints`, `trips` |
+| `:core:designsystem` | `theme`, `component`, `icon`, `preview` |
+
+The journey packages call each other (the screen composes all of them; they share the layout helpers in the root). They
+help a reader find code; they are not enforced boundaries. Module boundaries are the enforced ones.
+
 ## Rules
 
 - `:core:domain` is pure Kotlin: no Android, Compose, Retrofit, Room, Mapbox, Firebase or AI SDKs. It uses the Kotlin JVM

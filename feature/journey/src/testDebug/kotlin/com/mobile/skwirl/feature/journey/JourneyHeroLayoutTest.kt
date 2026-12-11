@@ -6,6 +6,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import com.mobile.skwirl.core.designsystem.component.SKWIRL_MASCOT_ASPECT
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
+import com.mobile.skwirl.feature.journey.checkpoints.TimelineSampleDeparture
+import com.mobile.skwirl.feature.journey.checkpoints.TimelineSampleDraft
+import com.mobile.skwirl.feature.journey.checkpoints.timelineSamplePlan
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Rule

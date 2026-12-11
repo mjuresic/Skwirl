@@ -26,6 +26,16 @@ import com.google.android.apps.common.testing.accessibility.framework.integratio
 import com.mobile.skwirl.core.designsystem.theme.SkwirlTheme
 import com.mobile.skwirl.core.domain.place.Coordinates
 import com.mobile.skwirl.core.domain.place.Place
+import com.mobile.skwirl.feature.journey.planner.InputIssue
+import com.mobile.skwirl.feature.journey.planner.InputProblem
+import com.mobile.skwirl.feature.journey.planner.InputTarget
+import com.mobile.skwirl.feature.journey.planner.JourneyDraft
+import com.mobile.skwirl.feature.journey.planner.JourneyPlacePicker
+import com.mobile.skwirl.feature.journey.planner.JourneySearchState
+import com.mobile.skwirl.feature.journey.planner.PickerActions
+import com.mobile.skwirl.feature.journey.planner.PlaceSlot
+import com.mobile.skwirl.feature.journey.planner.SearchStatus
+import com.mobile.skwirl.feature.journey.planner.StopDraft
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test

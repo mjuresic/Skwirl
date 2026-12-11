@@ -1,8 +1,8 @@
 package com.mobile.skwirl.core.data.weather.repository
 
 import app.cash.turbine.test
-import com.mobile.skwirl.core.data.cache.ForecastCache
-import com.mobile.skwirl.core.data.cache.ForecastCacheTestFixtures.zagreb
+import com.mobile.skwirl.core.data.local.ForecastCache
+import com.mobile.skwirl.core.data.local.ForecastCacheTestFixtures.zagreb
 import com.mobile.skwirl.core.data.weather.ForecastBlock
 import com.mobile.skwirl.core.data.weather.MappingIssue
 import com.mobile.skwirl.core.data.weather.MappingWarning

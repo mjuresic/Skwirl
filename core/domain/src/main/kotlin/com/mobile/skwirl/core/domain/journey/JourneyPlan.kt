@@ -2,6 +2,7 @@ package com.mobile.skwirl.core.domain.journey
 
 import com.mobile.skwirl.core.domain.hazard.HazardEvaluator
 import com.mobile.skwirl.core.domain.result.DomainResult
+import com.mobile.skwirl.core.domain.route.ProvidedRoute
 import java.time.DateTimeException
 import java.time.Duration
 import java.time.Instant

@@ -1,9 +1,9 @@
 package com.mobile.skwirl.core.data.journey
 
-import com.mobile.skwirl.core.domain.journey.RoadSpan
-import com.mobile.skwirl.core.domain.journey.RouteProviderError
-import com.mobile.skwirl.core.domain.journey.RouteSource
 import com.mobile.skwirl.core.domain.place.Coordinates
+import com.mobile.skwirl.core.domain.route.RoadSpan
+import com.mobile.skwirl.core.domain.route.RouteProviderError
+import com.mobile.skwirl.core.domain.route.RouteSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse

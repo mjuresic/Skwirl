@@ -1,7 +1,7 @@
 package com.mobile.skwirl.core.data.weather.repository
 
-import com.mobile.skwirl.core.data.cache.ForecastCacheTestFixtures
-import com.mobile.skwirl.core.data.cache.PlaceKey
+import com.mobile.skwirl.core.data.local.ForecastCacheTestFixtures
+import com.mobile.skwirl.core.data.local.PlaceKey
 import com.mobile.skwirl.core.domain.result.DomainResult
 import com.mobile.skwirl.core.domain.weather.Forecast
 import com.mobile.skwirl.core.domain.weather.WeatherError

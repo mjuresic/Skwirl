@@ -3,12 +3,12 @@ package com.mobile.skwirl.core.data.journey
 import com.mobile.skwirl.core.data.weather.openmeteo.RETRY_AFTER
 import com.mobile.skwirl.core.data.weather.openmeteo.parseRetryAfter
 import com.mobile.skwirl.core.data.weather.openmeteo.sendingEachCallOnce
-import com.mobile.skwirl.core.domain.journey.ProvidedRoute
-import com.mobile.skwirl.core.domain.journey.RoutePoint
-import com.mobile.skwirl.core.domain.journey.RouteProvider
-import com.mobile.skwirl.core.domain.journey.RouteProviderError
-import com.mobile.skwirl.core.domain.journey.RouteSource
 import com.mobile.skwirl.core.domain.result.DomainResult
+import com.mobile.skwirl.core.domain.route.ProvidedRoute
+import com.mobile.skwirl.core.domain.route.RoutePoint
+import com.mobile.skwirl.core.domain.route.RouteProvider
+import com.mobile.skwirl.core.domain.route.RouteProviderError
+import com.mobile.skwirl.core.domain.route.RouteSource
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
