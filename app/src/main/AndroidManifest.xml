@@ -2,6 +2,17 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!--
+        MapLibre declares these for its location component and Wi-Fi state; Skwirl uses neither. Location stays
+        approximate only (ACCESS_COARSE_LOCATION from :core:data): a weather place is a town, never a street.
+    -->
+    <uses-permission
+        android:name="android.permission.ACCESS_FINE_LOCATION"
+        tools:node="remove" />
+    <uses-permission
+        android:name="android.permission.ACCESS_WIFI_STATE"
+        tools:node="remove" />
+
     <application
         android:name=".SkwirlApplication"
         android:allowBackup="true"
